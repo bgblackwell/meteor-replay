@@ -34,6 +34,8 @@
       <button id="play">Pause</button>
       <div id="speeds" role="group" aria-label="Clock speed"></div>
       <label><input id="trails" type="checkbox"> Long exposure (keep the last 30 minutes of trails)</label>
+      <label><input id="stars" type="checkbox" checked> Stars</label>
+      <label><input id="constellations" type="checkbox"> Constellations (lines and names)</label>
     </div>
 
     <div id="latest">
@@ -45,12 +47,14 @@
       <summary>How to read this</summary>
       <p>The center is straight up and the rim is the horizon. East is on the left because you are looking up, not down at a map.</p>
       <p>The clock can run fast, but each streak always crosses at the speed it really had.</p>
+      <p>The stars are real, down to the faintest you could see by eye, placed where they stood over Albuquerque at the time on the clock. Their tint comes from each star's measured color. Neither stars nor meteors include the half-degree lift the air gives things right at the horizon.</p>
       <p>Position, timing and peak brightness are measured. The fade in and out is a curve fitted through each measured peak. Dimming near the horizon assumes clear air.</p>
-      <p>Data: <a href="https://globalmeteornetwork.org/data/">Global Meteor Network</a>, CC BY 4.0, trimmed and reprojected.</p>
+      <p>Data: <a href="https://globalmeteornetwork.org/data/">Global Meteor Network</a>, CC BY 4.0, trimmed and reprojected. Stars and constellations: <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> by Olaf Frohn, BSD-3-Clause, star data from Hipparcos.</p>
     </details>
   </section>
 </main>
 <script src="night.js"></script>
+<script src="stars.js"></script>
 <script src="sky.js"></script>
 </body>
 </html>

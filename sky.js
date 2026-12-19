@@ -4,8 +4,9 @@
      2. The core math: map position -> place in your sky
      3. Brightness
      4. Prepare the night's meteors
-     5. Draw
-     6. Clock and controls
+     5. The stars: where each one is in your sky, minute by minute
+     6. Draw
+     7. Clock and controls
 */
 
 // ---------- 1. Where you stand ----------
@@ -63,11 +64,13 @@ function toDome(altitude, azimuth) {
 // ---------- 3. Brightness ----------
 // Magnitude runs backwards: smaller is brighter, and 5 steps = 100x the light.
 
+// How much air the light comes through: 1 straight up, about 38 at the horizon.
+const airmass = (altitude) => 1 / (Math.sin(rad(altitude)) + 0.50572 * (altitude + 6.07995) ** -1.6364);
+
 // Distance and air both dim a meteor. The data gives brightness as if 100 km away.
 function apparentMag(mag100, km, altitude) {
   const distance = 5 * Math.log10(km / 100);
-  const airmass = 1 / (Math.sin(rad(altitude)) + 0.50572 * (altitude + 6.07995) ** -1.6364);
-  return mag100 + distance + 0.2 * airmass;         // 0.2 per airmass = clear, dry air
+  return mag100 + distance + 0.2 * airmass(altitude);  // 0.2 per airmass = clear, dry air
 }
 
 // Fade in, peak, fade out. s runs 0 to 1 along the path; peakAt is where this meteor
@@ -108,7 +111,88 @@ for (const [id, t, shower, la1, lo1, h1, la2, lo2, h2, duration, peakMag, peakHt
 }
 
 
-// ---------- 5. Draw ----------
+// ---------- 5. The stars ----------
+// STARS and CONSTELLATIONS come from stars.js. Star maps give each star's place on the sky's
+// own grid, which turns with the stars instead of with the Earth:
+//   right ascension (RA), like longitude, and declination (Dec), like latitude, in degrees.
+// Those maps are drawn for the year 2000. Three steps turn them into your sky tonight.
+
+// Step A: precession. The Earth's axis wobbles like a slow spinning top, so the grid slides
+// about 1 degree every 72 years. By 2026 that is 0.36 degrees, enough to show, so slide every
+// star once to the grid of this date. (The meteor data already uses the Earth as it is now.)
+const julianDay = (ms) => ms / 86400000 + 2440587.5; // astronomers count days from 4713 BC
+const T = (julianDay(START) - 2451545) / 36525;     // centuries since the start of 2000
+const arcsec = (a, b, c) => rad((a * T + b * T ** 2 + c * T ** 3) / 3600);
+const ZETA = arcsec(2306.2181, 0.30188, 0.017998);  // the standard IAU 1976 angles
+const ZED = arcsec(2306.2181, 1.09468, 0.018203);
+const THETA = arcsec(2004.3109, -0.42665, -0.041833);
+
+function precess(ra, dec) {                         // degrees in, radians out
+  const a = rad(ra) + ZETA, cosD = Math.cos(rad(dec)), sinD = Math.sin(rad(dec));
+  const x = Math.cos(THETA) * cosD * Math.cos(a) - Math.sin(THETA) * sinD;
+  const y = cosD * Math.sin(a);
+  const z = Math.sin(THETA) * cosD * Math.cos(a) + Math.cos(THETA) * sinD;
+  return { ra: Math.atan2(y, x) + ZED, dec: Math.asin(z) };
+}
+
+// Step B: the Earth turns. Sidereal time is the RA that is crossing your north-south line
+// right now. It goes round once every 23 h 56 min, a little faster than the clock.
+const siderealTime = (ms) => rad(280.46061837 + 360.98564736629 * (julianDay(ms) - 2451545) + HERE.lon);
+
+// Step C: RA and Dec -> altitude and azimuth for you, the same kind of answer lookAt gives.
+// Hour angle = how far the star has turned past your north-south line.
+// No refraction: the air lifts stars near the horizon by up to half a degree, but the meteor
+// positions don't include it either, so leaving it out keeps the two in step.
+function starAt({ ra, dec }, sidereal) {
+  const h = sidereal - ra;
+  const sinD = Math.sin(dec), cosD = Math.cos(dec), cosH = Math.cos(h);
+  return {
+    altitude: Math.asin(sLat * sinD + cLat * cosD * cosH) * 180 / Math.PI,
+    azimuth: Math.atan2(-cosD * Math.sin(h), cLat * sinD - sLat * cosD * cosH),  // 0 = north, east positive
+  };
+}
+
+// Star color from its B-V index (blue minus visual brightness, measured by Hipparcos).
+// B-V -> temperature (Ballesteros 2012) -> the color of something glowing that hot.
+// Your eye sees most stars as white, so the tint is kept gentle.
+const GLOWS = [[3000, 255, 180, 107], [4000, 255, 209, 163], [5000, 255, 228, 206], [6000, 255, 243, 239],
+  [7000, 245, 243, 255], [8000, 227, 233, 255], [10000, 204, 219, 255], [15000, 181, 205, 255], [30000, 159, 191, 255]];
+function starColor(bv) {
+  const kelvin = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
+  const i = Math.max(1, GLOWS.findIndex(([k]) => k >= kelvin));
+  const [k1, ...c1] = GLOWS[i - 1], [k2, ...c2] = GLOWS[i < 0 ? GLOWS.length - 1 : i];
+  const f = Math.max(0, Math.min(1, (kelvin - k1) / (k2 - k1 || 1)));
+  const rgb = c1.map((c, n) => Math.round(255 - 0.6 * (255 - (c + (c2[n] - c) * f))));  // 60% tint
+  return rgb.join(",");
+}
+
+const stars = STARS
+  .map(([ra, dec, mag, bv]) => ({ ...precess(ra, dec), mag, color: starColor(bv) }))
+  .sort((a, b) => b.mag - a.mag);                   // faint first, so bright ones draw on top
+
+// Constellation lines are straight on a flat star map but curve on the dome, so cut each one
+// into pieces no longer than 2 degrees, following the sky's great circles.
+function subdivide([ra1, dec1], [ra2, dec2]) {
+  const v = (ra, dec) => [Math.cos(rad(dec)) * Math.cos(rad(ra)), Math.cos(rad(dec)) * Math.sin(rad(ra)), Math.sin(rad(dec))];
+  const a = v(ra1, dec1), b = v(ra2, dec2);
+  const angle = Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]));
+  const n = Math.max(1, Math.ceil(angle / rad(2)));
+  const points = [];
+  for (let i = 0; i <= n; i++) {
+    const f = i / n, wa = Math.sin((1 - f) * angle) / Math.sin(angle || 1), wb = Math.sin(f * angle) / Math.sin(angle || 1);
+    const [x, y, z] = angle ? a.map((c, k) => wa * c + wb * b[k]) : a;
+    points.push(precess(Math.atan2(y, x) * 180 / Math.PI, Math.asin(Math.max(-1, Math.min(1, z))) * 180 / Math.PI));
+  }
+  return points;
+}
+const figures = CONSTELLATIONS.map(({ name, label, lines }) => ({
+  name,
+  label: precess(...label),
+  lines: lines.map((line) => line.slice(1).flatMap((p, i) => subdivide(line[i], p).slice(i ? 1 : 0))),
+}));
+
+
+// ---------- 6. Draw ----------
 const $ = (id) => document.getElementById(id);
 const canvas = $("sky"), ctx = canvas.getContext("2d");
 let size = 0, R = 0;                                 // canvas width and dome radius, in px
@@ -139,6 +223,50 @@ function drawDome() {
   ctx.fillText("30° up", 0, R * 2 / 3 - 10); ctx.fillText("60° up", 0, R / 3 - 10);
 }
 
+function drawStars(sidereal) {
+  for (const star of stars) {
+    const { altitude, azimuth } = starAt(star, sidereal);
+    if (altitude <= 0) continue;
+    const mag = star.mag + 0.2 * airmass(altitude);  // the same air that dims meteors
+    if (mag > 6) continue;                          // too faint to see by eye
+    const [x, y] = toDome(altitude, azimuth);
+    const r = 0.5 + 0.33 * (6 - mag);               // brighter = bigger dot, about 0.5 to 3 px
+    const alpha = Math.min(1, 0.22 + 0.16 * (6 - mag));
+    ctx.fillStyle = `rgba(${star.color},${alpha})`;
+    if (r < 1.2) { ctx.fillRect(x * R - r, y * R - r, 2 * r, 2 * r); continue; }
+    ctx.beginPath(); ctx.arc(x * R, y * R, r, 0, 7); ctx.fill();
+    if (mag < 1.5) {                                // the brightest few get a soft glow
+      ctx.fillStyle = `rgba(${star.color},${0.07 * (1.5 - mag + 1)})`;
+      ctx.beginPath(); ctx.arc(x * R, y * R, r * 3, 0, 7); ctx.fill();
+    }
+  }
+}
+
+function drawConstellations(sidereal) {
+  ctx.strokeStyle = "rgba(150,190,205,.3)"; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (const { lines } of figures) {
+    for (const line of lines) {
+      let before = null;                            // the previous point, if it is above the horizon
+      for (const p of line) {
+        const at = starAt(p, sidereal);
+        const here = at.altitude > 0 ? toDome(at.altitude, at.azimuth) : null;
+        if (before && here) { ctx.moveTo(before[0] * R, before[1] * R); ctx.lineTo(here[0] * R, here[1] * R); }
+        before = here;
+      }
+    }
+  }
+  ctx.stroke();
+  ctx.fillStyle = "rgba(163,181,179,.75)"; ctx.font = "12px Overpass, sans-serif";
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const { name, label } of figures) {
+    const at = starAt(label, sidereal);
+    if (at.altitude < 3) continue;
+    const [x, y] = toDome(at.altitude, at.azimuth);
+    ctx.fillText(name, x * R, y * R);
+  }
+}
+
 // age = seconds since it lit up. Pass Infinity to draw the whole path at once.
 // fade = false keeps every drawn piece lit, for long exposure trails.
 function drawMeteor(m, age, strength = 1, fade = true) {
@@ -163,7 +291,7 @@ function drawMeteor(m, age, strength = 1, fade = true) {
 }
 
 
-// ---------- 6. Clock and controls ----------
+// ---------- 7. Clock and controls ----------
 let now = 10 * HOUR;                                 // 10 PM, in seconds after noon
 let speed = 60, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 let next = 0;                                        // index of the next meteor to light up
@@ -212,6 +340,9 @@ function frame(ms) {
     if (ms - textAt > 120) { showText(); textAt = ms; }
   }
   drawDome();
+  const sidereal = siderealTime(START + now * 1000);  // where the turning sky is at the clock time
+  if ($("constellations").checked) drawConstellations(sidereal);
+  if ($("stars").checked) drawStars(sidereal);
   if ($("trails").checked) {
     // A meteor still crossing only leaves trail up to where its head has reached.
     const ageOf = new Map(live.map((x) => [x.m, x.age]));
