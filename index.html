@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geminid night replay</title>
+<meta name="claude:search" content="An interactive replay of real recorded Geminid meteors over Albuquerque on the night of December 13, 2026. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <div id="dome"><canvas id="sky" role="img" aria-label="Map of the whole sky with meteors crossing it"></canvas></div>
+
+  <section id="panel">
+    <header>
+      <h1>The Geminids over Albuquerque</h1>
+      <p>Every streak is a meteor that cameras recorded on the night of December 13, 2026, drawn where you would have seen it.</p>
+    </header>
+
+    <div id="now">
+      <div id="clock">10:00 PM</div>
+      <div id="count"></div>
+    </div>
+
+    <div id="timeline">
+      <div id="bars" aria-hidden="true"></div>
+      <input id="scrub" type="range" aria-label="Time of night">
+      <div id="hours" aria-hidden="true"></div>
+      <p>Recorded meteors bright enough to see, per 10 minutes</p>
+    </div>
+
+    <div id="controls">
+      <button id="play">Pause</button>
+      <div id="speeds" role="group" aria-label="Clock speed"></div>
+      <label><input id="trails" type="checkbox"> Long exposure (keep the last 30 minutes of trails)</label>
+    </div>
+
+    <div id="latest">
+      <h2>Latest meteor</h2>
+      <p id="who"></p>
+    </div>
+
+    <details>
+      <summary>How to read this</summary>
+      <p>The center is straight up and the rim is the horizon. East is on the left because you are looking up, not down at a map.</p>
+      <p>The clock can run fast, but each streak always crosses at the speed it really had.</p>
+      <p>Position, timing and peak brightness are measured. The fade in and out is a curve fitted through each measured peak. Dimming near the horizon assumes clear air.</p>
+      <p>Data: <a href="https://globalmeteornetwork.org/data/">Global Meteor Network</a>, CC BY 4.0, trimmed and reprojected.</p>
+    </details>
+  </section>
+</main>
+<script src="night.js"></script>
+<script src="sky.js"></script>
+</body>
+</html>
