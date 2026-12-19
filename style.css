@@ -1,8 +1,8 @@
 :root { color-scheme: dark; --bg: #0b1417; --ink: #eef3f0; --soft: #a3b5b3; --line: #2b3d40; --pink: #ff8c8c; }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Overpass, system-ui, sans-serif; overflow-x: clip; }
-main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 32px; align-items: center; max-width: 1400px; min-height: 100vh; margin: auto; padding: 20px 28px; }
-#dome { width: 100%; max-width: calc(100vh - 40px); aspect-ratio: 1; margin: auto; }
+main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 32px; align-items: start; align-content: center; max-width: 1400px; min-height: 100vh; margin: auto; padding: 20px 28px; }
+#dome { position: sticky; top: 20px; width: 100%; max-width: calc(100vh - 40px); aspect-ratio: 1; margin: 0 auto; }
 canvas { display: block; width: 100%; height: 100%; }
 #panel { display: grid; gap: 20px; }
 h1 { margin: 0 0 8px; font-size: clamp(28px, 3vw, 40px); line-height: 1.05; font-weight: 800; text-wrap: balance; }
@@ -32,5 +32,5 @@ a { color: var(--ink); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 @media (max-width: 820px) {
   main { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 16px; }
-  #dome { max-width: 560px; }
+  #dome { position: static; max-width: min(560px, 52vh); }
 }

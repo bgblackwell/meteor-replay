@@ -119,7 +119,8 @@ function resize() {
   size = canvas.clientWidth;
   R = size / 2 - 24;
   canvas.width = canvas.height = size * dpr;
-  ctx.setTransform(dpr, 0, 0, dpr, size / 2, size / 2);   // put 0,0 at the center
+  // Put 0,0 at the center. The shift is in physical pixels, so it needs the dpr too.
+  ctx.setTransform(dpr, 0, 0, dpr, size * dpr / 2, size * dpr / 2);
 }
 
 function drawDome() {
