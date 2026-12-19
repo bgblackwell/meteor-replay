@@ -140,12 +140,13 @@ function drawDome() {
 }
 
 // age = seconds since it lit up. Pass Infinity to draw the whole path at once.
-function drawMeteor(m, age, strength = 1) {
+// fade = false keeps every drawn piece lit, for long exposure trails.
+function drawMeteor(m, age, strength = 1, fade = true) {
   const head = age / m.duration;
   for (let i = 1; i < m.path.length; i++) {
     const p = m.path[i - 1], q = m.path[i];
     if (p.s > head) break;                           // not there yet
-    const since = age === Infinity ? 0 : Math.max(0, age - q.s * m.duration);
+    const since = age === Infinity || !fade ? 0 : Math.max(0, age - q.s * m.duration);
     const light = q.glow * strength * Math.exp(-since / AFTERGLOW);
     if (light < 0.01) continue;
     const part = Math.min(1, (head - p.s) / (q.s - p.s));  // smooth motion between points
@@ -212,7 +213,11 @@ function frame(ms) {
   }
   drawDome();
   if ($("trails").checked) {
-    for (let i = next - 1; i >= 0 && meteors[i].t > now - 1800; i--) drawMeteor(meteors[i], Infinity, 0.85);
+    // A meteor still crossing only leaves trail up to where its head has reached.
+    const ageOf = new Map(live.map((x) => [x.m, x.age]));
+    for (let i = next - 1; i >= 0 && meteors[i].t > now - 1800; i--) {
+      drawMeteor(meteors[i], ageOf.get(meteors[i]) ?? Infinity, 0.85, false);
+    }
   }
   for (const x of live) drawMeteor(x.m, x.age);
   requestAnimationFrame(frame);
