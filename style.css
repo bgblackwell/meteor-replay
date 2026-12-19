@@ -25,7 +25,18 @@ button:hover { border-color: var(--soft); }
 #speeds button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
 label { flex-basis: 100%; min-height: 32px; display: flex; gap: 10px; align-items: center; cursor: pointer; }
 label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; }
-#who { min-height: 3em; }
+#who { display: block; width: 100%; min-height: 3em; padding: 0; border: 0; text-align: left; font: inherit; color: var(--ink);
+  text-decoration: underline dotted var(--soft); text-underline-offset: 4px; }
+#who:disabled { text-decoration: none; cursor: default; }
+#details { border: 1px solid var(--pink); border-radius: 8px; padding: 14px 16px; }
+#details[hidden] { display: none; }
+#details-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#details h2 { color: var(--pink); }
+#close { min-height: 36px; }
+#facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 16px; margin: 12px 0 0; }
+#facts dt { font-size: 14px; color: var(--soft); padding-top: 1px; }
+#facts dd { margin: 0; }
+#facts small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--soft); }
 summary { cursor: pointer; min-height: 32px; }
 details p { margin: 8px 0; font-size: 15px; }
 a { color: var(--ink); }

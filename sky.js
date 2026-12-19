@@ -7,6 +7,7 @@
      5. The stars: where each one is in your sky, minute by minute
      6. Draw
      7. Clock and controls
+     8. Pick a meteor and read its details
 */
 
 // ---------- 1. Where you stand ----------
@@ -90,7 +91,9 @@ const glow = (mag) => Math.max(0, Math.min(1, (FAINTEST - mag) / 6.5));
 // ---------- 4. Prepare the night ----------
 const STEPS = 28;                                    // points along each path
 const meteors = [];
-for (const [id, t, shower, la1, lo1, h1, la2, lo2, h2, duration, peakMag, peakHt] of NIGHT.meteors) {
+for (const [id, t, shower, la1, lo1, h1, la2, lo2, h2, duration, peakMag, peakHt,
+  vInit, vAvg, entry, grams, cameras, stationIds, raGeo, decGeo,
+  axis, ecc, incl, near, far, peri, node, tisserand] of NIGHT.meteors) {
   if (t < DUSK || t > DAWN) continue;
   const a = toXYZ(la1, lo1, h1), b = toXYZ(la2, lo2, h2);
   const peakAt = Math.max(0, Math.min(1, (h1 - peakHt) / (h1 - h2 || 1)));
@@ -106,8 +109,12 @@ for (const [id, t, shower, la1, lo1, h1, la2, lo2, h2, duration, peakMag, peakHt
   if (path.length < 2) continue;
   const best = path.reduce((p, q) => (q.mag < p.mag ? q : p));
   if (best.mag > FAINTEST) continue;                 // too faint to see from here
-  const speed = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) / duration;
-  meteors.push({ id, t, shower, duration, path, best, speed, h1, h2 });
+  const length = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);   // km
+  meteors.push({
+    id, t, shower, duration, path, best, speed: length / duration, h1, h2, length, peakMag,
+    vInit, vAvg, entry, grams, cameras, stationIds,
+    orbit: { axis, ecc, incl, near, far, tisserand },
+  });
 }
 
 
@@ -317,12 +324,14 @@ function showText() {
   $("scrub").setAttribute("aria-valuetext", clockText(now));
   const done = (now - DUSK) / 600;
   [...$("bars").children].forEach((b, i) => b.classList.toggle("past", i < done));
+  $("who").disabled = !latest;
   if (!latest) return void ($("who").textContent = "None yet tonight.");
-  const { best } = latest;
-  const way = COMPASS[Math.round((best.azimuth * 180 / Math.PI + 360) / 45) % 8];
-  $("who").textContent = `${SHOWERS[latest.shower] ?? latest.shower + " shower"}, ${Math.round(best.altitude)}° up in the ${way}. `
+  $("who").textContent = `${showerName(latest)}, ${whereInSky(latest)}. `
     + `${Math.round(latest.speed)} km/s, from ${Math.round(latest.h1)} km high down to ${Math.round(latest.h2)} km.`;
 }
+const showerName = (m) => SHOWERS[m.shower] ?? m.shower + " shower";
+const whereInSky = ({ best }) =>
+  `${Math.round(best.altitude)}° up in the ${COMPASS[Math.round((best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`;
 
 let last = performance.now(), textAt = 0;
 function frame(ms) {
@@ -351,6 +360,7 @@ function frame(ms) {
     }
   }
   for (const x of live) drawMeteor(x.m, x.age);
+  if (selected) drawSelected(selected);
   requestAnimationFrame(frame);
 }
 
@@ -384,6 +394,136 @@ for (const [value, label] of [[1, "Real time"], [60, "60x"], [300, "300x"]]) {
     for (const other of $("speeds").children) other.setAttribute("aria-pressed", other === b);
   };
   $("speeds").append(b);
+}
+
+
+
+// ---------- 8. Pick a meteor ----------
+// Click near any streak on screen, or on the Latest meteor text, to see everything measured about it.
+let selected = null;
+const PICK_PX = 12;                                  // how close a click has to be, in screen pixels
+
+// Every streak on screen now, with its age (Infinity = drawn whole), as drawn in frame().
+function onScreen() {
+  const shown = new Map(live.map((x) => [x.m, x.age]));
+  if ($("trails").checked) {
+    for (let i = next - 1; i >= 0 && meteors[i].t > now - 1800; i--) if (!shown.has(meteors[i])) shown.set(meteors[i], Infinity);
+  }
+  if (selected) shown.set(selected, Infinity);
+  return shown;
+}
+
+// Shortest distance from the click to the part of a streak that is drawn, in pixels.
+function distanceTo(m, age, px, py) {
+  const head = age / m.duration;
+  let best = Infinity;
+  for (let i = 1; i < m.path.length; i++) {
+    const p = m.path[i - 1], q = m.path[i];
+    if (p.s > head) break;
+    const part = Math.min(1, (head - p.s) / (q.s - p.s));
+    const ax = p.x * R, ay = p.y * R;
+    const bx = (p.x + (q.x - p.x) * part) * R, by = (p.y + (q.y - p.y) * part) * R;
+    const len2 = (bx - ax) ** 2 + (by - ay) ** 2;
+    const f = len2 ? Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / len2)) : 0;
+    best = Math.min(best, Math.hypot(px - (ax + f * (bx - ax)), py - (ay + f * (by - ay))));
+  }
+  return best;
+}
+
+function streakAt(event) {
+  const box = canvas.getBoundingClientRect();
+  const px = event.clientX - box.left - size / 2, py = event.clientY - box.top - size / 2;
+  let found = null, nearest = PICK_PX;
+  for (const [m, age] of onScreen()) {
+    const d = distanceTo(m, age, px, py);
+    if (d < nearest) { nearest = d; found = m; }
+  }
+  return found;
+}
+
+function drawSelected(m) {
+  ctx.lineCap = "round";
+  for (const [width, alpha] of [[9, 0.22], [2.5, 1]]) {   // a soft pink glow, then the line
+    ctx.strokeStyle = `rgba(255,140,140,${alpha})`; ctx.lineWidth = width;
+    ctx.beginPath();
+    m.path.forEach((p, i) => (i ? ctx.lineTo(p.x * R, p.y * R) : ctx.moveTo(p.x * R, p.y * R)));
+    ctx.stroke();
+  }
+  const end = m.path.at(-1);                         // a dot where it burned out
+  ctx.fillStyle = "#ff8c8c"; ctx.beginPath(); ctx.arc(end.x * R, end.y * R, 4, 0, 7); ctx.fill();
+  ctx.lineCap = "butt";
+}
+
+function select(m) {
+  selected = m;
+  $("details").hidden = !m;
+  if (!m) return;
+  setPlaying(false);
+  showDetails(m);
+  $("details").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+canvas.onpointermove = (e) => { canvas.style.cursor = streakAt(e) ? "pointer" : ""; };
+canvas.onclick = (e) => select(streakAt(e));         // empty sky = deselect
+$("who").onclick = () => latest && select(latest);
+$("close").onclick = () => select(null);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && selected) select(null); });
+
+// ---------- The details, in plain words ----------
+const num = (n, places = 0) => n.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places }).replace("-", "−");
+const MORE = {
+  GEM: "Geminids are grit shed by 3200 Phaethon, a rocky object that swings closer to the Sun than Mercury.",
+  "": "A lone piece of space dust, not part of any known shower.",
+};
+const ROUGHLY = [[0.005, "a grain of sand"], [0.05, "a grain of rice"], [0.5, "a dried pea"], [2, "a paper clip"],
+  [10, "a coin"], [100, "a golf ball"], [Infinity, "an apple or more"]];
+const country = (code) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code === "UK" ? "GB" : code); } catch { return code; } };
+
+function orbitWords({ axis, ecc, incl, near, far }) {
+  if (ecc >= 1 || axis <= 0) {
+    return ["An open path, not a closed loop",
+      "Its measured speed was a touch too high for an orbit around the Sun. That is almost always a small measuring error, not a visitor from another star."];
+  }
+  const years = axis ** 1.5;                         // Kepler: years = (size of orbit in AU) to the power 1.5
+  const tilt = incl > 90 ? "going round the opposite way to the planets" : `tilted ${num(incl)}° from the Earth's orbit`;
+  return [`From ${num(near, 2)} to ${num(far, 1)} AU from the Sun, once every ${num(years, years < 10 ? 1 : 0)} years`,
+    `Before it met the Earth it went round the Sun on its own path, ${tilt}. 1 AU is the Earth's distance from the Sun; Jupiter is at 5.2 AU.`];
+}
+
+function familyWords(tj) {
+  const kind = tj > 3 ? "Asteroid-like orbit" : tj > 2 ? "Comet-like orbit (short-period)" : "Comet-like orbit (Halley-type or long-period)";
+  return [kind, `Its Tisserand number is ${num(tj, 2)}: a score for how Jupiter steers an orbit. Above 3 looks like an asteroid's, below 3 like a comet's.`];
+}
+
+function showDetails(m) {
+  const time = new Date(START + m.t * 1000 + HERE.utcOffset * HOUR * 1000)
+    .toLocaleTimeString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit", second: "2-digit" });
+  const mg = m.grams < 1;
+  const places = [...new Set(m.stationIds.split(",").map((s) => country(s.slice(0, 2))))];
+  const rows = [
+    ["Shower", showerName(m), MORE[m.shower] ?? "Part of a known shower: dust that shares one parent comet or asteroid."],
+    ["Time", `${time} in Albuquerque`, `${num(m.duration, 2)} seconds from first glow to gone.`],
+    ["Where to look", whereInSky(m), "At its brightest point. Straight up is 90°."],
+    ["Height", `${num(m.h1)} km down to ${num(m.h2)} km`,
+      `About ${num(m.h2 / 11)} times higher than airliners fly, where the air is hundreds of thousands of times thinner than at the ground.`],
+    ["Path", `${num(m.length)} km long`, "The straight line it burned along before the air stopped it."],
+    ["Speed", `${num(m.vInit, 1)} km/s (about ${num(Math.round(m.vInit * 3.6) * 1000)} km/h)`,
+      `Fast enough to cross the United States in about ${num(4500 / m.vInit / 60)} minutes. On average ${num(m.vAvg, 1)} km/s: the air slows it down.`],
+    ["Entry angle", `${num(m.entry)}° below level`, "0° would skim along the top of the air; 90° would dive straight down."],
+    ["Brightness", `Magnitude ${num(m.best.mag, 1)} from Albuquerque`,
+      `${num(m.peakMag, 1)} as recorded, the standard way: as if 100 km straight overhead. Smaller is brighter; Sirius is −1.5 and the faintest stars you can see are about 6.`],
+    ["Mass", mg ? `${num(m.grams * 1000, m.grams < 0.01 ? 1 : 0)} milligrams` : m.grams < 1.05 ? "1 gram" : `${num(m.grams, m.grams < 10 ? 1 : 0)} grams`,
+      `About as heavy as ${ROUGHLY.find(([g]) => m.grams < g)[1]}. Estimated from how much light it gave off.`],
+    ["Seen by", `${m.cameras} cameras in ${places.join(", ")}`,
+      "Each camera sees it from a different spot. Combining the views pins down its path in 3D."],
+    ["Orbit", ...orbitWords(m.orbit)],
+    ["Family", ...familyWords(m.orbit.tisserand)],
+  ];
+  $("facts").replaceChildren(...rows.flatMap(([label, value, note]) => {
+    const dt = document.createElement("dt"), dd = document.createElement("dd"), small = document.createElement("small");
+    dt.textContent = label; dd.textContent = value; small.textContent = note; dd.append(small);
+    return [dt, dd];
+  }));
 }
 
 const watcher = new ResizeObserver(resize);

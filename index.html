@@ -15,7 +15,7 @@
   <section id="panel">
     <header>
       <h1>The Geminids over Albuquerque</h1>
-      <p>Every streak is a meteor that cameras recorded on the night of December 13, 2026, drawn where you would have seen it.</p>
+      <p>Every streak is a meteor that cameras recorded on the night of December 13, 2026, drawn where you would have seen it. Click a streak to explore it.</p>
     </header>
 
     <div id="now">
@@ -40,13 +40,22 @@
 
     <div id="latest">
       <h2>Latest meteor</h2>
-      <p id="who"></p>
+      <button id="who" type="button"></button>
     </div>
+
+    <section id="details" hidden>
+      <div id="details-head">
+        <h2>Selected meteor</h2>
+        <button id="close" type="button">Close</button>
+      </div>
+      <dl id="facts"></dl>
+    </section>
 
     <details>
       <summary>How to read this</summary>
       <p>The center is straight up and the rim is the horizon. East is on the left because you are looking up, not down at a map.</p>
       <p>The clock can run fast, but each streak always crosses at the speed it really had.</p>
+      <p>Click any streak or long exposure trail, or the latest meteor's text, to pause and see what was measured about it. Click empty sky or press Esc to let go. Mass is estimated from brightness, so treat it as a rough guide.</p>
       <p>The stars are real, down to the faintest you could see by eye, placed where they stood over Albuquerque at the time on the clock. Their tint comes from each star's measured color. Neither stars nor meteors include the half-degree lift the air gives things right at the horizon.</p>
       <p>Position, timing and peak brightness are measured. The fade in and out is a curve fitted through each measured peak. Dimming near the horizon assumes clear air.</p>
       <p>Data: <a href="https://globalmeteornetwork.org/data/">Global Meteor Network</a>, CC BY 4.0, trimmed and reprojected. Stars and constellations: <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> by Olaf Frohn, BSD-3-Clause, star data from Hipparcos.</p>
