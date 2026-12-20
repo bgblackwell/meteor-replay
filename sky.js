@@ -333,8 +333,8 @@ function applyView() {
   panY = Math.max(-room, Math.min(room, panY));
   // Put the dome's center at 0,0. The shift is in physical pixels, so it needs the dpr too.
   ctx.setTransform(dpr, 0, 0, dpr, dpr * (size / 2 + panX), dpr * (size / 2 + panY));
-  $("zoom-reset").hidden = zoom === 1;
-  canvas.style.touchAction = zoom > 1 || dome.classList.contains("full") ? "none" : "pan-y";
+  $("zoom-slider").value = Math.log(zoom) / Math.log(8);  // the slider is even in steps of doubling
+  $("zoom-slider").setAttribute("aria-valuetext", `${zoom.toFixed(1)} times`);
 }
 // Zoom by a factor, keeping the sky under the point (x, y) in place (px from the canvas center).
 function zoomAt(factor, x, y) {
@@ -814,13 +814,14 @@ function drawSelected(m) {
   ctx.lineCap = "butt";
 }
 
+const phone = matchMedia("(max-width: 820px)");     // on phones the details slide up from the bottom
 function select(m) {
   selected = m;
   $("details").hidden = !m;
   if (!m) return;
   setPlaying(false);
   showDetails(m);
-  if (!fullscreenOn()) $("details").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (!fullscreenOn() && !phone.matches) $("details").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 // Pointer on the sky. Not zoomed: a press picks a meteor at once, so it can't move away.
@@ -868,9 +869,8 @@ canvas.addEventListener("wheel", (e) => {
   zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), x, y);  // ctrlKey = trackpad pinch
 }, { passive: false });
 canvas.ondblclick = () => { zoom = 1; panX = panY = 0; applyView(); };
-$("zoom-in").onclick = () => zoomAt(1.6, 0, 0);
-$("zoom-out").onclick = () => zoomAt(1 / 1.6, 0, 0);
-$("zoom-reset").onclick = canvas.ondblclick;
+$("zoom-slider").oninput = (e) => zoomAt(8 ** Number(e.target.value) / zoom, 0, 0);  // toward the middle of the view
+$("zoom-slider").onpointerdown = (e) => e.stopPropagation();
 
 // About: tucked into a small link at the bottom; opens over the page.
 $("about-open").onclick = () => $("about").showModal();
