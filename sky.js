@@ -406,7 +406,8 @@ function drawDome() {
 // How big a point of light looks, by its magnitude: the same scale for stars and meteor heads,
 // so a magnitude -1 meteor looks like Sirius. Past Sirius it grows more slowly, as a
 // bright light does in a photo, up to about 7 px for the brightest fireballs.
-const pointSize = (mag) => mag > -1.5 ? 0.5 + 0.33 * (6 - mag) : Math.min(7, 2.98 + 0.5 * (-1.5 - mag));
+// Never below 0.4 px: a meteor's faint first moments can be fainter than any star drawn.
+const pointSize = (mag) => mag > -1.5 ? Math.max(0.4, 0.5 + 0.33 * (6 - mag)) : Math.min(7, 2.98 + 0.5 * (-1.5 - mag));
 
 function drawStars(sidereal) {
   for (const star of stars) {
@@ -629,6 +630,7 @@ const whereInSky = ({ best }) =>
 
 let last = performance.now(), textAt = 0;
 function frame(ms) {
+  requestAnimationFrame(frame);                      // first, so a drawing problem can't stop the sky
   const dt = Math.min(0.1, (ms - last) / 1000);      // real seconds since the last frame
   last = ms;
   if (playing) {
@@ -659,7 +661,6 @@ function frame(ms) {
   }
   for (const x of live) drawMeteor(x.m, x.age);
   if (selected) drawSelected(selected);
-  requestAnimationFrame(frame);
 }
 
 function setPlaying(on) {
