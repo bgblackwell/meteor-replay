@@ -192,6 +192,10 @@ const stars = STARS
   .map(([ra, dec, mag, bv]) => ({ ...precess(ra, dec), mag, color: starColor(bv) }))
   .sort((a, b) => b.mag - a.mag);                   // faint first, so bright ones draw on top
 
+// The Milky Way: the glow of billions of stars too faint to see one by one. It comes as five
+// outlines, each inside the last, so stacking them makes the dense parts brighter.
+const milkyWay = MILKY_WAY.map(({ level, rings }) => ({ level, rings: rings.map((ring) => ring.map(([ra, dec]) => precess(ra, dec))) }));
+
 // Constellation lines are straight on a flat star map but curve on the dome, so cut each one
 // into pieces no longer than 2 degrees, following the sky's great circles.
 function subdivide([ra1, dec1], [ra2, dec2]) {
@@ -331,6 +335,38 @@ function drawDome() {
   ctx.fillText("E", -R - 13, 0); ctx.fillText("W", R + 13, 0);
   ctx.font = "13px Overpass, sans-serif";
   if (grid) { ctx.fillText("30° up", 0, R * 2 / 3 - 10); ctx.fillText("60° up", 0, R / 3 - 10); }
+}
+
+// Drawn on a separate hidden canvas, softened, then copied in. The sky turns slowly, so that is
+// only redone after it has turned a quarter of a degree, or the window changed size.
+const glowCanvas = document.createElement("canvas"), glowCtx = glowCanvas.getContext("2d");
+let glowAt = NaN, glowSize = 0;
+function drawMilkyWay(sidereal) {
+  if (Math.abs(sidereal - glowAt) > rad(0.25) || glowSize !== canvas.width) {
+    glowAt = sidereal; glowSize = canvas.width;
+    glowCanvas.width = glowCanvas.height = canvas.width;
+    const g = glowCtx, scale = canvas.width / size;
+    g.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.width / 2);
+    g.clearRect(-size / 2, -size / 2, size, size);
+    g.save();
+    g.beginPath(); g.arc(0, 0, R, 0, 7); g.clip();    // nothing below the horizon
+    g.filter = `blur(${Math.round(R / 90)}px)`;      // soft edges, where the browser can do it
+    for (const { rings } of milkyWay) {
+      g.fillStyle = "rgba(185,200,225,0.045)";       // each layer adds a little more light
+      g.beginPath();
+      for (const ring of rings) {
+        ring.forEach((p, i) => {
+          const at = starAt(p, sidereal);
+          const [x, y] = toDome(Math.max(-60, at.altitude), at.azimuth);  // below the horizon: clipped away
+          i ? g.lineTo(x * R, y * R) : g.moveTo(x * R, y * R);
+        });
+        g.closePath();
+      }
+      g.fill("evenodd");                             // so holes in an outline stay dark
+    }
+    g.restore();
+  }
+  ctx.drawImage(glowCanvas, -size / 2, -size / 2, size, size);
 }
 
 function drawStars(sidereal) {
@@ -551,7 +587,7 @@ function frame(ms) {
   skyFlash();
   const sidereal = siderealTime(START + now * 1000);  // where the turning sky is at the clock time
   if ($("constellations").checked) drawConstellations(sidereal);
-  if ($("stars").checked) drawStars(sidereal);
+  if ($("stars").checked) { drawMilkyWay(sidereal); drawStars(sidereal); }
   if ($("trains").checked) drawTrains();
   if ($("trails").checked) {
     // A meteor still crossing only leaves trail up to where its head has reached.

@@ -10,4 +10,4 @@ To preview: double-click start.command (the first time, right-click it and choos
 
 Meteor data: [Global Meteor Network](https://globalmeteornetwork.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Stars and constellation lines: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD-3-Clause; star data from Hipparcos. Rebuild stars.js from the files in raw/ with python3 stars.py.
+Stars, constellation lines and the Milky Way: [d3-celestial](https://github.com/ofrohn/d3-celestial) by Olaf Frohn, BSD-3-Clause; star data from Hipparcos. Rebuild stars.js and milkyway.js from the files in raw/ with python3 stars.py.

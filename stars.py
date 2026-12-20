@@ -3,7 +3,8 @@
 Run:  python3 stars.py
 In:   raw/stars.6.json                 (every star down to magnitude 6, about 5,000)
       raw/constellations.lines.json    (the stick figures of the 88 constellations)
-Out:  stars.js
+      raw/mw.json                      (the Milky Way, as 5 outlines from faint to dense)
+Out:  stars.js, milkyway.js
 
 Raw files: https://github.com/ofrohn/d3-celestial/tree/master/data
 Data credit: d3-celestial by Olaf Frohn, BSD-3-Clause; star data from Hipparcos
@@ -151,4 +152,27 @@ with open("stars.js", "w") as out:
     out.write("\n];\nconst CONSTELLATIONS = [\n")
     out.write(",\n".join(json.dumps(c, separators=(",", ":"), ensure_ascii=False) for c in figures))
     out.write("\n];\n")
-print(f"{len(stars)} stars, {len(figures)} constellation figures")
+
+# The Milky Way: each outline is a set of rings (an outer edge, sometimes with holes).
+# Keep a point only once it is 0.4 degrees from the last one kept: plenty for a soft glow.
+def thin(ring):
+    kept = [ring[0]]
+    for lon, lat in ring[1:]:
+        plon, plat = kept[-1]
+        step = math.hypot((lon - plon + 180) % 360 - 180, lat - plat)
+        if step >= 0.4:
+            kept.append([lon, lat])
+    return [[ra(lon), dec(lat)] for lon, lat in kept] if len(kept) > 3 else None
+
+layers = []
+for level, f in enumerate(json.load(open("raw/mw.json"))["features"], 1):
+    rings = [r for poly in f["geometry"]["coordinates"] for r in map(thin, poly) if r]
+    layers.append({"level": level, "rings": rings})
+
+with open("milkyway.js", "w") as out:
+    out.write("// Made by stars.py. Data: d3-celestial by Olaf Frohn, BSD-3-Clause.\n")
+    out.write("// MILKY_WAY: 5 layers from faint to dense; each ring is [RA, Dec] points, degrees, year 2000 grid.\n")
+    out.write("const MILKY_WAY = " + json.dumps(layers, separators=(",", ":")) + ";\n")
+
+points = sum(len(r) for layer in layers for r in layer["rings"])
+print(f"{len(stars)} stars, {len(figures)} constellation figures, Milky Way {points} points")
