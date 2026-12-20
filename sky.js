@@ -214,47 +214,13 @@ const figures = CONSTELLATIONS.map(({ name, label, lines }) => ({
 }));
 
 
-// What one person would notice. The cameras watch the whole sky and never blink; a person
-// looks one way and misses faint ones. Two parts, both from visual meteor observers' research:
-//   - Brightness: the chance of seeing a meteor depends on how much brighter it is than the
-//     faintest star you can see (Koschack & Rendtel 1990, as used by the International
-//     Meteor Organization). A dark site shows stars to about magnitude 6.5; Albuquerque's
-//     city glow cuts that to about 4.5.
-//   - Where you look: we assume you lie back facing 55° up, toward the side of the sky where
-//     the Geminids come from. You catch everything within 30° of that spot, fewer further
-//     out, and almost nothing behind you.
-// Which meteors you "noticed" is a weighted coin toss, seeded by each meteor's ID, so the same
-// ones are picked every time.
-const SKY_LIMIT = { dark: 6.5, city: 4.5 };
-const GEMINID_RADIANT = { ra: rad(113.2), dec: rad(32.5) };  // where Geminids come from, tonight
-
-function chanceOfNoticing(dm) {                     // dm = limiting magnitude minus meteor magnitude
-  if (dm <= -0.5) return 0;
-  const x = dm + 0.5;
-  return 1 - Math.exp(-(0.003 * x + 0.0056 * x ** 2 + 0.0014 * x ** 4));
-}
-function hash01(text) {                             // a fixed, random-looking number from 0 to 1
+// A fixed, random-looking number from 0 to 1 for any text: the same text always gives the same
+// number, so the weighted coin tosses below come out the same on every reload.
+function hash01(text) {
   let h = 2166136261;
   for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0) / 4294967296;
 }
-function noticeFor(m) {
-  const radiant = starAt(GEMINID_RADIANT, siderealTime(START + m.t * 1000));
-  const look = { altitude: 55, azimuth: radiant.azimuth };
-  const v = ({ altitude, azimuth }) => [Math.cos(rad(altitude)) * Math.sin(azimuth), Math.cos(rad(altitude)) * Math.cos(azimuth), Math.sin(rad(altitude))];
-  const [p, q] = [v(m.best), v(look)];
-  const away = Math.acos(Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])) * 180 / Math.PI;
-  const field = away <= 30 ? 1 : Math.max(0, 1 - (away - 30) / 60);  // 1 near the middle, 0 at 90° away
-  const roll = hash01(m.id);
-  return {
-    all: true,
-    dark: roll < chanceOfNoticing(SKY_LIMIT.dark - m.best.mag) * field,
-    city: roll < chanceOfNoticing(SKY_LIMIT.city - m.best.mag) * field,
-  };
-}
-for (const m of meteors) m.notice = noticeFor(m);
-let view = "all";                                   // all | dark | city
-const shown = (m) => m.notice[view];
 
 
 // ---------- Persistent trains ----------
@@ -324,7 +290,7 @@ function trainPoints(m, seconds) {                   // where the train is, seco
   });
   return points;
 }
-const trainsNow = () => trains.filter((m) => shown(m) && m.t <= now && now < m.t + m.train.life);
+const trainsNow = () => trains.filter((m) => m.t <= now && now < m.t + m.train.life);
 
 
 // ---------- 6. Draw ----------
@@ -350,11 +316,10 @@ function drawDome() {
   g.addColorStop(0, "#050a12"); g.addColorStop(0.7, "#08131d"); g.addColorStop(1, "#16303a");
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
-  // Glow near the horizon: city lights in town, faint natural airglow at a dark site.
+  // Faint natural airglow near the horizon, as a dark site shows it.
   const haze = ctx.createRadialGradient(0, 0, R * 0.5, 0, 0, R);
-  const tint = view === "city" ? "150,118,88" : "80,110,100";
-  haze.addColorStop(0, `rgba(${tint},0)`);
-  haze.addColorStop(1, `rgba(${tint},${view === "city" ? 0.34 : 0.12})`);
+  haze.addColorStop(0, "rgba(80,110,100,0)");
+  haze.addColorStop(1, "rgba(80,110,100,0.12)");
   ctx.fillStyle = haze;
   ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
   ctx.strokeStyle = "rgba(190,215,215,.16)"; ctx.lineWidth = 1;
@@ -373,7 +338,7 @@ function drawStars(sidereal) {
     const { altitude, azimuth } = starAt(star, sidereal);
     if (altitude <= 0) continue;
     const mag = star.mag + 0.2 * airmass(altitude);  // the same air that dims meteors
-    if (mag > (view === "city" ? SKY_LIMIT.city : 6)) continue;  // too faint to see by eye
+    if (mag > 6) continue;                          // too faint to see by eye
     const [x, y] = toDome(altitude, azimuth);
     const r = 0.5 + 0.33 * (6 - mag);               // brighter = bigger dot, about 0.5 to 3 px
     const alpha = Math.min(1, 0.22 + 0.16 * (6 - mag));
@@ -521,9 +486,7 @@ let live = [];                                       // meteors crossing right n
 const firstAfter = (t) => { const i = meteors.findIndex((m) => m.t >= t); return i < 0 ? meteors.length : i; };
 
 function jump(t) {
-  now = t; next = firstAfter(t); live = [];
-  latest = null;
-  for (let i = next - 1; i >= 0 && !latest; i--) if (shown(meteors[i])) latest = meteors[i];
+  now = t; next = firstAfter(t); latest = meteors[next - 1] || null; live = [];
   showText();
 }
 
@@ -534,7 +497,7 @@ const clockText = (t) => new Date(START + t * 1000 + HERE.utcOffset * HOUR * 100
 
 function showText() {
   $("clock").textContent = clockText(now);
-  $("count").textContent = `${upTo[view][next].toLocaleString()} of ${upTo[view][meteors.length].toLocaleString()} so far`;
+  $("count").textContent = `${next.toLocaleString()} of ${meteors.length.toLocaleString()} so far`;
   $("scrub").value = now;
   $("scrub").setAttribute("aria-valuetext", clockText(now));
   const done = (now - DUSK) / 600;
@@ -547,7 +510,7 @@ function showText() {
 let recentIds = "";
 function showRecent() {
   const list = [];
-  for (let i = next - 1; i >= 0 && list.length < 5; i--) if (shown(meteors[i])) list.push(meteors[i]);
+  for (let i = next - 1; i >= 0 && list.length < 5; i--) list.push(meteors[i]);
   const ids = list.map((m) => m.id).join();
   if (ids === recentIds) return;
   recentIds = ids;
@@ -576,7 +539,6 @@ function frame(ms) {
     for (const x of live) x.age += dt;               // ...each streak runs in real time
     while (next < meteors.length && meteors[next].t <= now) {
       const m = meteors[next++];
-      if (!shown(m)) continue;                       // one person would have missed it
       latest = m;
       live.push({ m, age: 0 });
     }
@@ -595,7 +557,7 @@ function frame(ms) {
     // A meteor still crossing only leaves trail up to where its head has reached.
     const ageOf = new Map(live.map((x) => [x.m, x.age]));
     for (let i = next - 1; i >= 0 && meteors[i].t > now - 1800; i--) {
-      if (shown(meteors[i])) drawMeteor(meteors[i], ageOf.get(meteors[i]) ?? Infinity, 0.85, false);
+      drawMeteor(meteors[i], ageOf.get(meteors[i]) ?? Infinity, 0.85, false);
     }
   }
   for (const x of live) drawMeteor(x.m, x.age);
@@ -609,31 +571,14 @@ function setPlaying(on) {
   $("play").textContent = on ? "Pause" : "Play";
 }
 
-// Running counts for each view: upTo[view][i] = how many of the first i meteors it shows.
-const upTo = {};
-for (const v of ["all", "dark", "city"]) {
-  upTo[v] = new Int32Array(meteors.length + 1);
-  meteors.forEach((m, i) => (upTo[v][i + 1] = upTo[v][i] + (m.notice[v] ? 1 : 0)));
-}
-
-// Timeline: count meteors in 10-minute bins. Bars keep the cameras' scale, so the one-person
-// views show how many fewer you'd have noticed.
-const binOf = (m) => Math.min((DAWN - DUSK) / 600 - 1, Math.floor((m.t - DUSK) / 600));
-const allBins = new Array((DAWN - DUSK) / 600).fill(0);
-for (const m of meteors) allBins[binOf(m)]++;
-const tallest = Math.max(...allBins);
-function drawBars() {
-  const bins = new Array(allBins.length).fill(0);
-  for (const m of meteors) if (shown(m)) bins[binOf(m)]++;
-  $("bars").replaceChildren(...bins.map((n) => {
-    const bar = document.createElement("i");
-    bar.style.height = `${100 * n / tallest}%`;
-    return bar;
-  }));
-}
-drawBars();
-for (const input of document.querySelectorAll("input[name=view]")) {
-  input.onchange = () => { view = input.value; drawBars(); jump(now); if (selected && !shown(selected)) select(null); };
+// Timeline: count meteors in 10-minute bins
+const bins = new Array((DAWN - DUSK) / 600).fill(0);
+for (const m of meteors) bins[Math.min(bins.length - 1, Math.floor((m.t - DUSK) / 600))]++;
+const tallest = Math.max(...bins);
+for (const n of bins) {
+  const bar = document.createElement("i");
+  bar.style.height = `${100 * n / tallest}%`;
+  $("bars").append(bar);
 }
 for (const label of ["5 PM", "8:30", "Midnight", "3:30", "7 AM"]) {
   const s = document.createElement("span"); s.textContent = label; $("hours").append(s);
@@ -670,7 +615,7 @@ function onScreen() {
   for (const g of gone) if (!onNow.has(g.m)) onNow.set(g.m, Infinity);
   if ($("trails").checked) {
     for (let i = next - 1; i >= 0 && meteors[i].t > now - 1800; i--) {
-      if (shown(meteors[i]) && !onNow.has(meteors[i])) onNow.set(meteors[i], Infinity);
+      if (!onNow.has(meteors[i])) onNow.set(meteors[i], Infinity);
     }
   }
   if (selected) onNow.set(selected, Infinity);
