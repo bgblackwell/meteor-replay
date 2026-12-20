@@ -203,7 +203,9 @@ const figures = CONSTELLATIONS.map(({ name, label, lines }) => ({
 const $ = (id) => document.getElementById(id);
 const canvas = $("sky"), ctx = canvas.getContext("2d");
 let size = 0, R = 0;                                 // canvas width and dome radius, in px
-const AFTERGLOW = 0.22;                              // seconds a streak lingers behind its head
+// Each bit of the streak glows on for TAIL seconds after the head passes it, then is gone.
+// The oldest bits go first, so the tail shrinks back toward where the meteor burned out.
+const TAIL = 0.4;
 
 function resize() {
   const dpr = Math.min(2, devicePixelRatio || 1);
@@ -282,7 +284,7 @@ function drawMeteor(m, age, strength = 1, fade = true) {
     const p = m.path[i - 1], q = m.path[i];
     if (p.s > head) break;                           // not there yet
     const since = age === Infinity || !fade ? 0 : Math.max(0, age - q.s * m.duration);
-    const light = q.glow * strength * Math.exp(-since / AFTERGLOW);
+    const light = q.glow * strength * Math.max(0, 1 - since / TAIL) ** 2;
     if (light < 0.01) continue;
     const part = Math.min(1, (head - p.s) / (q.s - p.s));  // smooth motion between points
     ctx.beginPath();
@@ -344,7 +346,7 @@ function frame(ms) {
       latest = meteors[next++];
       live.push({ m: latest, age: 0 });
     }
-    live = live.filter((x) => x.age < x.m.duration + AFTERGLOW * 5);
+    live = live.filter((x) => x.age < x.m.duration + TAIL);
     if (now >= DAWN) { now = DAWN; setPlaying(false); }
     if (ms - textAt > 120) { showText(); textAt = ms; }
   }
