@@ -346,7 +346,7 @@ function lightAt(m, s, age) {
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1);
   size = canvas.clientWidth;
-  baseR = size / 2 - 24;
+  baseR = Math.max(1, size / 2 - 24);                 // never zero or less, even mid-layout
   canvas.width = canvas.height = size * dpr;
   applyView();
 }
@@ -697,7 +697,7 @@ function showTip(x) {
   $("hoverline").hidden = false;
 }
 function hideTip() { $("tip").hidden = $("hoverline").hidden = true; }
-track.onpointerdown = (e) => { track.setPointerCapture(e.pointerId); jump(timeAtX(e.clientX)); showTip(e.clientX); };
+track.onpointerdown = (e) => { try { track.setPointerCapture(e.pointerId); } catch {} jump(timeAtX(e.clientX)); showTip(e.clientX); };
 track.onpointermove = (e) => { showTip(e.clientX); if (track.hasPointerCapture(e.pointerId)) jump(timeAtX(e.clientX)); };
 track.onpointerleave = (e) => { if (!track.hasPointerCapture(e.pointerId)) hideTip(); };
 track.onpointerup = (e) => { if (e.pointerType !== "mouse") hideTip(); };
