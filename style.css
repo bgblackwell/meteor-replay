@@ -25,6 +25,8 @@ button:hover { border-color: var(--soft); }
 #speeds button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
 label { flex-basis: 100%; min-height: 32px; display: flex; gap: 10px; align-items: center; cursor: pointer; }
 label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; }
+#view { flex-basis: 100%; display: grid; gap: 4px; margin: 6px 0 0; padding: 0; border: 0; }
+#view legend { padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 600; color: var(--soft); }
 #who { display: block; width: 100%; min-height: 3em; padding: 0; border: 0; text-align: left; font: inherit; color: var(--ink);
   text-decoration: underline dotted var(--soft); text-underline-offset: 4px; }
 #who:disabled { text-decoration: none; cursor: default; }
