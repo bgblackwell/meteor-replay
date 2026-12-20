@@ -128,6 +128,7 @@ for (const [id, t, shower, la1, lo1, h1, la2, lo2, h2, duration, peakMag, peakHt
     id, t, shower, duration, path, best, speed: length / duration, h1, h2, length, peakMag,
     vInit, vAvg, entry, grams, cameras, stationIds,
     orbit: { axis, ecc, incl, near, far, tisserand },
+    a, b,                                            // start and end, km from Earth's center
   });
 }
 
@@ -256,6 +257,76 @@ let view = "all";                                   // all | dark | city
 const shown = (m) => m.notice[view];
 
 
+// ---------- Persistent trains ----------
+// Some meteors leave a faint glowing ribbon that hangs in the sky for minutes, bent by
+// high-altitude winds. The odds below come from a camera study at the Sevilleta refuge, just
+// south of Albuquerque, matched with Global Meteor Network data (Cordonnier et al. 2024,
+// "Not So Fast: A New Catalog of Meteor Persistent Trains", arXiv 2407.18344):
+//   - The best predictor is how low the meteor gets. Trains form in a layer about 85 to 93 km
+//     up, where ozone helps metal atoms from the meteor keep glowing. A meteor that burns out
+//     above about 93.5 km almost never leaves one.
+//   - For meteors that get that low, the study gives a rate per shower, and for the rest a
+//     rate by the kind of orbit they came from.
+// The study's camera picked up fainter glows than an eye can, so these are generous.
+const TRAIN_ZONE = 93.5;                             // km: burn out above this and there is no train
+const TRAIN_RATE = {                                 // shower: share of meteors reaching the layer that left a train
+  GEM: 0.172, TAH: 0.487, STA: 0.266, STS: 0.333, AND: 0.583, NTA: 0.212, HYD: 0.164, OER: 0.333,
+  LYR: 0.188, QUA: 0.125, MON: 0.2, DAT: 0.125, NOO: 0.103, COM: 0.087, ORI: 0.057, SDA: 0.048,
+};                                                   // (only showers with 20 or more such meteors in the study)
+const TRAIN_BY_ORBIT = [[2, 0.104, "comet-like (long-period)"], [3, 0.243, "comet-like (short-period)"],
+  [Infinity, 0.166, "asteroid-like"]];               // Tisserand number up to 2, up to 3, above 3
+const TRAIN_MINUTES = [[1, 2, 119], [2, 5, 185], [5, 10, 139], [10, 15, 54], [15, 30, 35]];  // study's counts
+
+function trainChance(m) {
+  if (m.h2 > TRAIN_ZONE) return { p: 0.01, why: "high" };
+  if (TRAIN_RATE[m.shower] != null) return { p: TRAIN_RATE[m.shower], why: "shower" };
+  const [, p, kind] = TRAIN_BY_ORBIT.find(([top]) => m.orbit.tisserand <= top);
+  return { p, why: "orbit", kind };
+}
+
+// Which meteors get a modeled train: a weighted coin toss seeded by the meteor's ID, so it is
+// the same every time. Its life is drawn from the study's spread of train durations.
+function modeledTrain(m, p) {
+  if (hash01("train " + m.id) >= p) return null;
+  const total = TRAIN_MINUTES.reduce((sum, [, , n]) => sum + n, 0);
+  let roll = hash01("life " + m.id) * total, bin = TRAIN_MINUTES[0];
+  for (bin of TRAIN_MINUTES) { if (roll < bin[2]) break; roll -= bin[2]; }
+  const minutes = bin[0] + (bin[1] - bin[0]) * hash01("within " + m.id);
+  // The glowing part: where the path crosses 85 to 93 km, or its lowest 8 km if it misses that.
+  let top = Math.min(93, m.h1), bottom = Math.max(85, m.h2);
+  if (top - bottom < 1) { top = Math.min(m.h1, m.h2 + 8); bottom = m.h2; }
+  const sAt = (h) => (m.h1 - h) / (m.h1 - m.h2 || 1);
+  const along = Array.from({ length: 13 }, (_, i) => sAt(top) + (sAt(bottom) - sAt(top)) * i / 12);
+  return { life: minutes * 60, along, heights: along.map((s) => m.h1 + (m.h2 - m.h1) * s) };
+}
+
+const trains = [];
+for (const m of meteors) {
+  m.trainOdds = trainChance(m);
+  m.train = modeledTrain(m, m.trainOdds.p);
+  if (m.train) trains.push(m);
+}
+
+// Wind at train height: one breeze for the night, about 50 m/s from a random direction, that
+// gets stronger and turns with height, so trains drift, bend and twist. That gives 26 to 74 m/s
+// across the layer; measured train drifts run 27 to 81 m/s (Spurný et al. 2014).
+const WIND_FROM = 2 * Math.PI * hash01("wind tonight");
+const EAST = [-sLon, cLon, 0], NORTH = [-sLat * cLon, -sLat * sLon, cLat];   // at your spot
+function trainPoints(m, seconds) {                   // where the train is, seconds after it formed
+  const points = [];
+  m.train.along.forEach((s, i) => {
+    const h = m.train.heights[i];
+    const speed = 50 + 6 * (h - 89), heading = WIND_FROM + rad(15) * (h - 89);
+    const km = speed * seconds / 1000;
+    const de = km * Math.sin(heading), dn = km * Math.cos(heading);
+    const at = lookAt(m.a.map((v, k) => v + (m.b[k] - v) * s + EAST[k] * de + NORTH[k] * dn));
+    points.push(at.altitude > 0 ? toDome(at.altitude, at.azimuth) : null);
+  });
+  return points;
+}
+const trainsNow = () => trains.filter((m) => shown(m) && m.t <= now && now < m.t + m.train.life);
+
+
 // ---------- 6. Draw ----------
 const $ = (id) => document.getElementById(id);
 const canvas = $("sky"), ctx = canvas.getContext("2d");
@@ -342,6 +413,32 @@ function drawConstellations(sidereal) {
     const [x, y] = toDome(at.altitude, at.azimuth);
     ctx.fillText(name, x * R, y * R);
   }
+}
+
+// A train is faint: a dim, warm ribbon that fades in, holds, then fades out over the second
+// half of its life, slowly widening as it spreads. Brighter meteors leave brighter trains.
+function drawTrains() {
+  ctx.lineJoin = ctx.lineCap = "round";
+  for (const m of trainsNow()) {
+    const age = now - m.t, life = m.train.life;
+    const strength = Math.max(0.15, Math.min(1, (4 - m.best.mag) / 6));
+    const fade = Math.min(1, age / 5) * (age < life / 2 ? 1 : 1 - (age - life / 2) / (life / 2));
+    const alpha = 0.3 * strength * fade;
+    if (alpha < 0.01) continue;
+    const width = 1.2 + 2 * age / life;
+    for (const [w, a] of [[width * 3, alpha * 0.25], [width, alpha]]) {
+      ctx.strokeStyle = `rgba(255,208,165,${a})`; ctx.lineWidth = w;
+      ctx.beginPath();
+      let on = false;
+      for (const p of trainPoints(m, age)) {
+        if (!p) { on = false; continue; }
+        on ? ctx.lineTo(p[0] * R, p[1] * R) : ctx.moveTo(p[0] * R, p[1] * R);
+        on = true;
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.lineJoin = "miter"; ctx.lineCap = "butt";
 }
 
 // age = seconds since it lit up. Pass Infinity to draw the whole path at once.
@@ -493,6 +590,7 @@ function frame(ms) {
   const sidereal = siderealTime(START + now * 1000);  // where the turning sky is at the clock time
   if ($("constellations").checked) drawConstellations(sidereal);
   if ($("stars").checked) drawStars(sidereal);
+  if ($("trains").checked) drawTrains();
   if ($("trails").checked) {
     // A meteor still crossing only leaves trail up to where its head has reached.
     const ageOf = new Map(live.map((x) => [x.m, x.age]));
@@ -579,6 +677,12 @@ function onScreen() {
   return onNow;
 }
 
+function toSegment(px, py, ax, ay, bx, by) {        // distance from a point to a line segment
+  const len2 = (bx - ax) ** 2 + (by - ay) ** 2;
+  const f = len2 ? Math.max(0, Math.min(1, ((px - ax) * (bx - ax) + (py - ay) * (by - ay)) / len2)) : 0;
+  return Math.hypot(px - (ax + f * (bx - ax)), py - (ay + f * (by - ay)));
+}
+
 // Shortest distance from the click to the part of a streak that is drawn, in pixels.
 function distanceTo(m, age, px, py) {
   const head = age / m.duration;
@@ -604,6 +708,16 @@ function streakAt(event) {
   for (const [m, age] of onScreen()) {
     const d = distanceTo(m, age, px, py);
     if (d < (moving.has(m) ? PICK_MOVING_PX : PICK_PX) && d < nearest) { nearest = d; found = m; }
+  }
+  if ($("trains").checked) {                         // a train picks the meteor that left it
+    for (const m of trainsNow()) {
+      const pts = trainPoints(m, now - m.t);
+      for (let i = 1; i < pts.length; i++) {
+        if (!pts[i - 1] || !pts[i]) continue;
+        const d = toSegment(px, py, pts[i - 1][0] * R, pts[i - 1][1] * R, pts[i][0] * R, pts[i][1] * R);
+        if (d < PICK_PX && d < nearest) { nearest = d; found = m; }
+      }
+    }
   }
   return found;
 }
@@ -661,6 +775,18 @@ function familyWords(tj) {
   return [kind, `Its Tisserand number is ${num(tj, 2)}: a score for how Jupiter steers an orbit. Above 3 looks like an asteroid's, below 3 like a comet's.`];
 }
 
+function trainWords(m) {
+  const { p, why, kind } = m.trainOdds;
+  const value = `About ${num(p * 100)}% chance it left one`;
+  const reason = why === "high"
+    ? `It burned out at ${num(m.h2)} km, above ${TRAIN_ZONE} km. Meteors that stop that high almost never leave a glowing train.`
+    : why === "shower"
+      ? `It got down to ${num(m.h2)} km, ${m.h2 < 85 ? "passing through" : "into"} the 85–93 km layer where trains form. Of ${showerName(m)}s that got that low in a New Mexico camera study, ${num(p * 100)}% left a train lasting over a minute.`
+      : `It got down to ${num(m.h2)} km, ${m.h2 < 85 ? "passing through" : "into"} the 85–93 km layer where trains form. Of meteors on ${kind} orbits that got that low in a New Mexico camera study, ${num(p * 100)}% left a train lasting over a minute.`;
+  const modeled = m.train ? ` With modeled trains on, this one gets one lasting about ${num(m.train.life / 60)} minutes.` : "";
+  return [value, `${reason}${modeled} That camera picked up fainter glows than an eye can.`];
+}
+
 function showDetails(m) {
   const time = new Date(START + m.t * 1000 + HERE.utcOffset * HOUR * 1000)
     .toLocaleTimeString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit", second: "2-digit" });
@@ -684,6 +810,7 @@ function showDetails(m) {
       "Each camera sees it from a different spot. Combining the views pins down its path in 3D."],
     ["Orbit", ...orbitWords(m.orbit)],
     ["Family", ...familyWords(m.orbit.tisserand)],
+    ["Persistent train", ...trainWords(m)],
   ];
   $("facts").replaceChildren(...rows.flatMap(([label, value, note]) => {
     const dt = document.createElement("dt"), dd = document.createElement("dd"), small = document.createElement("small");
