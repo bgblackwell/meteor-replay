@@ -345,6 +345,11 @@ function drawDome() {
   if (grid) { ctx.fillText("30° up", 0, R * 2 / 3 - 10); ctx.fillText("60° up", 0, R / 3 - 10); }
 }
 
+// How big a point of light looks, by its magnitude: the same scale for stars and meteor heads,
+// so a magnitude -1 meteor looks like Sirius. Past Sirius it grows more slowly, as a
+// bright light does in a photo, up to about 7 px for the brightest fireballs.
+const pointSize = (mag) => mag > -1.5 ? 0.5 + 0.33 * (6 - mag) : Math.min(7, 2.98 + 0.5 * (-1.5 - mag));
+
 function drawStars(sidereal) {
   for (const star of stars) {
     const { altitude, azimuth } = starAt(star, sidereal);
@@ -352,7 +357,7 @@ function drawStars(sidereal) {
     const mag = star.mag + 0.2 * airmass(altitude);  // the same air that dims meteors
     if (mag > 6) continue;                          // too faint to see by eye
     const [x, y] = toDome(altitude, azimuth);
-    const r = 0.5 + 0.33 * (6 - mag);               // brighter = bigger dot, about 0.5 to 3 px
+    const r = pointSize(mag);                        // brighter = bigger dot, about 0.5 to 3 px
     const alpha = Math.min(1, 0.22 + 0.16 * (6 - mag));
     ctx.fillStyle = `rgba(${star.color},${alpha})`;
     if (r < 1.2) { ctx.fillRect(x * R - r, y * R - r, 2 * r, 2 * r); continue; }
@@ -436,12 +441,13 @@ function drawMeteor(m, age, strength = 1, fade = true) {
     ctx.beginPath();
     ctx.moveTo(p.x * R, p.y * R);
     ctx.lineTo((p.x + (q.x - p.x) * part) * R, (p.y + (q.y - p.y) * part) * R);
-    if (strength === 1) {                            // soft halo
-      ctx.strokeStyle = `rgba(${color},${light * 0.16})`;
-      ctx.lineWidth = (3 + 7 * q.glow) * taper; ctx.stroke();
+    const width = Math.max(0.7, 1.4 * pointSize(q.mag) - 0.4) * strength;  // as wide as the head there
+    if (strength === 1) {                            // a thin, faint halo hugging the streak
+      ctx.strokeStyle = `rgba(${color},${light * 0.1})`;
+      ctx.lineWidth = width * 2.4 * taper; ctx.stroke();
     }
     ctx.strokeStyle = `rgba(${color},${light})`;
-    ctx.lineWidth = (0.7 + 2.3 * q.glow * strength) * taper; ctx.stroke();
+    ctx.lineWidth = width * taper; ctx.stroke();
   }
   if (moving && strength === 1) drawHead(m, age);
 }
@@ -459,28 +465,38 @@ function headAt(m, age) {
   return null;
 }
 
-// The head: a white-hot core in a colored glow. A screen can't be as bright as a fireball,
-// so very bright meteors get a bigger glow instead: it grows with every magnitude past +1.
+// The head: a point of light sized like a star of the same brightness, white-hot in the middle
+// and fading fast at the edge, with a faint, short glow around it. Only the brightest add a
+// slightly wider, very faint wing, as a camera shows.
 function drawHead(m, age) {
   const h = headAt(m, age);
   if (!h || h.glow <= 0.01) return;
   const x = h.x * R, y = h.y * R, c = m.headColor.join(",");
-  const bloom = Math.min(36, 3 + 6 * h.glow + 6 * Math.max(0, 1 - h.mag));
-  const g = ctx.createRadialGradient(x, y, 0, x, y, bloom);
-  g.addColorStop(0, `rgba(${c},${Math.min(0.65, 0.15 + 0.5 * h.glow)})`);
+  const r = pointSize(h.mag), a = Math.min(1, 0.3 + h.glow);
+  const core = $("vivid").checked ? mixRGB([255, 255, 255], m.headColor, 0.35).join(",") : "255,255,255";
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.5);
+  g.addColorStop(0, `rgba(${core},${a})`);
+  g.addColorStop(0.25, `rgba(${core},${a * 0.9})`);
+  g.addColorStop(0.4, `rgba(${c},${a * 0.4})`);
+  g.addColorStop(0.65, `rgba(${c},${a * 0.08})`);
   g.addColorStop(1, `rgba(${c},0)`);
   ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(x, y, bloom, 0, 7); ctx.fill();
-  ctx.fillStyle = `rgba(255,255,255,${Math.min(1, 0.25 + h.glow)})`;
-  ctx.beginPath(); ctx.arc(x, y, 0.8 + 1.8 * h.glow, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x, y, r * 2.5, 0, 7); ctx.fill();
+  if (h.mag < 0) {
+    const wing = r * 5, w = ctx.createRadialGradient(x, y, r, x, y, wing);
+    w.addColorStop(0, `rgba(${c},${Math.min(0.08, 0.02 * -h.mag)})`);
+    w.addColorStop(1, `rgba(${c},0)`);
+    ctx.fillStyle = w;
+    ctx.beginPath(); ctx.arc(x, y, wing, 0, 7); ctx.fill();
+  }
 }
 
-// A fireball brighter than about magnitude −4 lights up the whole sky for a moment.
+// Only a real fireball, brighter than about magnitude −6, lights up the whole sky a little.
 function skyFlash() {
   let flash = 0;
   for (const x of live) {
     const h = headAt(x.m, x.age);
-    if (h && h.mag < -3.5) flash = Math.max(flash, Math.min(0.3, 0.03 * 10 ** (-0.4 * (h.mag + 4))));
+    if (h && h.mag < -6) flash = Math.max(flash, Math.min(0.12, 0.02 * 10 ** (-0.4 * (h.mag + 6))));
   }
   if (!flash) return;
   ctx.fillStyle = `rgba(150,165,190,${flash})`;
