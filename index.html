@@ -10,7 +10,26 @@
 </head>
 <body>
 <main>
-  <div id="dome"><canvas id="sky" role="img" aria-label="Map of the whole sky with meteors crossing it"></canvas></div>
+  <div id="dome">
+    <canvas id="sky" role="img" aria-label="Map of the whole sky with meteors crossing it"></canvas>
+    <div id="tools">
+      <button id="menu-button" type="button" aria-expanded="false" aria-controls="menu">Display</button>
+      <button id="fullscreen" type="button">Full screen</button>
+      <div id="menu" hidden>
+        <label><input id="stars" type="checkbox" checked> Stars</label>
+        <label><input id="constellations" type="checkbox"> Constellations</label>
+        <label><input id="grid" type="checkbox" checked> Grid (30° and 60° up)</label>
+        <label><input id="trails" type="checkbox"> Long exposure (keep the last 30 minutes of trails)</label>
+        <h3>Experimental</h3>
+        <label><input id="trains" type="checkbox"> Modeled trains (not recorded)</label>
+        <label><input id="vivid" type="checkbox"> Vivid colors</label>
+      </div>
+    </div>
+    <div id="fs-bar">
+      <button id="fs-play" type="button">Pause</button>
+      <span id="fs-clock"></span>
+    </div>
+  </div>
 
   <section id="panel">
     <header>
@@ -37,11 +56,6 @@
     <div id="controls">
       <button id="play">Pause</button>
       <div id="speeds" role="group" aria-label="Clock speed"></div>
-      <label><input id="trails" type="checkbox"> Long exposure (keep the last 30 minutes of trails)</label>
-      <label><input id="stars" type="checkbox" checked> Stars</label>
-      <label><input id="constellations" type="checkbox"> Constellations</label>
-      <label><input id="grid" type="checkbox" checked> Grid (30° and 60° up)</label>
-      <label><input id="trains" type="checkbox"> Modeled trains (not recorded)</label>
     </div>
 
     <details id="latest" open>
@@ -61,7 +75,7 @@
       <summary>How to read this</summary>
       <p>The center is straight up and the rim is the horizon. East is on the left because you are looking up, not down at a map.</p>
       <p>The clock can run fast, but each streak always crosses at the speed it really had.</p>
-      <p>Each meteor's position, timing and peak brightness are measured. Its look is modeled: a white-hot head in a colored glow, slow meteors a little warmer and bright ones a little greener near the head, a narrowing orange-leaning wake, and a bigger glow for the brightest, since no screen can be as bright as a fireball.</p>
+      <p>Each meteor's position, timing and peak brightness are measured. Its look is modeled: a white-hot head in a colored glow, slow meteors a little warmer and bright ones a little greener near the head, a narrowing orange-leaning wake, and a bigger glow for the brightest, since no screen can be as bright as a fireball. "Vivid colors" (experimental, in the Display menu) pushes those tints much further, toward the strong orange, yellow and green that cameras sometimes catch in bright meteors; faint meteors stay paler.</p>
       <p>Click any streak or long exposure trail, or one of the recent meteors, to pause and see what was measured about it. Click empty sky or press Esc to let go. Mass is estimated from brightness, so treat it as a rough guide.</p>
       <p>Persistent trains are glowing ribbons some meteors leave for minutes, drifting with high-altitude winds. Nobody recorded which of tonight's meteors left one, so "Modeled trains" is statistical: each meteor's odds come from a camera study at the Sevilleta refuge south of Albuquerque (Cordonnier et al. 2024, <a href="https://arxiv.org/abs/2407.18344">Not So Fast</a>), mainly how low it got, then its shower or kind of orbit. Which meteors get one, and for how long, is a weighted coin toss, the same every time. Trains run on the sky clock, so at 60x a 5-minute train lasts 5 seconds.</p>
       <p>The stars are real, down to the faintest you could see by eye, placed where they stood over Albuquerque at the time on the clock. Their tint comes from each star's measured color. Neither stars nor meteors include the half-degree lift the air gives things right at the horizon.</p>

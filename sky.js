@@ -93,6 +93,18 @@ const glow = (mag) => Math.max(0, Math.min(1, (FAINTEST - mag) / 6.5));
 // ones show green near the head (magnesium and oxygen). The glowing wake behind the head
 // leans orange. Kept gentle, like the star colors: to the eye most meteors look white.
 const mixRGB = (a, b, f) => a.map((v, i) => Math.round(v + (b[i] - v) * f));
+// Vivid colors (experimental): the same rule pushed much further, the way cameras sometimes
+// catch bright meteors: orange-yellow when slow, green and blue-green when fast or very bright.
+// Faint meteors stay paler, since color needs light to show.
+function vividColors(speed, mag) {
+  const orange = [255, 150, 55], yellow = [255, 225, 120], teal = [120, 235, 215];
+  const f = Math.max(0, Math.min(1, (speed - 25) / 45));
+  let hue = f < 0.4 ? mixRGB(orange, yellow, f / 0.4) : mixRGB(yellow, teal, (f - 0.4) / 0.6);
+  hue = mixRGB(hue, [110, 255, 130], 0.7 * Math.max(0, Math.min(1, (-1 - mag) / 4)));  // bright = green
+  const strength = Math.max(0.3, Math.min(1, (3 - mag) / 5));
+  const head = mixRGB([255, 255, 255], hue, strength);
+  return [head, mixRGB(head, [255, 110, 60], 0.5)];
+}
 function meteorColors(speed, mag) {
   const warm = [255, 222, 175], white = [255, 250, 242], cool = [215, 255, 228];
   const f = Math.max(0, Math.min(1, (speed - 25) / 45));          // 25 km/s warm ... 70 km/s cool
@@ -476,6 +488,11 @@ function skyFlash() {
 }
 
 
+function setColors() {
+  const pick = $("vivid").checked ? vividColors : meteorColors;
+  for (const m of meteors) [m.headColor, m.tailColor] = pick(m.vInit, m.best.mag);
+}
+
 // ---------- 7. Clock and controls ----------
 let now = 10 * HOUR;                                 // 10 PM, in seconds after noon
 let speed = 60, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -498,7 +515,7 @@ const timeText = (t, parts) => new Date(START + t * 1000 + HERE.utcOffset * HOUR
 const clockText = (t) => timeText(t, { second: "2-digit" });
 
 function showText() {
-  $("clock").textContent = clockText(now);
+  $("clock").textContent = $("fs-clock").textContent = clockText(now);
   $("count").textContent = `${next.toLocaleString()} of ${meteors.length.toLocaleString()} so far`;
   const track = $("track");
   track.setAttribute("aria-valuenow", Math.round(now));
@@ -524,7 +541,7 @@ function showRecent() {
     b.type = "button";
     const cells = [clockText(m.t), m.shower === "" ? "Sporadic" : showerName(m),
       `${Math.round(m.best.altitude)}° ${COMPASS_SHORT[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`,
-      `${Math.round(m.speed)} km/s`, "Explore"];
+      `${Math.round(m.speed)} km/s`, "›"];
     b.append(...cells.map((text) => Object.assign(document.createElement("span"), { textContent: text })));
     b.setAttribute("aria-label", `${clockText(m.t)}, ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s. Explore`);
     b.onpointerdown = () => select(m);              // on press, before the list can change
@@ -575,7 +592,7 @@ function frame(ms) {
 function setPlaying(on) {
   if (on && now >= DAWN) jump(DUSK);
   playing = on;
-  $("play").textContent = on ? "Pause" : "Play";
+  $("play").textContent = $("fs-play").textContent = on ? "Pause" : "Play";
 }
 
 // Timeline: count meteors in 10-minute bins
@@ -621,7 +638,37 @@ track.onkeydown = (e) => {
 for (const label of ["5 PM", "8:30", "Midnight", "3:30", "7 AM"]) {
   const s = document.createElement("span"); s.textContent = label; $("hours").append(s);
 }
-$("play").onclick = () => setPlaying(!playing);
+$("play").onclick = $("fs-play").onclick = () => setPlaying(!playing);
+
+// The Display menu: opens under its button, closes on a click elsewhere or Esc.
+function openMenu(open) {
+  $("menu").hidden = !open;
+  $("menu-button").setAttribute("aria-expanded", open);
+}
+$("menu-button").onclick = () => openMenu($("menu").hidden);
+addEventListener("pointerdown", (e) => { if (!$("tools").contains(e.target)) openMenu(false); });
+addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("menu").hidden) { openMenu(false); $("menu-button").focus(); e.stopImmediatePropagation(); } });
+$("vivid").onchange = setColors;
+
+// Full screen: the sky fills the window, with play and the clock in a corner, and the browser
+// goes full screen too where it allows (iPhones don't, so there it just fills the window).
+// Esc or the button leaves it.
+const dome = $("dome"), page = document.documentElement;
+const fullscreenOn = () => dome.classList.contains("full");
+const browserFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+function setFull(on) {
+  dome.classList.toggle("full", on);
+  document.body.classList.toggle("full", on);
+  $("fullscreen").textContent = on ? "Exit full screen" : "Full screen";
+  resize();
+  if (on && !browserFull()) (page.requestFullscreen || page.webkitRequestFullscreen)?.call(page)?.catch?.(() => {});
+  if (!on && browserFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+}
+$("fullscreen").onclick = () => setFull(!fullscreenOn());
+for (const type of ["fullscreenchange", "webkitfullscreenchange"]) {
+  document.addEventListener(type, () => { if (!browserFull() && fullscreenOn()) setFull(false); });
+}
+addEventListener("keydown", (e) => { if (e.key === "Escape" && fullscreenOn() && $("menu").hidden && !selected) setFull(false); });
 for (const [value, label] of [[1, "Real time"], [60, "60x"], [300, "300x"]]) {
   const b = document.createElement("button");
   b.textContent = label;
@@ -722,7 +769,7 @@ function select(m) {
   if (!m) return;
   setPlaying(false);
   showDetails(m);
-  $("details").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (!fullscreenOn()) $("details").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
 canvas.onpointermove = (e) => { canvas.style.cursor = streakAt(e) ? "pointer" : ""; };

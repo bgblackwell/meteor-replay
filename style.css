@@ -4,6 +4,23 @@ body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Overp
 main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr); gap: 32px; align-items: start; align-content: center; max-width: 1400px; min-height: 100vh; margin: auto; padding: 20px 28px; }
 #dome { position: sticky; top: 20px; width: 100%; max-width: calc(100vh - 40px); aspect-ratio: 1; margin: 0 auto; }
 canvas { display: block; width: 100%; height: 100%; }
+#tools { position: absolute; top: 0; right: 0; display: flex; gap: 6px; }
+#tools > button { min-height: 36px; padding: 3px 10px 0; font-size: 14px; background: rgba(11,20,23,.7); }
+#tools > button[aria-expanded=true] { background: var(--ink); color: var(--bg); }
+#menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 2; width: 300px; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 8px; background: #0f1c20; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+#menu[hidden] { display: none; }
+#menu label { font-size: 15px; line-height: 1.3; padding: 4px 0; }
+#menu h3 { margin: 10px 0 2px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 600;
+  letter-spacing: .04em; text-transform: uppercase; color: var(--pink); }
+#fs-bar { display: none; }
+#dome.full { position: fixed; inset: 0; z-index: 10; max-width: none; width: auto; height: auto; margin: 0; aspect-ratio: auto; display: grid; place-items: center; background: var(--bg); }
+#dome.full canvas { width: min(100vw, 100vh); height: min(100vw, 100vh); }
+#dome.full #tools { top: 16px; right: 16px; }
+#dome.full #fs-bar { display: flex; position: absolute; left: 16px; bottom: 16px; gap: 12px; align-items: center; }
+body.full { overflow: hidden; }
+#fs-clock { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums; }
+#fs-play { min-width: 84px; background: var(--pink); border-color: var(--pink); color: #260d0d; }
 #panel { display: grid; gap: 20px; }
 h1 { margin: 0 0 8px; font-size: clamp(28px, 3vw, 40px); line-height: 1.05; font-weight: 800; text-wrap: balance; }
 h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--soft); }
@@ -33,11 +50,11 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 #latest summary { font-size: 14px; font-weight: 600; color: var(--soft); }
 #recent { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; grid-auto-rows: 36px; min-height: calc(5 * 36px + 16px); }
 #recent li { color: var(--soft); line-height: 36px; }
-#recent button { display: grid; grid-template-columns: 7.2em minmax(0, 1fr) 4.2em 4.6em auto; gap: 10px; align-items: center;
+#recent button { display: grid; grid-template-columns: 6.6em minmax(4em, 1fr) 3.3em 4.3em 1em; gap: 8px; align-items: center;
   width: 100%; height: 36px; min-height: 0; padding: 3px 8px 0; text-align: left; white-space: nowrap;
-  font: 15px/1 Overpass, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+  font: 14px/1 Overpass, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 #recent button span { overflow: hidden; text-overflow: ellipsis; }
-#recent button span:last-child { font-weight: 600; color: var(--pink); }
+#recent button span:last-child { font-size: 20px; font-weight: 600; color: var(--pink); text-align: right; }
 #recent li:first-child button { border-color: var(--soft); }
 #details { border: 1px solid var(--pink); border-radius: 8px; padding: 14px 16px; }
 #details[hidden] { display: none; }
