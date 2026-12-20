@@ -61,7 +61,7 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 #latest summary:hover .chev { border-color: var(--ink); }
 #recent { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; grid-auto-rows: 36px; min-height: calc(5 * 36px + 16px); }
 #recent li { color: var(--soft); line-height: 36px; }
-#recent button { display: grid; grid-template-columns: 6.6em minmax(4em, 1fr) 3.3em 4.3em 1em; gap: 8px; align-items: center;
+#recent button { display: grid; grid-template-columns: 6.6em minmax(3.6em, 1fr) 3.9em 4.3em 1em; gap: 8px; align-items: center;
   width: 100%; height: 36px; min-height: 0; padding: 3px 8px 0; text-align: left; white-space: nowrap;
   font: 14px/1 Overpass, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 #recent button span { overflow: hidden; text-overflow: ellipsis; }

@@ -311,9 +311,37 @@ const canvas = $("sky"), ctx = canvas.getContext("2d");
 let size = 0, R = 0;                                 // canvas width and dome radius, in px
 let dpr = 1, baseR = 0;                              // pixel density; dome radius when not zoomed
 let zoom = 1, panX = 0, panY = 0;                    // zoom (1 to 8) and how far the dome is shifted, px
-// Each bit of the streak glows on for TAIL seconds after the head passes it, then is gone.
-// The oldest bits go first, so the tail shrinks back toward where the meteor burned out.
-const TAIL = 0.4;
+// How long a streak lingers, by how bright the meteor got. A faint one is a quick scratch that
+// is gone in about half a second. A bright one leaves a glowing wake: its whole streak hangs for
+// a moment, then shrinks back toward where it burned out. Fireballs glow on for several seconds.
+//   hold:    seconds the streak stays whole after burning out
+//   retract: how fast the oldest end starts to go, as a share of the meteor's own speed
+//   fade:    seconds each bit takes to dim away once it starts, on a gentle curve
+// Numbers at a few peak magnitudes, straight lines between them.
+const LINGER = [  // magnitude, hold, retract, fade
+  [2, 0.08, 1, 0.5], [-1, 0.5, 0.6, 1.0], [-3, 1.0, 0.3, 2.0], [-4.5, 1.0, 0.3, 3.5]];
+function lingerFor(mag) {
+  if (mag >= LINGER[0][0]) return LINGER[0].slice(1);
+  for (let i = 1; i < LINGER.length; i++) {
+    const a = LINGER[i - 1], b = LINGER[i];
+    if (mag >= b[0]) { const f = (a[0] - mag) / (a[0] - b[0]); return [1, 2, 3].map((k) => a[k] + (b[k] - a[k]) * f); }
+  }
+  return LINGER.at(-1).slice(1);
+}
+for (const m of meteors) {
+  [m.hold, m.retract, m.fade] = lingerFor(m.best.mag);
+  m.out = m.duration + m.hold + m.fade;             // seconds from first glow until nothing is left
+}
+
+// How lit a bit of streak is, 0 to 1: s = where along the path it is, age = seconds since the
+// meteor lit up. It dims a little as the head moves on, then fades out from the oldest end.
+function lightAt(m, s, age) {
+  const lit = s * m.duration;                        // when the head passed it
+  const fadeFrom = m.duration + m.hold - (1 - s) * m.duration * m.retract;
+  if (age < fadeFrom) return 1 - 0.25 * Math.min(1, (age - lit) / Math.max(0.05, fadeFrom - lit));
+  const x = Math.min(1, (age - fadeFrom) / m.fade);
+  return 0.75 * (1 - x) ** 1.5;
+}
 
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1);
@@ -461,9 +489,8 @@ function drawMeteor(m, age, strength = 1, fade = true) {
   for (let i = 1; i < m.path.length; i++) {
     const p = m.path[i - 1], q = m.path[i];
     if (p.s > head) break;                           // not there yet
-    const since = moving ? Math.max(0, age - q.s * m.duration) : 0;
-    const left = Math.max(0, 1 - since / TAIL);      // 1 just behind the head, 0 when gone
-    const light = q.glow * strength * left ** 2;
+    const left = moving ? lightAt(m, q.s, age) : 1;  // 1 just behind the head, 0 when gone
+    const light = q.glow * strength * left;
     if (light < 0.01) continue;
     const part = Math.min(1, (head - p.s) / (q.s - p.s));  // smooth motion between points
     const color = (moving ? mixRGB(m.headColor, m.tailColor, 1 - left) : m.headColor).join(",");
@@ -612,8 +639,8 @@ function frame(ms) {
       latest = m;
       live.push({ m, age: 0 });
     }
-    for (const x of live) if (x.age >= x.m.duration + TAIL) gone.push({ m: x.m, until: performance.now() + GRACE_MS });
-    live = live.filter((x) => x.age < x.m.duration + TAIL);
+    for (const x of live) if (x.age >= x.m.out) gone.push({ m: x.m, until: performance.now() + GRACE_MS });
+    live = live.filter((x) => x.age < x.m.out);
     if (now >= DAWN) { now = DAWN; setPlaying(false); }
     if (ms - textAt > 120) { showText(); textAt = ms; }
   }
@@ -819,8 +846,7 @@ function select(m) {
   selected = m;
   $("details").hidden = !m;
   if (!m) return;
-  setPlaying(false);
-  showDetails(m);
+  showDetails(m);                                    // the show keeps going; the meteor stays lit in pink
   if (!fullscreenOn() && !phone.matches) $("details").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
