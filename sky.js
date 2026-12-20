@@ -192,10 +192,6 @@ const stars = STARS
   .map(([ra, dec, mag, bv]) => ({ ...precess(ra, dec), mag, color: starColor(bv) }))
   .sort((a, b) => b.mag - a.mag);                   // faint first, so bright ones draw on top
 
-// The Milky Way: the glow of billions of stars too faint to see one by one. It comes as five
-// outlines, each inside the last, so stacking them makes the dense parts brighter.
-const milkyWay = MILKY_WAY.map(({ level, rings }) => ({ level, rings: rings.map((ring) => ring.map(([ra, dec]) => precess(ra, dec))) }));
-
 // Constellation lines are straight on a flat star map but curve on the dome, so cut each one
 // into pieces no longer than 2 degrees, following the sky's great circles.
 function subdivide([ra1, dec1], [ra2, dec2]) {
@@ -335,38 +331,6 @@ function drawDome() {
   ctx.fillText("E", -R - 13, 0); ctx.fillText("W", R + 13, 0);
   ctx.font = "13px Overpass, sans-serif";
   if (grid) { ctx.fillText("30° up", 0, R * 2 / 3 - 10); ctx.fillText("60° up", 0, R / 3 - 10); }
-}
-
-// Drawn on a separate hidden canvas, softened, then copied in. The sky turns slowly, so that is
-// only redone after it has turned a quarter of a degree, or the window changed size.
-const glowCanvas = document.createElement("canvas"), glowCtx = glowCanvas.getContext("2d");
-let glowAt = NaN, glowSize = 0;
-function drawMilkyWay(sidereal) {
-  if (Math.abs(sidereal - glowAt) > rad(0.25) || glowSize !== canvas.width) {
-    glowAt = sidereal; glowSize = canvas.width;
-    glowCanvas.width = glowCanvas.height = canvas.width;
-    const g = glowCtx, scale = canvas.width / size;
-    g.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.width / 2);
-    g.clearRect(-size / 2, -size / 2, size, size);
-    g.save();
-    g.beginPath(); g.arc(0, 0, R, 0, 7); g.clip();    // nothing below the horizon
-    g.filter = `blur(${Math.round(R / 90)}px)`;      // soft edges, where the browser can do it
-    for (const { rings } of milkyWay) {
-      g.fillStyle = "rgba(185,200,225,0.045)";       // each layer adds a little more light
-      g.beginPath();
-      for (const ring of rings) {
-        ring.forEach((p, i) => {
-          const at = starAt(p, sidereal);
-          const [x, y] = toDome(Math.max(-60, at.altitude), at.azimuth);  // below the horizon: clipped away
-          i ? g.lineTo(x * R, y * R) : g.moveTo(x * R, y * R);
-        });
-        g.closePath();
-      }
-      g.fill("evenodd");                             // so holes in an outline stay dark
-    }
-    g.restore();
-  }
-  ctx.drawImage(glowCanvas, -size / 2, -size / 2, size, size);
 }
 
 function drawStars(sidereal) {
@@ -527,15 +491,19 @@ function jump(t) {
 }
 
 const SHOWERS = { GEM: "Geminid", HYD: "Sigma Hydrid", MON: "Monocerotid", COM: "Comae Berenicid", "": "Not part of a known shower" };
+const COMPASS_SHORT = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
-const clockText = (t) => new Date(START + t * 1000 + HERE.utcOffset * HOUR * 1000)
-  .toLocaleTimeString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" });
+const timeText = (t, parts) => new Date(START + t * 1000 + HERE.utcOffset * HOUR * 1000)
+  .toLocaleTimeString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit", ...parts });
+const clockText = (t) => timeText(t, { second: "2-digit" });
 
 function showText() {
   $("clock").textContent = clockText(now);
   $("count").textContent = `${next.toLocaleString()} of ${meteors.length.toLocaleString()} so far`;
-  $("scrub").value = now;
-  $("scrub").setAttribute("aria-valuetext", clockText(now));
+  const track = $("track");
+  track.setAttribute("aria-valuenow", Math.round(now));
+  track.setAttribute("aria-valuetext", clockText(now));
+  $("playhead").style.left = `${100 * (now - DUSK) / (DAWN - DUSK)}%`;
   const done = (now - DUSK) / 600;
   [...$("bars").children].forEach((b, i) => b.classList.toggle("past", i < done));
   showRecent();
@@ -552,10 +520,13 @@ function showRecent() {
   recentIds = ids;
   if (!list.length) return void $("recent").replaceChildren(Object.assign(document.createElement("li"), { textContent: "None yet tonight." }));
   $("recent").replaceChildren(...list.map((m) => {
-    const li = document.createElement("li"), b = document.createElement("button"), go = document.createElement("span");
+    const li = document.createElement("li"), b = document.createElement("button");
     b.type = "button";
-    b.textContent = `${clockText(m.t)} · ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s`;
-    go.textContent = "Explore"; b.append(go);
+    const cells = [clockText(m.t), m.shower === "" ? "Sporadic" : showerName(m),
+      `${Math.round(m.best.altitude)}° ${COMPASS_SHORT[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`,
+      `${Math.round(m.speed)} km/s`, "Explore"];
+    b.append(...cells.map((text) => Object.assign(document.createElement("span"), { textContent: text })));
+    b.setAttribute("aria-label", `${clockText(m.t)}, ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s. Explore`);
     b.onpointerdown = () => select(m);              // on press, before the list can change
     b.onclick = (e) => { if (e.detail === 0) select(m); };  // keyboard: Enter or Space
     li.append(b);
@@ -587,7 +558,7 @@ function frame(ms) {
   skyFlash();
   const sidereal = siderealTime(START + now * 1000);  // where the turning sky is at the clock time
   if ($("constellations").checked) drawConstellations(sidereal);
-  if ($("stars").checked) { drawMilkyWay(sidereal); drawStars(sidereal); }
+  if ($("stars").checked) drawStars(sidereal);
   if ($("trains").checked) drawTrains();
   if ($("trails").checked) {
     // A meteor still crossing only leaves trail up to where its head has reached.
@@ -616,11 +587,40 @@ for (const n of bins) {
   bar.style.height = `${100 * n / tallest}%`;
   $("bars").append(bar);
 }
+
+// The timeline is one wide target: hover to see the time under the pointer, press or drag to
+// go there. Arrow keys step a minute (Shift: 10 minutes), Page Up/Down an hour.
+const track = $("track");
+Object.entries({ "aria-valuemin": DUSK, "aria-valuemax": DAWN }).forEach(([k, v]) => track.setAttribute(k, v));
+const timeAtX = (x) => {
+  const box = track.getBoundingClientRect();
+  const f = Math.max(0, Math.min(1, (x - box.left) / box.width));
+  return DUSK + Math.round(f * (DAWN - DUSK) / 60) * 60;  // to the minute: finer than a pixel
+};
+function showTip(x) {
+  const t = timeAtX(x), box = track.getBoundingClientRect();
+  $("tip").textContent = timeText(t);
+  $("tip").style.left = `${100 * (t - DUSK) / (DAWN - DUSK)}%`;
+  $("tip").hidden = false;
+  $("hoverline").style.left = $("tip").style.left;
+  $("hoverline").hidden = false;
+}
+function hideTip() { $("tip").hidden = $("hoverline").hidden = true; }
+track.onpointerdown = (e) => { track.setPointerCapture(e.pointerId); jump(timeAtX(e.clientX)); showTip(e.clientX); };
+track.onpointermove = (e) => { showTip(e.clientX); if (track.hasPointerCapture(e.pointerId)) jump(timeAtX(e.clientX)); };
+track.onpointerleave = (e) => { if (!track.hasPointerCapture(e.pointerId)) hideTip(); };
+track.onpointerup = (e) => { if (e.pointerType !== "mouse") hideTip(); };
+track.onkeydown = (e) => {
+  const step = { ArrowLeft: -60, ArrowDown: -60, ArrowRight: 60, ArrowUp: 60, PageDown: -HOUR, PageUp: HOUR }[e.key];
+  let t = step != null ? now + step * (e.shiftKey && Math.abs(step) === 60 ? 10 : 1)
+    : e.key === "Home" ? DUSK : e.key === "End" ? DAWN : null;
+  if (t == null) return;
+  e.preventDefault();
+  jump(Math.max(DUSK, Math.min(DAWN, Math.round(t / 60) * 60)));
+};
 for (const label of ["5 PM", "8:30", "Midnight", "3:30", "7 AM"]) {
   const s = document.createElement("span"); s.textContent = label; $("hours").append(s);
 }
-Object.assign($("scrub"), { min: DUSK, max: DAWN, step: 60 });
-$("scrub").oninput = (e) => jump(Number(e.target.value));
 $("play").onclick = () => setPlaying(!playing);
 for (const [value, label] of [[1, "Real time"], [60, "60x"], [300, "300x"]]) {
   const b = document.createElement("button");
