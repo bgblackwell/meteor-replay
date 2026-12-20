@@ -244,8 +244,11 @@ function drawStars(sidereal) {
     ctx.fillStyle = `rgba(${star.color},${alpha})`;
     if (r < 1.2) { ctx.fillRect(x * R - r, y * R - r, 2 * r, 2 * r); continue; }
     ctx.beginPath(); ctx.arc(x * R, y * R, r, 0, 7); ctx.fill();
-    if (mag < 1.5) {                                // the brightest few get a soft glow
-      ctx.fillStyle = `rgba(${star.color},${0.07 * (1.5 - mag + 1)})`;
+    if (mag < 1.5) {                                // the brightest few get a faint glow that fades to nothing
+      const glow = ctx.createRadialGradient(x * R, y * R, r, x * R, y * R, r * 3);
+      glow.addColorStop(0, `rgba(${star.color},${Math.min(0.2, 0.06 * (2 - mag))})`);
+      glow.addColorStop(1, `rgba(${star.color},0)`);
+      ctx.fillStyle = glow;
       ctx.beginPath(); ctx.arc(x * R, y * R, r * 3, 0, 7); ctx.fill();
     }
   }
