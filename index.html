@@ -23,6 +23,11 @@
       <div id="count"></div>
     </div>
 
+    <div id="latest">
+      <h2>Recent meteors</h2>
+      <ol id="recent"></ol>
+    </div>
+
     <div id="timeline">
       <div id="bars" aria-hidden="true"></div>
       <input id="scrub" type="range" aria-label="Time of night">
@@ -35,18 +40,14 @@
       <div id="speeds" role="group" aria-label="Clock speed"></div>
       <label><input id="trails" type="checkbox"> Long exposure (keep the last 30 minutes of trails)</label>
       <label><input id="stars" type="checkbox" checked> Stars</label>
-      <label><input id="constellations" type="checkbox"> Constellations (lines and names)</label>
+      <label><input id="constellations" type="checkbox"> Constellations</label>
+      <label><input id="grid" type="checkbox" checked> Grid (30° and 60° up)</label>
       <fieldset id="view">
         <legend>Show</legend>
         <label><input type="radio" name="view" value="all" checked> Every meteor the cameras caught</label>
         <label><input type="radio" name="view" value="dark"> What one person would notice, under a dark sky</label>
         <label><input type="radio" name="view" value="city"> What one person would notice, under Albuquerque's city glow</label>
       </fieldset>
-    </div>
-
-    <div id="latest">
-      <h2>Latest meteor</h2>
-      <button id="who" type="button"></button>
     </div>
 
     <section id="details" hidden>
@@ -63,7 +64,7 @@
       <p>The clock can run fast, but each streak always crosses at the speed it really had.</p>
       <p>Each meteor's position, timing and peak brightness are measured. Its look is modeled: a white-hot head in a colored glow, slow meteors a little warmer and bright ones a little greener near the head, a narrowing orange-leaning wake, and a bigger glow for the brightest, since no screen can be as bright as a fireball.</p>
       <p>"What one person would notice" thins the cameras' meteors the way visual observers' studies say a person misses them: faint ones mostly go unseen (Koschack &amp; Rendtel 1990), and so do ones far from where you are looking, taken here as 55° up toward Gemini. City glow also hides the fainter stars. Which meteors you'd catch is a weighted coin toss, the same every time.</p>
-      <p>Click any streak or long exposure trail, or the latest meteor's text, to pause and see what was measured about it. Click empty sky or press Esc to let go. Mass is estimated from brightness, so treat it as a rough guide.</p>
+      <p>Click any streak or long exposure trail, or one of the recent meteors, to pause and see what was measured about it. Click empty sky or press Esc to let go. Mass is estimated from brightness, so treat it as a rough guide.</p>
       <p>The stars are real, down to the faintest you could see by eye, placed where they stood over Albuquerque at the time on the clock. Their tint comes from each star's measured color. Neither stars nor meteors include the half-degree lift the air gives things right at the horizon.</p>
       <p>Position, timing and peak brightness are measured. The fade in and out is a curve fitted through each measured peak. Dimming near the horizon assumes clear air.</p>
       <p>Data: <a href="https://globalmeteornetwork.org/data/">Global Meteor Network</a>, CC BY 4.0, trimmed and reprojected. Stars and constellations: <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> by Olaf Frohn, BSD-3-Clause, star data from Hipparcos.</p>

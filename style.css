@@ -27,9 +27,12 @@ label { flex-basis: 100%; min-height: 32px; display: flex; gap: 10px; align-item
 label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; }
 #view { flex-basis: 100%; display: grid; gap: 4px; margin: 6px 0 0; padding: 0; border: 0; }
 #view legend { padding: 0; margin-bottom: 4px; font-size: 14px; font-weight: 600; color: var(--soft); }
-#who { display: block; width: 100%; min-height: 3em; padding: 0; border: 0; text-align: left; font: inherit; color: var(--ink);
-  text-decoration: underline dotted var(--soft); text-underline-offset: 4px; }
-#who:disabled { text-decoration: none; cursor: default; }
+#recent { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; min-height: 9.6em; }
+#recent li { color: var(--soft); }
+#recent button { display: flex; width: 100%; min-height: 36px; gap: 10px; justify-content: space-between; align-items: center;
+  padding: 4px 8px; text-align: left; font: 15px/1.3 Overpass, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#recent button span { flex: none; font-weight: 600; color: var(--pink); }
+#recent li:first-child button { border-color: var(--soft); }
 #details { border: 1px solid var(--pink); border-radius: 8px; padding: 14px 16px; }
 #details[hidden] { display: none; }
 #details-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }

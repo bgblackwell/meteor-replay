@@ -287,13 +287,14 @@ function drawDome() {
   ctx.fillStyle = haze;
   ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
   ctx.strokeStyle = "rgba(190,215,215,.16)"; ctx.lineWidth = 1;
-  for (const alt of [30, 60]) { ctx.beginPath(); ctx.arc(0, 0, R * (90 - alt) / 90, 0, 7); ctx.stroke(); }
-  ctx.fillStyle = "#a3b5b3";
+  const grid = $("grid").checked;
+  if (grid) for (const alt of [30, 60]) { ctx.beginPath(); ctx.arc(0, 0, R * (90 - alt) / 90, 0, 7); ctx.stroke(); }
+  ctx.fillStyle = "rgba(163,181,179,.6)";              // labels a little see-through
   ctx.font = "600 15px Overpass, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillText("N", 0, -R - 12); ctx.fillText("S", 0, R + 13);
   ctx.fillText("E", -R - 13, 0); ctx.fillText("W", R + 13, 0);
   ctx.font = "13px Overpass, sans-serif";
-  ctx.fillText("30° up", 0, R * 2 / 3 - 10); ctx.fillText("60° up", 0, R / 3 - 10);
+  if (grid) { ctx.fillText("30° up", 0, R * 2 / 3 - 10); ctx.fillText("60° up", 0, R / 3 - 10); }
 }
 
 function drawStars(sidereal) {
@@ -333,7 +334,7 @@ function drawConstellations(sidereal) {
     }
   }
   ctx.stroke();
-  ctx.fillStyle = "rgba(163,181,179,.75)"; ctx.font = "12px Overpass, sans-serif";
+  ctx.fillStyle = "rgba(163,181,179,.5)"; ctx.font = "12px Overpass, sans-serif";
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   for (const { name, label } of figures) {
     const at = starAt(label, sidereal);
@@ -441,10 +442,29 @@ function showText() {
   $("scrub").setAttribute("aria-valuetext", clockText(now));
   const done = (now - DUSK) / 600;
   [...$("bars").children].forEach((b, i) => b.classList.toggle("past", i < done));
-  $("who").disabled = !latest;
-  if (!latest) return void ($("who").textContent = "None yet tonight.");
-  $("who").textContent = `${showerName(latest)}, ${whereInSky(latest)}. `
-    + `${Math.round(latest.speed)} km/s, from ${Math.round(latest.h1)} km high down to ${Math.round(latest.h2)} km.`;
+  showRecent();
+}
+
+// The last 5 meteors, newest first, each a button. Rebuilt only when the list changes, so a
+// button doesn't vanish under your finger.
+let recentIds = "";
+function showRecent() {
+  const list = [];
+  for (let i = next - 1; i >= 0 && list.length < 5; i--) if (shown(meteors[i])) list.push(meteors[i]);
+  const ids = list.map((m) => m.id).join();
+  if (ids === recentIds) return;
+  recentIds = ids;
+  if (!list.length) return void $("recent").replaceChildren(Object.assign(document.createElement("li"), { textContent: "None yet tonight." }));
+  $("recent").replaceChildren(...list.map((m) => {
+    const li = document.createElement("li"), b = document.createElement("button"), go = document.createElement("span");
+    b.type = "button";
+    b.textContent = `${clockText(m.t)} · ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s`;
+    go.textContent = "Explore"; b.append(go);
+    b.onpointerdown = () => select(m);              // on press, before the list can change
+    b.onclick = (e) => { if (e.detail === 0) select(m); };  // keyboard: Enter or Space
+    li.append(b);
+    return li;
+  }));
 }
 const showerName = (m) => SHOWERS[m.shower] ?? m.shower + " shower";
 const whereInSky = ({ best }) =>
@@ -463,6 +483,7 @@ function frame(ms) {
       latest = m;
       live.push({ m, age: 0 });
     }
+    for (const x of live) if (x.age >= x.m.duration + TAIL) gone.push({ m: x.m, until: performance.now() + GRACE_MS });
     live = live.filter((x) => x.age < x.m.duration + TAIL);
     if (now >= DAWN) { now = DAWN; setPlaying(false); }
     if (ms - textAt > 120) { showText(); textAt = ms; }
@@ -538,11 +559,17 @@ for (const [value, label] of [[1, "Real time"], [60, "60x"], [300, "300x"]]) {
 // ---------- 8. Pick a meteor ----------
 // Click near any streak on screen, or on the Latest meteor text, to see everything measured about it.
 let selected = null;
-const PICK_PX = 12;                                  // how close a click has to be, in screen pixels
+const PICK_PX = 12;                                  // how close a click has to be to a trail, in pixels
+const PICK_MOVING_PX = 20;                           // more room for a streak that is moving or just gone
+const GRACE_MS = 1500;                               // a streak stays clickable this long after it fades
+let gone = [];                                       // streaks that just faded: { m, until }
 
 // Every streak on screen now, with its age (Infinity = drawn whole), as drawn in frame().
+// Streaks that faded in the last moment count too, drawn whole: people click just after.
 function onScreen() {
   const onNow = new Map(live.map((x) => [x.m, x.age]));
+  gone = gone.filter((g) => g.until > performance.now());
+  for (const g of gone) if (!onNow.has(g.m)) onNow.set(g.m, Infinity);
   if ($("trails").checked) {
     for (let i = next - 1; i >= 0 && meteors[i].t > now - 1800; i--) {
       if (shown(meteors[i]) && !onNow.has(meteors[i])) onNow.set(meteors[i], Infinity);
@@ -572,10 +599,11 @@ function distanceTo(m, age, px, py) {
 function streakAt(event) {
   const box = canvas.getBoundingClientRect();
   const px = event.clientX - box.left - size / 2, py = event.clientY - box.top - size / 2;
-  let found = null, nearest = PICK_PX;
+  const moving = new Set([...live.map((x) => x.m), ...gone.map((g) => g.m)]);
+  let found = null, nearest = Infinity;
   for (const [m, age] of onScreen()) {
     const d = distanceTo(m, age, px, py);
-    if (d < nearest) { nearest = d; found = m; }
+    if (d < (moving.has(m) ? PICK_MOVING_PX : PICK_PX) && d < nearest) { nearest = d; found = m; }
   }
   return found;
 }
@@ -603,8 +631,7 @@ function select(m) {
 }
 
 canvas.onpointermove = (e) => { canvas.style.cursor = streakAt(e) ? "pointer" : ""; };
-canvas.onclick = (e) => select(streakAt(e));         // empty sky = deselect
-$("who").onclick = () => latest && select(latest);
+canvas.onpointerdown = (e) => select(streakAt(e));   // on press, so it can't move away; empty sky = let go
 $("close").onclick = () => select(null);
 addEventListener("keydown", (e) => { if (e.key === "Escape" && selected) select(null); });
 
@@ -647,7 +674,7 @@ function showDetails(m) {
       `About ${num(m.h2 / 11)} times higher than airliners fly, where the air is hundreds of thousands of times thinner than at the ground.`],
     ["Path", `${num(m.length)} km long`, "The straight line it burned along before the air stopped it."],
     ["Speed", `${num(m.vInit, 1)} km/s (about ${num(Math.round(m.vInit * 3.6) * 1000)} km/h)`,
-      `Fast enough to cross the United States in about ${num(4500 / m.vInit / 60)} minutes. On average ${num(m.vAvg, 1)} km/s: the air slows it down.`],
+      `Fast enough to cross the United States in about ${num(4500 / m.vInit / 60)} minute${Math.round(4500 / m.vInit / 60) === 1 ? "" : "s"}. On average ${num(m.vAvg, 1)} km/s: the air slows it down.`],
     ["Entry angle", `${num(m.entry)}° below level`, "0° would skim along the top of the air; 90° would dive straight down."],
     ["Brightness", `Magnitude ${num(m.best.mag, 1)} from Albuquerque`,
       `${num(m.peakMag, 1)} as recorded, the standard way: as if 100 km straight overhead. Smaller is brighter; Sirius is −1.5 and the faintest stars you can see are about 6.`],
