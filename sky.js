@@ -309,31 +309,61 @@ const trainsNow = () => trains.filter((m) => m.t <= now && now < m.t + m.train.l
 const $ = (id) => document.getElementById(id);
 const canvas = $("sky"), ctx = canvas.getContext("2d");
 let size = 0, R = 0;                                 // canvas width and dome radius, in px
+let dpr = 1, baseR = 0;                              // pixel density; dome radius when not zoomed
+let zoom = 1, panX = 0, panY = 0;                    // zoom (1 to 8) and how far the dome is shifted, px
 // Each bit of the streak glows on for TAIL seconds after the head passes it, then is gone.
 // The oldest bits go first, so the tail shrinks back toward where the meteor burned out.
 const TAIL = 0.4;
 
 function resize() {
-  const dpr = Math.min(2, devicePixelRatio || 1);
+  dpr = Math.min(2, devicePixelRatio || 1);
   size = canvas.clientWidth;
-  R = size / 2 - 24;
+  baseR = size / 2 - 24;
   canvas.width = canvas.height = size * dpr;
-  // Put 0,0 at the center. The shift is in physical pixels, so it needs the dpr too.
-  ctx.setTransform(dpr, 0, 0, dpr, size * dpr / 2, size * dpr / 2);
+  applyView();
+}
+
+// Zooming makes the dome bigger, not the dots: stars and meteors stay the same size on screen,
+// as in binoculars. The dome can't be dragged so far that its edge comes inside the view.
+function applyView() {
+  zoom = Math.max(1, Math.min(8, zoom));
+  R = baseR * zoom;
+  const room = R - baseR;
+  panX = Math.max(-room, Math.min(room, panX));
+  panY = Math.max(-room, Math.min(room, panY));
+  // Put the dome's center at 0,0. The shift is in physical pixels, so it needs the dpr too.
+  ctx.setTransform(dpr, 0, 0, dpr, dpr * (size / 2 + panX), dpr * (size / 2 + panY));
+  $("zoom-reset").hidden = zoom === 1;
+  canvas.style.touchAction = zoom > 1 || dome.classList.contains("full") ? "none" : "pan-y";
+}
+// Zoom by a factor, keeping the sky under the point (x, y) in place (px from the canvas center).
+function zoomAt(factor, x, y) {
+  const before = zoom;
+  zoom = Math.max(1, Math.min(8, zoom * factor));
+  panX = x - (x - panX) * zoom / before;
+  panY = y - (y - panY) * zoom / before;
+  applyView();
 }
 
 function drawDome() {
-  ctx.clearRect(-size / 2, -size / 2, size, size);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.restore();
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
-  g.addColorStop(0, "#050a12"); g.addColorStop(0.7, "#08131d"); g.addColorStop(1, "#16303a");
+  if ($("glow").checked) {                           // the sky lighter toward the horizon
+    g.addColorStop(0, "#050a12"); g.addColorStop(0.7, "#08131d"); g.addColorStop(1, "#16303a");
+  } else {
+    g.addColorStop(0, "#050a12"); g.addColorStop(1, "#070d16");
+  }
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
-  // Faint natural airglow near the horizon, as a dark site shows it.
-  const haze = ctx.createRadialGradient(0, 0, R * 0.5, 0, 0, R);
-  haze.addColorStop(0, "rgba(80,110,100,0)");
-  haze.addColorStop(1, "rgba(80,110,100,0.12)");
-  ctx.fillStyle = haze;
-  ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
+  if ($("glow").checked) {                           // faint airglow and distant lights near the horizon
+    const haze = ctx.createRadialGradient(0, 0, R * 0.5, 0, 0, R);
+    haze.addColorStop(0, "rgba(80,110,100,0)");
+    haze.addColorStop(1, "rgba(80,110,100,0.12)");
+    ctx.fillStyle = haze;
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(190,215,215,.22)"; ctx.lineWidth = 1;   // the horizon
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.stroke();
   ctx.strokeStyle = "rgba(190,215,215,.16)"; ctx.lineWidth = 1;
   const grid = $("grid").checked;
   if (grid) for (const alt of [30, 60]) { ctx.beginPath(); ctx.arc(0, 0, R * (90 - alt) / 90, 0, 7); ctx.stroke(); }
@@ -677,6 +707,7 @@ function setFull(on) {
   document.body.classList.toggle("full", on);
   $("fullscreen").textContent = on ? "Exit full screen" : "Full screen";
   resize();
+  zoomAt(1, 0, 0);
   if (on && !browserFull()) (page.requestFullscreen || page.webkitRequestFullscreen)?.call(page)?.catch?.(() => {});
   if (!on && browserFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
 }
@@ -685,15 +716,19 @@ for (const type of ["fullscreenchange", "webkitfullscreenchange"]) {
   document.addEventListener(type, () => { if (!browserFull() && fullscreenOn()) setFull(false); });
 }
 addEventListener("keydown", (e) => { if (e.key === "Escape" && fullscreenOn() && $("menu").hidden && !selected) setFull(false); });
-for (const [value, label] of [[1, "Real time"], [60, "60x"], [300, "300x"]]) {
-  const b = document.createElement("button");
-  b.textContent = label;
-  b.setAttribute("aria-pressed", value === speed);
-  b.onclick = () => {
-    speed = value;
-    for (const other of $("speeds").children) other.setAttribute("aria-pressed", other === b);
-  };
-  $("speeds").append(b);
+// Speed buttons, in the panel and again in the full screen corner; both stay in step.
+for (const group of [$("speeds"), $("fs-speeds")]) {
+  for (const [value, label] of [[1, "Real time"], [60, "60x"], [300, "300x"]]) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.dataset.speed = value;
+    b.setAttribute("aria-pressed", value === speed);
+    b.onclick = () => {
+      speed = value;
+      for (const other of document.querySelectorAll(".speeds button")) other.setAttribute("aria-pressed", other.dataset.speed === String(value));
+    };
+    group.append(b);
+  }
 }
 
 
@@ -746,7 +781,7 @@ function distanceTo(m, age, px, py) {
 
 function streakAt(event) {
   const box = canvas.getBoundingClientRect();
-  const px = event.clientX - box.left - size / 2, py = event.clientY - box.top - size / 2;
+  const px = event.clientX - box.left - size / 2 - panX, py = event.clientY - box.top - size / 2 - panY;
   const moving = new Set([...live.map((x) => x.m), ...gone.map((g) => g.m)]);
   let found = null, nearest = Infinity;
   for (const [m, age] of onScreen()) {
@@ -788,8 +823,59 @@ function select(m) {
   if (!fullscreenOn()) $("details").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-canvas.onpointermove = (e) => { canvas.style.cursor = streakAt(e) ? "pointer" : ""; };
-canvas.onpointerdown = (e) => select(streakAt(e));   // on press, so it can't move away; empty sky = let go
+// Pointer on the sky. Not zoomed: a press picks a meteor at once, so it can't move away.
+// Zoomed: a press and release picks, a drag looks around instead. Two fingers pinch to zoom.
+const pointers = new Map();
+let dragged = false, pickOnRelease = false, pinchGap = 0;
+const fromCenter = (e) => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left - size / 2, e.clientY - box.top - size / 2]; };
+canvas.onpointerdown = (e) => {
+  try { canvas.setPointerCapture(e.pointerId); } catch {}  // keeps a drag going if it leaves the sky
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+  if (pointers.size === 2) { const [a, b] = pointers.values(); pinchGap = Math.hypot(a.x - b.x, a.y - b.y); pickOnRelease = false; return; }
+  dragged = false;
+  pickOnRelease = zoom > 1;
+  if (!pickOnRelease) select(streakAt(e));          // empty sky = let go
+};
+canvas.onpointermove = (e) => {
+  const p = pointers.get(e.pointerId);
+  if (!p) { canvas.style.cursor = streakAt(e) ? "pointer" : zoom > 1 ? "grab" : ""; return; }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if (pointers.size === 2) {
+    const [a, b] = pointers.values(), gap = Math.hypot(a.x - b.x, a.y - b.y);
+    const box = canvas.getBoundingClientRect();
+    if (pinchGap) zoomAt(gap / pinchGap, (a.x + b.x) / 2 - box.left - size / 2, (a.y + b.y) / 2 - box.top - size / 2);
+    panX += dx / 2; panY += dy / 2; applyView();
+    pinchGap = gap;
+    return;
+  }
+  if (zoom > 1 && (dragged || Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 5)) {
+    dragged = true; pickOnRelease = false;
+    canvas.style.cursor = "grabbing";
+    panX += dx; panY += dy; applyView();
+  }
+};
+canvas.onpointerup = canvas.onpointercancel = (e) => {
+  if (e.type === "pointerup" && pickOnRelease && !dragged && pointers.size === 1) select(streakAt(e));
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) pinchGap = 0;
+  pickOnRelease = false;
+  canvas.style.cursor = zoom > 1 ? "grab" : "";
+};
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const [x, y] = fromCenter(e);
+  zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), x, y);  // ctrlKey = trackpad pinch
+}, { passive: false });
+canvas.ondblclick = () => { zoom = 1; panX = panY = 0; applyView(); };
+$("zoom-in").onclick = () => zoomAt(1.6, 0, 0);
+$("zoom-out").onclick = () => zoomAt(1 / 1.6, 0, 0);
+$("zoom-reset").onclick = canvas.ondblclick;
+
+// About: tucked into a small link at the bottom; opens over the page.
+$("about-open").onclick = () => $("about").showModal();
+$("about-close").onclick = () => $("about").close();
+$("about").onclick = (e) => { if (e.target === $("about")) $("about").close(); };  // click outside the box
 $("close").onclick = () => select(null);
 addEventListener("keydown", (e) => { if (e.key === "Escape" && selected) select(null); });
 
