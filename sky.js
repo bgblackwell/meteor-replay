@@ -783,14 +783,17 @@ function holdRows() {
 }
 window.addEventListener("scroll", holdRows, { passive: true });
 $("panel").addEventListener("scroll", holdRows, { passive: true });
+const feedNotes = {
+  recent: $("rank-note").textContent,
+  bright: "Brightest by apparent magnitude across the whole night",
+  long: "Longest by recorded duration across the whole night"
+};
 function showFeed(mode) {
   feedMode = mode;
   for (const id of ["recent", "bright", "long"])
     $(id + "-mode").setAttribute("aria-pressed", id === mode);
   $("latest").setAttribute("aria-label", $(mode + "-mode").textContent + " meteors");
-  $("rank-note").hidden = mode === "recent";
-  $("rank-note").textContent = mode === "long" ? "Longest by recorded duration across the whole night."
-    : "Brightest all night · Lower magnitudes are brighter.";
+  $("rank-note").textContent = feedNotes[mode];
   foldFeed(false);
 }
 function foldFeed(folded) {
@@ -1360,15 +1363,15 @@ function showDetails(m) {
   $("tip-bright").textContent = `Peak brightness as seen from ${HERE.name}. Lower numbers mean brighter: under dark skies the faintest stars you can see are about +6, and Sirius is −1.5.`;
   showTipText(null);
   setRows($("mi-rows"), [
-    ["Position at peak", `${Math.round(m.best.altitude)}° above the ${compass}ern horizon`],
-    ["Altitude", known(m.h1) && known(m.h2) ? `${num(m.h1)} → ${num(m.h2)} km` : "—"],
+    ["Entry angle", known(m.entry) ? `${num(m.entry)}° below horizontal` : null],
+    ["Altitude (start → end)", known(m.h1) && known(m.h2) ? `${num(m.h1)} km → ${num(m.h2)} km` : "—"],
     ["Path length", known(m.length) ? `${num(m.length)} km` : "—"],
   ]);
   const more = $("mi-more");
   more.open = false;
   const moreRows = setRows(more.querySelector("dl"), [
     ["Average speed", known(m.vAvg) ? `${num(m.vAvg, 1)} km/s` : null],
-    ["Entry angle", known(m.entry) ? `${num(m.entry)}° below horizontal` : null],
+    ["Position at peak", `${Math.round(m.best.altitude)}° above the ${compass}ern horizon`],
     ["Magnitude at 100 km", known(m.peakMag) ? signed(m.peakMag) : null],
   ]);
   more.querySelector(".hint").textContent = known(m.peakMag)
