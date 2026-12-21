@@ -396,10 +396,10 @@ function drawDome() {
   const grid = $("grid").checked;
   if (grid) for (const alt of [30, 60]) { ctx.beginPath(); ctx.arc(0, 0, R * (90 - alt) / 90, 0, 7); ctx.stroke(); }
   ctx.fillStyle = "rgba(163,181,179,.6)";              // labels a little see-through
-  ctx.font = "600 15px Overpass, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.font = "600 15px system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
   ctx.fillText("N", 0, -R - 12); ctx.fillText("S", 0, R + 13);
   ctx.fillText("E", -R - 13, 0); ctx.fillText("W", R + 13, 0);
-  ctx.font = "13px Overpass, sans-serif";
+  ctx.font = "13px system-ui, sans-serif";
   if (grid) { ctx.fillText("30° up", 0, R * 2 / 3 - 10); ctx.fillText("60° up", 0, R / 3 - 10); }
 }
 
@@ -446,7 +446,7 @@ function drawConstellations(sidereal) {
     }
   }
   ctx.stroke();
-  ctx.fillStyle = "rgba(163,181,179,.5)"; ctx.font = "12px Overpass, sans-serif";
+  ctx.fillStyle = "rgba(163,181,179,.5)"; ctx.font = "12px system-ui, sans-serif";
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   for (const { name, label } of figures) {
     const at = starAt(label, sidereal);
