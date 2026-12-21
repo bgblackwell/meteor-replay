@@ -1048,7 +1048,7 @@ $("zoom-slider").oninput = (e) => userTook() || zoomAt(8 ** Number(e.target.valu
 $("zoom-slider").onpointerdown = (e) => e.stopPropagation();
 
 // About: tucked into a small link at the bottom; opens over the page.
-$("about-open").onclick = () => { for (const d of $("about").querySelectorAll("details")) d.open = false; $("about").showModal(); };
+$("about-open").onclick = () => { for (const d of $("about").querySelectorAll("details")) d.open = false; $("about").showModal(); $("about").focus(); };  // start on the dialog, not the ×
 $("about").addEventListener("close", () => $("about-open").focus());
 // The ⓘ notes beside the experimental Display options, usable whether the option is on or off.
 for (const b of document.querySelectorAll("#menu .help")) b.onclick = () => {

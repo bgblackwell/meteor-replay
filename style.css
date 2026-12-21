@@ -163,6 +163,8 @@ summary { cursor: pointer; min-height: 32px; }
 #about-head h2 { margin: 0; font: 400 28px/1.15 Georgia, serif; color: #edf4f1; }
 #about-close { min-width: 36px; min-height: 36px; margin-right: -8px; padding: 0; border: 0; background: none; font-size: 18px; line-height: 1; color: #a6b9b9; }
 #about-close:hover, #about-close:focus-visible { color: #edf4f1; }
+#about:focus { outline: none; }
+#about-close:focus-visible { outline: 2px solid #ff8b89; outline-offset: -4px; border-radius: 6px; }
 #about h3 { margin: 18px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #ff8b89; }
 #about .lead { color: #edf4f1; }
 #about .lead strong { font-weight: 600; }
