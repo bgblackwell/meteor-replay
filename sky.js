@@ -1182,13 +1182,21 @@ function syncToolbar() {
   $("fullscreen").setAttribute("aria-label", $("fullscreen").title);
   revealControls();
 }
-let idleTimer;
+let idleTimer, keyboardActivity = false;
 function revealControls() {
   clearTimeout(idleTimer);
   dome.classList.remove("resting");
-  if (!dome.classList.contains("compact-bar") || !$("menu").hidden) return;
+  if (!fullscreenOn() || !$("menu").hidden) return;
   idleTimer = setTimeout(() => {
-    if (!$("tools").matches(":focus-within") || !$("tools").querySelector(":focus-visible")) {
+    if (dome.classList.contains("compact-bar")) {
+      if ($("tools").querySelector(":focus-visible")) return;
+    } else if (keyboardActivity && dome.querySelector("#tools :focus, #fs-bar :focus, #zoom :focus")) return;
+    if (dome.querySelector("#tools :active, #fs-bar :active, #zoom :active")) return;
+    if (fullscreenOn() && $("menu").hidden) {
+      if (!dome.classList.contains("compact-bar")) {
+        const clock = $("fs-clock");
+        clock.style.setProperty("--idle-x", `-${clock.offsetLeft}px`);
+      }
       dome.classList.add("resting");
     }
   }, 3000);
@@ -1196,7 +1204,18 @@ function revealControls() {
 $("tools").addEventListener("pointerdown", revealControls);
 $("tools").addEventListener("change", revealControls);
 $("tools").addEventListener("focusin", revealControls);
-document.addEventListener("keydown", e => { if (e.key === "Tab") revealControls(); });
+function desktopActivity(event) {
+  if (event?.type.startsWith("pointer") || event?.type === "wheel") keyboardActivity = false;
+  if (fullscreenOn() && !dome.classList.contains("compact-bar")) revealControls();
+}
+for (const type of ["pointermove", "pointerdown", "pointerup", "wheel", "focusin", "focusout"]) {
+  document.addEventListener(type, desktopActivity, { passive: true });
+}
+document.addEventListener("keydown", e => {
+  keyboardActivity = true;
+  if (e.key === "Tab") revealControls();
+  else desktopActivity();
+});
 smallScreen.addEventListener("change", () => { if (fullscreenOn()) syncToolbar(); });
 $("fs-rate").onchange = (e) => { userTook(); setSpeed(Number(e.target.value)); };
 function setFull(on) {
