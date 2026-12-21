@@ -244,7 +244,7 @@ function setupCalendar(years, initialIndex, read) {
       for (let i = 1; i <= length; i++) {
         const key = prefix + String(i).padStart(2, "0"), event = events[key];
         const b = document.createElement("button"), playable = available.has(key);
-        b.textContent = i; b.disabled = !playable && !event;
+        b.textContent = i; b.disabled = !playable;
         if (!b.disabled) {
           b.dataset.key = key;
           b.classList.toggle("playable", playable);
