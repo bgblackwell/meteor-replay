@@ -31,8 +31,8 @@ h1 { margin: 0 0 8px; font-size: clamp(28px, 3vw, 40px); line-height: 1.05; font
 h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--soft); }
 p { margin: 0; }
 header p, details p { color: var(--soft); }
-#brand { display: flex; align-items: center; gap: 10px; margin: 0; font: 700 17px/1.15 Georgia, serif; letter-spacing: .07em; text-transform: uppercase; color: #ff8b89; }
-#brand svg { width: 17px; height: 17px; flex: none; fill: #96aaa9; stroke: #96aaa9; stroke-width: 1.2; stroke-linecap: round; }
+#brand { margin: 0; line-height: 0; }
+#brand svg { display: block; width: min(235px, 94%); height: auto; }
 #night { margin: 17px 0 5px; font: 400 clamp(26px, 7.8vw, 35px)/1.2 Georgia, serif; letter-spacing: -.025em; color: #edf4f1; overflow-wrap: anywhere; text-wrap: balance; }
 #place { margin: 0; font-size: 15px; color: #a6b9b9; }
 #showers { margin-top: 12px; }
