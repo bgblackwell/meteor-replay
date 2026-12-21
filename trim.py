@@ -264,12 +264,54 @@ def visible_mag(row):
     return min(mags)
 
 
+# A night gets a fireball marker when its brightest meteor, as seen from Albuquerque,
+# reaches this apparent magnitude. About one night a month in 2025 and 2026.
+FIREBALL = -4.5
+
+
 def summary(data):
-    mags = [m for m in map(visible_mag, data["meteors"]) if m is not None]
+    seen = [(m, row[1]) for row in data["meteors"] for m in [visible_mag(row)] if m is not None]
     noon = datetime.fromisoformat(data["start"])
-    clock = lambda seconds: (noon + timedelta(seconds=seconds)).astimezone(ZONE).strftime("%H:%M")
-    return dict(meteors=len(mags), brightest=round(min(mags), 1) if mags else None,
-                sunset=clock(data["dusk"]), sunrise=clock(data["dawn"]))
+    local = lambda seconds: (noon + timedelta(seconds=seconds)).astimezone(ZONE)
+    night = dict(meteors=len(seen), brightest=round(min(seen)[0], 1) if seen else None,
+                 sunset=local(data["dusk"]).strftime("%H:%M"),
+                 sunrise=local(data["dawn"]).strftime("%H:%M"))
+    if seen and night["brightest"] <= FIREBALL:
+        at = local(min(seen)[1])
+        night["fireball"] = f"{at.hour % 12 or 12}:{at:%M:%S} {'AM' if at.hour < 12 else 'PM'}"
+    return night
+
+
+# Peak evenings in Albuquerque: each source's North American morning of maximum,
+# moved to the evening before. Where a source gives two mornings, both are marked.
+# 2025: https://skyandtelescope.org/astronomy-news/the-best-meteor-showers-in-2025/
+#       (Geminids: S&T gives the morning of Dec 13; the IMO peak is the next morning.)
+# 2026: https://skyandtelescope.org/astronomy-news/the-best-meteor-showers-in-2026/
+#       Perseids from the IMO 2026 calendar (Aug 13 UTC).
+PEAKS = {
+    "2025-01-02": "Quadrantids", "2025-01-03": "Quadrantids", "2025-04-21": "Lyrids",
+    "2025-05-03": "Eta Aquariids", "2025-08-11": "Perseids", "2025-10-21": "Orionids",
+    "2025-10-22": "Orionids", "2025-11-16": "Leonids", "2025-12-12": "Geminids",
+    "2025-12-13": "Geminids", "2025-12-21": "Ursids",
+    "2026-01-03": "Quadrantids", "2026-04-21": "Lyrids", "2026-05-03": "Eta Aquariids",
+    "2026-08-12": "Perseids", "2026-10-20": "Orionids", "2026-10-21": "Orionids",
+    "2026-11-16": "Leonids", "2026-11-17": "Leonids", "2026-12-13": "Geminids",
+    "2026-12-21": "Ursids",
+}
+
+# Hand-picked for the Featured tab. Short labels; every date must be built.
+FEATURED = [
+    ("2026-12-13", "Geminids peak · 5,449 meteors"),
+    ("2026-12-15", "Brightest fireball · −6.4"),
+    ("2026-12-17", "Fireball · −5.8"),
+    ("2026-11-09", "Predawn fireball · −5.6"),
+    ("2026-12-09", "Fireball near Gallup · −5.0"),
+    ("2025-12-13", "Geminids peak · 3,760 meteors"),
+    ("2025-08-11", "Perseids peak · 863 Perseids"),
+    ("2025-01-02", "Quadrantids · 774 in one night"),
+    ("2025-04-21", "Lyrids · 447 Lyrids"),
+    ("2025-05-04", "2025’s brightest · −4.9"),
+]
 
 # Column numbers in the raw file, counting from 0.
 ID, TIME, SHOWER = 0, 2, 4
@@ -350,8 +392,14 @@ def write_indexes(folder):
         data = json.loads(path.read_text())
         years.setdefault(path.stem[:4], {})[path.stem] = summary(data)
     for year, nights in years.items():
-        write(folder / (year + ".json"), nights)
+        peaks = {k: v for k, v in sorted(PEAKS.items()) if k.startswith(year + "-")}
+        write(folder / (year + ".json"), dict(nights=nights, peaks=peaks))
     write(folder / "years.json", sorted(years))
+    built = {k for nights in years.values() for k in nights}
+    picks = [[k, label] for k, label in FEATURED if k in built]
+    if folder.resolve() == (ROOT / "nights").resolve() and len(picks) != len(FEATURED):
+        raise ValueError("Featured night not built: " + str({k for k, _ in FEATURED} - built))
+    write(folder / "featured.json", picks)
     return years
 
 

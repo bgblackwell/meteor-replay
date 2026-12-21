@@ -67,8 +67,9 @@ function validateNight(data, key) {
     if (!Array.isArray(years) || !years.every(y => typeof y === "string" && /^\d{4}$/.test(y)))
       throw Error("Invalid year list");
     if (!years.includes(year)) return fail(unavailable);
-    const nights = await read(year);
-    checkIndex(nights, year);
+    const yearIndex = await read(year);
+    checkIndex(yearIndex, year);
+    const nights = yearIndex.nights;
     if (!Object.hasOwn(nights, key)) {
       const newest = years[years.length - 1] === year && Object.keys(nights).sort().pop();
       return fail(newest && key > newest ? "Recordings not yet available for " + key + "." : unavailable);
@@ -76,7 +77,7 @@ function validateNight(data, key) {
     const data = await read(key);
     validateNight(data, key);
     NIGHT = data;
-    setupCalendar(years, nights, read);
+    setupCalendar(years, yearIndex, read);
     const viewer = document.createElement("script");
     viewer.src = document.getElementById("viewer-source").dataset.src;
     viewer.onerror = () => fail(error);
@@ -84,30 +85,21 @@ function validateNight(data, key) {
   } catch { fail(error); }
 })();
 
-// Peak viewing evenings in Albuquerque, not a claim of camera coverage.
-// Sky & Telescope's North American predawn dates, shifted to the prior evening:
-// https://skyandtelescope.org/astronomy-news/the-best-meteor-showers-in-2026/
-// Perseids follow the IMO 2026 calendar (Aug 13 UTC). Keep predictions year-specific.
-const calendarEvents = {
-  "2026-01-03": ["Quadrantids", "peak"],
-  "2026-04-21": ["Lyrids", "peak"],
-  "2026-05-03": ["Eta Aquariids", "peak"],
-  "2026-08-12": ["Perseids", "peak"],
-  "2026-10-20": ["Orionids", "peak"],
-  "2026-10-21": ["Orionids", "peak"],
-  "2026-11-16": ["Leonids", "peak"],
-  "2026-11-17": ["Leonids", "peak"],
-  "2026-12-09": ["Fireball", "fire", -5.0, "10:56:44 PM"],
-  "2026-12-13": ["Geminids", "peak"],
-  "2026-12-15": ["Fireball", "fire", -6.4, "2:02:03 AM"],
-  "2026-12-21": ["Ursids", "peak"]
-};
+// Shower peaks and fireball markers come from each year's index (see trim.py PEAKS and
+// FIREBALL). The Featured tab reads nights/featured.json.
+function eventsOf(index) {
+  const out = {};
+  for (const [key, name] of Object.entries(index.peaks)) (out[key] ??= []).push([name, "peak"]);
+  for (const [key, n] of Object.entries(index.nights))
+    if (n.fireball) (out[key] ??= []).push(["Fireball", "fire", n.brightest, n.fireball]);
+  return out;
+}
 
-function setupCalendar(years, initialNights, read) {
+function setupCalendar(years, initialIndex, read) {
   const el = id => document.getElementById(id);
   const dialog = el("archive"), year = el("choose-year"), month = el("choose-month");
   const grid = el("month-grid"), list = el("night-list"), options = el("date-options");
-  const current = NIGHT.date, cache = new Map([[current.slice(0, 4), initialNights]]);
+  const current = NIGHT.date, cache = new Map([[current.slice(0, 4), initialIndex]]);
   const sorted = [...years].sort();
   const months = Array.from({length:12}, (_, i) =>
     new Date(2026, i, 1).toLocaleString("en-US", {month:"long"}));
@@ -115,7 +107,7 @@ function setupCalendar(years, initialNights, read) {
   const mark = type => type === "peak" ? "✦" : "☄";
   const eventLabel = ([name, type, magnitude, time]) => type === "fire"
     ? "☄ Fireball (" + signed(magnitude) + " mag) at " + time : "✦ " + name + " peak";
-  let counts = initialNights;
+  let counts = initialIndex.nights, events = eventsOf(initialIndex), picks;
   let selectedDate, monthKey, featured, revision = 0, pending;
   const go = key => {
     dialog.close();
@@ -126,9 +118,9 @@ function setupCalendar(years, initialNights, read) {
   };
   async function index(yr) {
     if (!cache.has(yr)) {
-      const nights = await read(yr);
-      checkIndex(nights, yr);
-      cache.set(yr, nights);
+      const yearIndex = await read(yr);
+      checkIndex(yearIndex, yr);
+      cache.set(yr, yearIndex);
     }
     return cache.get(yr);
   }
@@ -167,9 +159,9 @@ function setupCalendar(years, initialNights, read) {
     pending?.abort();
     selectedDate = null;
     for (const b of grid.querySelectorAll("[data-key]")) b.setAttribute("aria-pressed", "false");
-    const peaks = [...new Set(Object.entries(calendarEvents)
-      .filter(([key, event]) => key.startsWith(monthKey + "-") && event[1] === "peak")
-      .map(([, event]) => event[0]))];
+    const peaks = [...new Set(Object.entries(events)
+      .filter(([key]) => key.startsWith(monthKey + "-"))
+      .flatMap(([, list]) => list.filter(e => e[1] === "peak").map(e => e[0])))];
     const title = document.createElement("h3");
     title.textContent = month.textContent + " " + year.textContent;
     list.replaceChildren(title);
@@ -186,12 +178,12 @@ function setupCalendar(years, initialNights, read) {
     for (const b of grid.querySelectorAll("[data-key]")) {
       b.setAttribute("aria-pressed", String(b.dataset.key === key));
     }
-    const event = calendarEvents[key];
+    const dayEvents = events[key] || [];
     const date = new Date(key + "T12:00:00Z");
     const title = document.createElement("h3"), details = document.createElement("p");
     title.textContent = nightText(+date, +date + 86400000, "UTC");
     list.replaceChildren(title);
-    if (event) {
+    for (const event of dayEvents) {
       const highlight = document.createElement("div");
       highlight.className = "night-highlight";
       highlight.textContent = eventLabel(event);
@@ -223,9 +215,15 @@ function setupCalendar(years, initialNights, read) {
     el("month-back").disabled = monthKey === sorted[0] + "-01";
     el("month-next").disabled = monthKey === sorted[sorted.length - 1] + "-12";
     grid.replaceChildren(); list.textContent = "Loading nights…";
-    let nights;
+    let yearIndex;
     try {
-      nights = await index(featured ? "2026" : yr);
+      yearIndex = await index(yr);
+      if (featured && !picks) {
+        const loaded = await read("featured");
+        if (!Array.isArray(loaded) || !loaded.every(p => Array.isArray(p) && p.length === 2 &&
+            validNightKey(p[0]) && typeof p[1] === "string" && p[1])) throw Error("Invalid featured list");
+        picks = loaded;
+      }
     } catch {
       if (token !== revision) return;
       list.textContent = "Couldn’t load nights. Reopen the calendar to retry.";
@@ -233,7 +231,8 @@ function setupCalendar(years, initialNights, read) {
     }
     if (token !== revision) return;
     list.replaceChildren();
-    const available = new Set(Object.keys(nights)); counts = nights;
+    const available = new Set(Object.keys(yearIndex.nights));
+    counts = yearIndex.nights; events = eventsOf(yearIndex);
     if (!featured) {
       const start = new Date(prefix + "01T00:00:00Z");
       const length = new Date(Date.UTC(+yr, +monthKey.slice(5), 0)).getUTCDate();
@@ -242,9 +241,9 @@ function setupCalendar(years, initialNights, read) {
       }
       for (let i = 0; i < start.getUTCDay(); i++) grid.append(document.createElement("span"));
       for (let i = 1; i <= length; i++) {
-        const key = prefix + String(i).padStart(2, "0"), event = calendarEvents[key];
+        const key = prefix + String(i).padStart(2, "0"), dayEvents = events[key] || [];
         const b = document.createElement("button"), playable = available.has(key);
-        b.textContent = i; b.disabled = !playable && !event;
+        b.textContent = i; b.disabled = !playable && !dayEvents.length;
         if (!b.disabled) {
           b.dataset.key = key;
           b.classList.toggle("playable", playable);
@@ -253,12 +252,12 @@ function setupCalendar(years, initialNights, read) {
             else preview(key, playable);
           };
         }
-        if (event) {
+        if (dayEvents.length) {
           const symbol = document.createElement("i");
-          symbol.textContent = mark(event[1]);
+          symbol.textContent = [...new Set(dayEvents.map(e => mark(e[1])))].join("");
           b.append(symbol);
         }
-        b.setAttribute("aria-label", [format(key), yr, event && eventLabel(event),
+        b.setAttribute("aria-label", [format(key), yr, ...dayEvents.map(eventLabel),
           playable ? "Preview replay" : "No replay"].filter(Boolean).join(", "));
         grid.append(b);
       }
@@ -266,11 +265,10 @@ function setupCalendar(years, initialNights, read) {
       else monthSummary();
       return;
     }
-    for (const [key, event] of Object.entries(calendarEvents)) {
-      if (!available.has(key)) continue;
+    for (const [key, label] of picks) {
       const row = document.createElement("button");
       row.className = "archive-event";
-      for (const text of [format(key), eventLabel(event), key === current ? "Viewing" : "›"]) {
+      for (const text of [format(key) + ", " + key.slice(0, 4), label, key === current ? "Viewing" : "›"]) {
         const span = document.createElement("span"); span.textContent = text; row.append(span);
       }
       row.classList.toggle("viewing", key === current);
@@ -303,12 +301,16 @@ function setupCalendar(years, initialNights, read) {
   el("featured-mode").onclick = () => { featured = true; render(); };
 }
 
-function checkIndex(nights, year) {
+function checkIndex(index, year) {
   const known = v => v === null || Number.isFinite(v);
   const time = v => typeof v === "string" && /^\d\d:\d\d$/.test(v);
-  if (!nights || typeof nights !== "object" || Array.isArray(nights) ||
-      !Object.entries(nights).every(([d, n]) => validNightKey(d) && d.startsWith(year + "-") &&
-        n && Number.isInteger(n.meteors) && n.meteors >= 0 && known(n.brightest) &&
-        time(n.sunset) && time(n.sunrise)))
+  const inYear = d => validNightKey(d) && d.startsWith(year + "-");
+  const object = v => v && typeof v === "object" && !Array.isArray(v);
+  if (!object(index) || !object(index.nights) || !object(index.peaks) ||
+      !Object.entries(index.nights).every(([d, n]) => inYear(d) && object(n) &&
+        Number.isInteger(n.meteors) && n.meteors >= 0 && known(n.brightest) &&
+        time(n.sunset) && time(n.sunrise) &&
+        (n.fireball === undefined || (typeof n.fireball === "string" && Number.isFinite(n.brightest)))) ||
+      !Object.entries(index.peaks).every(([d, name]) => inYear(d) && typeof name === "string" && name))
     throw Error("Invalid night index");
 }

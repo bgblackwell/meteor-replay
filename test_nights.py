@@ -83,7 +83,7 @@ class Nights(unittest.TestCase):
         for key, (count, brightest) in expected.items():
             data = __import__("json").loads((folder / (key + ".json")).read_text())
             self.assertEqual(trim.summary(data)["meteors"], count, key)
-            self.assertEqual((index[key]["meteors"], index[key]["brightest"]), (count, brightest), key)
+            self.assertEqual((index["nights"][key]["meteors"], index["nights"][key]["brightest"]), (count, brightest), key)
 
     def test_header_check_skips_blank_lines(self):
         header = [""] * 86
