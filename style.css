@@ -28,13 +28,13 @@ body.full { overflow: hidden; }
 #fs-play { min-width: 84px; background: var(--pink); border-color: var(--pink); color: #260d0d; }
 #panel { display: grid; gap: 20px; }
 h1 { margin: 0 0 8px; font-size: clamp(28px, 3vw, 40px); line-height: 1.05; font-weight: 800; text-wrap: balance; }
-header h1 { font: 700 clamp(26px, 2.7vw, 36px)/1.12 Cinzel, Georgia, serif; letter-spacing: .02em; }
 h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--soft); }
 p { margin: 0; }
 header p, details p { color: var(--soft); }
-#app-name { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font: 700 15px/1 Cinzel, Georgia, serif; letter-spacing: .14em; text-transform: uppercase; color: var(--pink); }
-#app-name svg { width: 16px; height: 16px; flex: none; fill: var(--soft); stroke: var(--soft); stroke-width: 1.2; stroke-linecap: round; opacity: .85; }
+#app-name { display: flex; align-items: center; gap: .3em; margin: 0 0 10px; font: 700 clamp(28px, 3vw, 40px)/1.05 Cinzel, Georgia, serif; letter-spacing: .06em; text-transform: uppercase; color: var(--pink); }
+#app-name svg { width: .8em; height: .8em; flex: none; fill: var(--soft); stroke: var(--soft); stroke-width: 1.2; stroke-linecap: round; opacity: .85; }
 #night-line { font-weight: 600; color: var(--ink); }
+#night-line { margin-bottom: 0; }
 #showers { margin-top: 2px; font-size: 15px; }
 #showers[hidden] { display: none; }
 #intro { margin-top: 10px; }
