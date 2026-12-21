@@ -783,14 +783,17 @@ function holdRows() {
 }
 window.addEventListener("scroll", holdRows, { passive: true });
 $("panel").addEventListener("scroll", holdRows, { passive: true });
+const feedNotes = {
+  recent: $("rank-note").textContent,
+  bright: "Brightest by apparent magnitude across the whole night.",
+  long: "Longest by recorded duration across the whole night."
+};
 function showFeed(mode) {
   feedMode = mode;
   for (const id of ["recent", "bright", "long"])
     $(id + "-mode").setAttribute("aria-pressed", id === mode);
   $("latest").setAttribute("aria-label", $(mode + "-mode").textContent + " meteors");
-  $("rank-note").hidden = mode === "recent";
-  $("rank-note").textContent = mode === "long" ? "Longest by recorded duration across the whole night."
-    : "Brightest all night · Lower magnitudes are brighter.";
+  $("rank-note").textContent = feedNotes[mode];
   foldFeed(false);
 }
 function foldFeed(folded) {
