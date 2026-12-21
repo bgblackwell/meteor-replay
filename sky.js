@@ -622,12 +622,10 @@ function activeShowers(fromMs, toMs, info = SHOWER_INFO) {
 }
 
 let showerCounts = {}, nightShowers = [];
-const SPARK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0 L7.2 4.8 L12 6 L7.2 7.2 L6 12 L4.8 7.2 L0 6 L4.8 4.8 Z"/></svg>';
-function showerTag(s) {
+function showerTag(s, lead) {
   const b = document.createElement("button");
   b.type = "button"; b.className = s.peak ? "tag peak" : "tag"; b.dataset.shower = s.code;
-  b.innerHTML = s.peak ? SPARK : "";
-  b.append(s.peak ? `${s.name} · at peak` : s.name);
+  b.textContent = s.peak ? `✦ ${s.name} at peak` : lead ? `${s.name} active` : s.name;
   b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "shower-info");
   b.onclick = () => showShower(b.getAttribute("aria-expanded") === "true" ? null : b);
   return b;
@@ -645,24 +643,24 @@ function showTitleCard() {
   const row = $("shower-row"), more = $("shower-more");
   more.hidden = true; more.replaceChildren(); row.replaceChildren();
   if (!nightShowers.length) {
-    const q = document.createElement("span"); q.className = "tag quiet";
+    const q = document.createElement("strong"); q.className = "quiet";
     q.textContent = showerCounts[""] ? "Sporadic meteors" : "No active showers";
     row.append(q);
   } else {
-    row.append(showerTag(nightShowers[0]));
+    row.append(showerTag(nightShowers[0], true));
     const rest = nightShowers.slice(1);
     if (rest.length) {
-      more.append(...rest.map(showerTag));
+      more.append(...rest.map((s) => showerTag(s)));
       const t = document.createElement("button");
       t.type = "button"; t.className = "tag more"; t.setAttribute("aria-controls", "shower-more"); t.setAttribute("aria-expanded", "false");
-      const label = () => t.textContent = more.hidden ? `+ ${rest.length} other shower${rest.length > 1 ? "s" : ""}` : "Show fewer";
+      const label = () => t.textContent = more.hidden ? `+ ${rest.length} other shower${rest.length > 1 ? "s" : ""} ⌄` : "Show fewer ⌃";
       t.onclick = () => {
         const closing = !more.hidden, hadFocus = more.contains(document.activeElement);
         if (closing && document.querySelector('#shower-more .tag[aria-expanded="true"]')) showShower(null);
         more.hidden = closing; t.setAttribute("aria-expanded", String(!closing)); label();
         if (hadFocus) t.focus();
       };
-      label(); row.append(t);
+      label(); row.append(t, more);
     }
   }
   $("showers").hidden = false;
@@ -718,7 +716,7 @@ function showText() {
   const [hms, ampm] = clock.split(" ");
   if ($("clock").dataset.t !== clock) {
     $("clock").dataset.t = clock;
-    $("clock").replaceChildren(hms, Object.assign(document.createElement("small"), { textContent: ampm || "" }));
+    $("clock").replaceChildren(`${hms} `, Object.assign(document.createElement("small"), { textContent: ampm || "" }));
   }
   $("tz").textContent = zoneAbbr(START + now * 1000);
   $("count-now").textContent = next.toLocaleString();

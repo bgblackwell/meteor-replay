@@ -37,35 +37,36 @@ header p, details p { color: var(--soft); }
 #place { margin: 0; font-size: 15px; color: #a6b9b9; }
 #showers { margin-top: 12px; }
 #showers[hidden], #shower-more[hidden], #shower-info[hidden] { display: none; }
-#shower-row, #shower-more { display: flex; flex-wrap: wrap; gap: 8px; }
-#shower-more { margin-top: 8px; }
-.tag { display: inline-flex; align-items: center; gap: 6px; min-height: 0; padding: 5px 12px; border: 1px solid #34494e; border-radius: 999px;
-  background: #112024; color: #edf4f1; font: 500 13px/20px system-ui, sans-serif; cursor: pointer; }
+#shower-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; line-height: 22px; }
+#shower-more { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { min-height: 0; padding: 5px 12px; border: 1px solid #34494e; border-radius: 99px; background: #112024; color: #edf4f1;
+  font: 500 13px/20px system-ui, sans-serif; cursor: pointer; }
 .tag.peak { background: #261d20; border-color: #714448; color: #ff8b89; }
-.tag.peak svg { width: 11px; height: 11px; fill: currentColor; }
-.tag.more { background: none; color: #a6b9b9; }
-.tag.quiet { cursor: default; color: #a6b9b9; }
-.tag:not(.quiet):hover, .tag[aria-expanded=true]:not(.more) { border-color: #ff8b89; }
-.tag:focus-visible { outline: 2px solid #ff8b89; outline-offset: 2px; }
+.tag.more { background: transparent; border-color: transparent; color: #a6b9b9; padding-inline: 4px; }
+.tag:hover, .tag[data-shower][aria-expanded=true] { border-color: #ff8b89; }
+.tag:focus-visible { outline: 2px solid #edf4f1; outline-offset: 2px; }
 @media (pointer: coarse) { .tag { min-height: 44px; } }
-#shower-info { margin-top: 10px; padding: 12px 14px; border: 1px solid #34494e; border-radius: 8px; background: #0f1c20; font-size: 14px; line-height: 1.45; }
-#shower-info h3 { margin: 0 0 6px; font-size: 15px; }
-#shower-info .status { margin: -4px 0 6px; color: #ff8b89; font-size: 13px; }
-#shower-info dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 0 0 8px; }
-#shower-info dt { color: #a6b9b9; }
-#shower-info dd { margin: 0; font-weight: 600; }
-#shower-info p { margin: 0; color: #a6b9b9; }
+.quiet { font-weight: 500; color: #edf4f1; }
+.quiet::before { content: "✦"; color: #ff8b89; margin-right: 8px; }
+#shower-info { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: #122126; font-size: 14px; line-height: 1.45; color: #a6b9b9; }
+#shower-info h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: #edf4f1; }
+#shower-info .status { margin: -2px 0 6px; color: #ff8b89; font-size: 12px; font-weight: 600; }
+#shower-info dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 0 0 6px; }
+#shower-info dd { margin: 0; font-weight: 600; color: #edf4f1; }
+#shower-info p { margin: 0; }
 #sky-hint { position: absolute; left: 0; top: 0; margin: 0; font-size: 13px; color: var(--soft); opacity: .8; pointer-events: none; }
 #dome.full #sky-hint { display: none; }
-#now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 24px; padding-top: 18px; border-top: 1px solid #29393d; }
+#now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 14px; padding-top: 18px; border-top: 1px solid #29393d; }
 #now .label { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: #a6b9b9; }
 #tz:not(:empty)::before { content: " · "; }
-#clock { font-size: 42px; line-height: 1; font-weight: 600; letter-spacing: -.045em; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#clock small { font-size: 48%; letter-spacing: 0; margin-left: .2em; }
+#clock { font-size: 42px; line-height: 1.12; font-weight: 600; letter-spacing: -.045em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#clock small { font-size: .48em; letter-spacing: 0; }
 #so-far { text-align: right; }
 #count { font-variant-numeric: tabular-nums; white-space: nowrap; }
 #count-now { font-size: 24px; font-weight: 700; }
 #count-total { font-size: 16px; color: #a6b9b9; }
+@media (max-width: 440px) { #so-far { text-align: left; } #count-now { font-size: 18px; } #count-total { font-size: 13px; } }
+@media (max-width: 390px) { #clock { font-size: 34px; } }
 #track { position: relative; padding-bottom: 14px; cursor: pointer; touch-action: none; border-bottom: 2px solid var(--line); }
 #bars { display: flex; align-items: end; gap: 1px; height: 72px; }
 #playhead, #hoverline { position: absolute; top: -4px; bottom: -2px; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
