@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.25.2">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.26.0">
 <title>Meteor Replay · Albuquerque, NM</title>
 <meta name="claude:search" content="An interactive replay of real recorded Geminid meteors over Albuquerque on the night of December 13, 2026. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
-<link rel="stylesheet" href="style.css?v=0.25.2">
+<link rel="stylesheet" href="style.css?v=0.26.0">
 </head>
 <body>
 <main>
   <div id="dome">
     <canvas id="sky" role="img" aria-label="Map of the whole sky with meteors crossing it"></canvas>
+    <button id="zoom-reset" type="button" hidden aria-label="Reset zoom"></button>
     <div id="tools">
       <button id="menu-button" type="button" aria-expanded="false" aria-controls="menu" aria-label="Display"><span>Display</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.3"/><circle cx="14" cy="17" r="2.3"/></svg></button>
       <button id="fullscreen" type="button">Full screen</button>
@@ -31,7 +32,6 @@
     </div>
     <p id="sky-hint">Click a streak to explore it.</p>
     <div id="sky-controls">
-      <button id="sky-play" type="button">Pause</button>
       <label id="zoom"><span>Zoom</span><input id="zoom-slider" type="range" min="0" max="1" step="0.01" value="0"></label>
     </div>
     <div id="fs-bar">
@@ -83,13 +83,18 @@
       <div id="speeds" class="speeds" role="group" aria-label="Clock speed"></div>
     </div>
 
-    <details id="latest" open>
-      <summary><h2>Recent meteors</h2><span class="chev" aria-hidden="true"></span></summary>
+    <div id="feed" role="group" aria-label="Meteor list">
+      <button id="recent-mode" aria-pressed="true">Recent</button>
+      <button id="bright-mode" aria-pressed="false">Brightest</button>
+      <button id="fold" aria-label="Collapse meteor list" aria-expanded="true" aria-controls="latest">⌃</button>
+    </div>
+    <section id="latest" aria-label="Recent meteors">
+      <p id="rank-note" hidden>Brightest all night · Lower magnitudes are brighter.</p>
       <ol id="recent"></ol>
-    </details>
+    </section>
 
     <section id="details" aria-label="Meteor details" hidden>
-      <div id="mi-head"><h2 id="mi-title"></h2><button id="close" type="button" aria-label="Close meteor details">×</button></div>
+      <div id="mi-head"><button id="grip" aria-label="Expand meteor details"></button><h2 id="mi-title"></h2><button id="close" type="button" aria-label="Close meteor details">×</button></div>
       <p id="mi-when"><b id="mi-time"></b> · <span id="mi-place"></span></p>
       <div id="mi-stats">
         <div><button class="tip" type="button" aria-expanded="false" aria-controls="tip-bright">Brightness <span aria-hidden="true">ⓘ</span></button><div class="num" id="mi-mag"></div></div>
@@ -125,11 +130,11 @@
   <p>Speed up time to watch an entire night unfold in minutes. Even at faster playback speeds, each meteor crosses the sky at its original speed.</p>
   <h3>Exploring the sky</h3>
   <dl class="actions">
-    <div><dt>Inspect a meteor</dt><dd>Select a streak, trail or recent meteor</dd></div>
+    <div><dt>Inspect a meteor</dt><dd>Select a streak, trail or an entry in Recent or Brightest</dd></div>
     <div><dt>Deselect</dt><dd>Select empty sky or press Esc</dd></div>
-    <div><dt>Zoom</dt><dd>Scroll, pinch or use the slider</dd></div>
+    <div><dt>Zoom</dt><dd>Scroll, pinch or use the zoom slider in Display on mobile</dd></div>
     <div><dt>Pan</dt><dd>Drag the sky</dd></div>
-    <div><dt>Reset zoom</dt><dd>Double-click</dd></div>
+    <div><dt>Reset zoom</dt><dd>Double-click or double-tap</dd></div>
   </dl>
   <details>
     <summary>How accurate is it?</summary>
@@ -143,8 +148,8 @@
     <p>Shower dates and speeds from the <a href="https://www.amsmeteors.org/">American Meteor Society</a>’s December 2026 activity outlooks.</p>
   </details>
 </dialog>
-<script src="night.js?v=0.25.2"></script>
-<script src="stars.js?v=0.25.2"></script>
-<script src="sky.js?v=0.25.2"></script>
+<script src="night.js?v=0.26.0"></script>
+<script src="stars.js?v=0.26.0"></script>
+<script src="sky.js?v=0.26.0"></script>
 </body>
 </html>

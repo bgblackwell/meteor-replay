@@ -369,6 +369,8 @@ function applyView() {
   panY = Math.max(-room, Math.min(room, panY));
   // Put the dome's center at 0,0. The shift is in physical pixels, so it needs the dpr too.
   ctx.setTransform(dpr, 0, 0, dpr, dpr * (sizeW / 2 + panX), dpr * (sizeH / 2 + panY));
+  $("zoom-reset").hidden = zoom <= 1.001 || !!replay;
+  $("zoom-reset").textContent = zoom.toFixed(1) + "×";
   $("zoom-slider").value = Math.log(zoom) / Math.log(8);  // the slider is even in steps of doubling
   $("zoom-slider").setAttribute("aria-valuetext", `${zoom.toFixed(1)} times`);
 }
@@ -747,24 +749,42 @@ function showText() {
   showRecent();
 }
 
-// The last 5 meteors, newest first, each a button. Rebuilt only when the list changes, so a
-// button doesn't vanish under your finger.
-let recentIds = "";
+// Rank once, by local peak magnitude. Never reorder the chronological data.
+const highlights = meteors.filter(m => Number.isFinite(m.best.mag))
+  .sort((a,b) => a.best.mag - b.best.mag || a.t - b.t).slice(0, 5);
+let brightest = false, recentIds = null;
+function showFeed(ranked) {
+  brightest = ranked;
+  $("recent-mode").setAttribute("aria-pressed", !ranked);
+  $("bright-mode").setAttribute("aria-pressed", ranked);
+  $("latest").setAttribute("aria-label", ranked ? "Brightest meteors" : "Recent meteors");
+  $("rank-note").hidden = !ranked;
+  foldFeed(false);
+  showRecent();
+}
+function foldFeed(folded) {
+  $("latest").hidden = folded;
+  $("fold").setAttribute("aria-expanded", !folded);
+  $("fold").setAttribute("aria-label", (folded ? "Expand" : "Collapse") + " meteor list");
+}
+$("recent-mode").onclick = () => showFeed(false);
+$("bright-mode").onclick = () => showFeed(true);
+$("fold").onclick = () => foldFeed(!$("latest").hidden);
 function showRecent() {
-  const list = [];
-  for (let i = next - 1; i >= 0 && list.length < 5; i--) list.push(meteors[i]);
-  const ids = list.map((m) => m.id).join();
+  const list = brightest ? highlights : meteors.slice(Math.max(0, next - 5), next).reverse();
+  const ids = (brightest ? "b" : "r") + list.map(m => m.id).join();
   if (ids === recentIds) return;
   recentIds = ids;
   if (!list.length) return void $("recent").replaceChildren(Object.assign(document.createElement("li"), { textContent: "None yet tonight." }));
   $("recent").replaceChildren(...list.map((m) => {
     const li = document.createElement("li"), b = document.createElement("button");
     b.type = "button";
+    const mag = Number.isFinite(m.best.mag) ? signed(m.best.mag) + " mag" : "—";
     const cells = [clockText(m.t), m.shower === "" ? "Sporadic" : showerName(m),
       `${Math.round(m.best.altitude)}° ${COMPASS_SHORT[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`,
-      `${Math.round(m.speed)} km/s`, "›"];
+      `${Math.round(m.speed)} km/s`, mag, "›"];
     b.append(...cells.map((text) => Object.assign(document.createElement("span"), { textContent: text })));
-    b.setAttribute("aria-label", `${clockText(m.t)}, ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s. Explore`);
+    b.setAttribute("aria-label", `${clockText(m.t)}, ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s, ${mag}. Explore`);
     b.onpointerdown = (e) => {
       if (e.pointerType !== "touch") return select(m);
       // Capture on the stable list. Its rows may be replaced between touch down and up.
@@ -836,7 +856,7 @@ function setPlaying(on) {
   if (!on) showText();
   playing = on;
   $("fs-play").classList.toggle("running", on);
-  $("play").textContent = $("sky-play").textContent = $("fs-play").textContent = on ? "Pause" : "Play";
+  $("play").textContent = $("fs-play").textContent = on ? "Pause" : "Play";
 }
 
 // Timeline: count meteors in 10-minute bins
@@ -864,13 +884,40 @@ function showTip(x) {
   $("tip").style.left = `${100 * (t - DUSK) / (DAWN - DUSK)}%`;
   $("tip").hidden = false;
   $("hoverline").style.left = $("tip").style.left;
+  const half = $("tip").offsetWidth / 2;
+  $("tip").style.left = Math.min(box.width - half, Math.max(half, x - box.left)) + "px";
   $("hoverline").hidden = false;
 }
 function hideTip() { $("tip").hidden = $("hoverline").hidden = true; }
-track.onpointerdown = (e) => { userTook(); try { track.setPointerCapture(e.pointerId); } catch {} jump(timeAtX(e.clientX)); showTip(e.clientX); };
-track.onpointermove = (e) => { showTip(e.clientX); if (track.hasPointerCapture(e.pointerId)) jump(timeAtX(e.clientX)); };
-track.onpointerleave = (e) => { if (!track.hasPointerCapture(e.pointerId)) hideTip(); };
-track.onpointerup = (e) => { if (e.pointerType !== "mouse") hideTip(); };
+let scrub = null;
+function scrubTo(e) {
+  const t = timeAtX(e.clientX);
+  if (t !== now) jump(t);
+  showTip(e.clientX);
+  const hour = Math.floor(t / HOUR);
+  if (scrub.hour !== hour && e.pointerType === "touch" && !reduceMotion.matches) navigator.vibrate?.(8);
+  scrub.hour = hour;
+}
+track.onpointerdown = e => {
+  if (scrub || e.button !== 0) return;
+  userTook();
+  scrub = { id: e.pointerId, resume: playing, hour: Math.floor(now / HOUR) };
+  setPlaying(false);
+  track.setPointerCapture(e.pointerId);
+  scrubTo(e);
+};
+track.onpointermove = e => {
+  if (scrub?.id === e.pointerId) scrubTo(e);
+  else if (!scrub && e.pointerType === "mouse") showTip(e.clientX);
+};
+track.onpointerleave = () => { if (!scrub) hideTip(); };
+track.onpointerup = track.onpointercancel = track.onlostpointercapture = e => {
+  if (scrub?.id !== e.pointerId) return;
+  const resume = scrub.resume;
+  scrub = null;
+  hideTip();
+  if (resume && now < DAWN) setPlaying(true);
+};
 track.onkeydown = (e) => {
   const step = { ArrowLeft: -60, ArrowDown: -60, ArrowRight: 60, ArrowUp: 60, PageDown: -HOUR, PageUp: HOUR }[e.key];
   let t = step != null ? now + step * (e.shiftKey && Math.abs(step) === 60 ? 10 : 1)
@@ -883,7 +930,15 @@ track.onkeydown = (e) => {
 for (const label of ["5 PM", "8:30", "Midnight", "3:30", "7 AM"]) {
   const s = document.createElement("span"); s.textContent = label; $("hours").append(s);
 }
-$("play").onclick = $("sky-play").onclick = $("fs-play").onclick = () => { userTook(); setPlaying(!playing); };
+$("play").onclick = $("fs-play").onclick = () => { userTook(); setPlaying(!playing); };
+
+// Pointer release already handles these surfaces. Suppress the extra click
+// that can otherwise land on a newly opened sheet directly under the finger.
+for (const surface of [canvas, $("recent")]) {
+  surface.addEventListener("touchend", e => {
+    if (e.cancelable) e.preventDefault();
+  }, { passive: false });
+}
 
 // A button can light up on touchstart without the browser sending a click.
 // Handle a completed one-finger tap at release, while user activation is still
@@ -924,6 +979,7 @@ function openMenu(open) {
   document.body.classList.toggle("display-open", open);
   if (open) $("menu").scrollTop = 0;
   $("menu-button").setAttribute("aria-expanded", open);
+  revealControls();
 }
 $("menu-button").onclick = () => openMenu($("menu").hidden);
 addEventListener("pointerdown", (e) => { if (!$("menu").hidden && !$("menu").contains(e.target) && !$("menu-button").contains(e.target)) openMenu(false); });
@@ -939,19 +995,40 @@ const browserFull = () => document.fullscreenElement || document.webkitFullscree
 // Keep Exit above the phone inspector. Move existing controls so state and
 // keyboard navigation stay in sync as the device rotates or exits full screen.
 const smallScreen = matchMedia("(max-width: 960px), (pointer: coarse)");
+const shortScreen = matchMedia("(min-width: 561px) and (max-height: 500px)");
 function syncToolbar() {
   const compact = fullscreenOn() && smallScreen.matches;
+  const portrait = phone.matches && !fullscreenOn();
+  const parent = portrait ? document.querySelector("header") : dome;
+  if ($("tools").parentElement !== parent) parent.append($("tools"));
   dome.classList.toggle("compact-bar", compact);
   if (compact) {
     $("tools").prepend($("fs-bar"));
     $("menu").prepend($("zoom"));
   } else {
     dome.append($("fs-bar"));
-    $("sky-controls").append($("zoom"));
+    if (portrait || shortScreen.matches) $("menu").prepend($("zoom"));
+    else $("sky-controls").append($("zoom"));
   }
   $("fullscreen").textContent = compact ? "Exit" : fullscreenOn() ? "Exit full screen" : "Full screen";
   $("fullscreen").setAttribute("aria-label", fullscreenOn() ? "Exit full screen" : "Full screen");
+  revealControls();
 }
+let idleTimer;
+function revealControls() {
+  clearTimeout(idleTimer);
+  dome.classList.remove("resting");
+  if (!dome.classList.contains("compact-bar") || !$("menu").hidden) return;
+  idleTimer = setTimeout(() => {
+    if (!$("tools").matches(":focus-within") || !$("tools").querySelector(":focus-visible")) {
+      dome.classList.add("resting");
+    }
+  }, 3000);
+}
+$("tools").addEventListener("pointerdown", revealControls);
+$("tools").addEventListener("change", revealControls);
+$("tools").addEventListener("focusin", revealControls);
+document.addEventListener("keydown", e => { if (e.key === "Tab") revealControls(); });
 smallScreen.addEventListener("change", () => { if (fullscreenOn()) syncToolbar(); });
 $("fs-rate").onchange = (e) => { userTook(); setSpeed(Number(e.target.value)); };
 function setFull(on) {
@@ -1072,6 +1149,7 @@ function select(m) {
   $("details").hidden = !m;
   if (!m) return;
   openMenu(false);
+  setSheet("half");
   showDetails(m);                                    // the show keeps going; the meteor stays lit in pink
   if (!fullscreenOn() && !phone.matches) $("details").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
@@ -1087,7 +1165,7 @@ canvas.onpointerdown = (e) => {
   if (pointers.size === 2) { const [a, b] = pointers.values(); pinchGap = Math.hypot(a.x - b.x, a.y - b.y); pickOnRelease = false; return; }
   dragged = false;
   pickOnRelease = zoom > 1 || e.pointerType === "touch";
-  if (!pickOnRelease) select(streakAt(e));          // empty sky = let go
+  if (!pickOnRelease) skyTap(streakAt(e), e);          // empty sky = let go
 };
 canvas.onpointermove = (e) => {
   const p = pointers.get(e.pointerId);
@@ -1114,7 +1192,7 @@ canvas.onpointermove = (e) => {
 canvas.onpointerup = canvas.onpointercancel = (e) => {
   if (e.type === "pointerup" && pickOnRelease && !dragged && pointers.size === 1) {
     const hit = pointers.get(e.pointerId)?.hit;
-    select(hit === undefined ? streakAt(e) : hit);
+    skyTap(hit === undefined ? streakAt(e) : hit, e);
   }
   pointers.delete(e.pointerId);
   if (pointers.size < 2) pinchGap = 0;
@@ -1127,7 +1205,22 @@ canvas.addEventListener("wheel", (e) => {
   const [x, y] = fromCenter(e);
   zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), x, y);  // ctrlKey = trackpad pinch
 }, { passive: false });
-canvas.ondblclick = () => { userTook(); zoom = 1; panX = panY = 0; applyView(); };
+let lastTap;
+function skyTap(hit, e) {
+  if (e.pointerType === "touch" && zoom > 1 && lastTap && e.timeStamp - lastTap.timeStamp < 320 &&
+      Math.hypot(e.clientX - lastTap.clientX, e.clientY - lastTap.clientY) < 28) {
+    resetZoom();
+    return;
+  }
+  lastTap = e.pointerType === "touch" ? e : null;
+  if (!hit) revealControls();
+  select(hit);
+}
+function resetZoom() {
+  lastTap = null;
+  userTook(); zoom = 1; panX = panY = 0; applyView();
+}
+$("zoom-reset").onclick = canvas.ondblclick = resetZoom;
 $("zoom-slider").oninput = (e) => userTook() || zoomAt(8 ** Number(e.target.value) / zoom, 0, 0);  // toward the middle of the view
 $("zoom-slider").onpointerdown = (e) => e.stopPropagation();
 
@@ -1259,6 +1352,7 @@ const LEAD = 1.5, TAIL = 1;                          // seconds before and after
 function cancelTimers() { cancelAnimationFrame(tween); clearTimeout(settleTimer); tween = settleTimer = 0; }
 function showReplayButtons() {
   redraw = true;
+  $("zoom-reset").hidden = zoom <= 1.001 || !!replay;
   $("return").hidden = !(replay && replay.phase === "done");
   $("details").classList.toggle("compact", !!replay && phone.matches);
 }
@@ -1330,7 +1424,7 @@ function startReplay(m) {
   replay = { m, snap, phase: "framing" };
   setPlaying(false);
   showReplayButtons();
-  if (phone.matches || canvas.getBoundingClientRect().top < 0 || canvas.getBoundingClientRect().bottom > innerHeight) {
+  if (!fullscreenOn() && (phone.matches || canvas.getBoundingClientRect().top < 0 || canvas.getBoundingClientRect().bottom > innerHeight)) {
     $("dome").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
   }
   const mine = replay;
@@ -1376,7 +1470,51 @@ function replayDone() {
 }
 
 
-phone.addEventListener("change", showReplayButtons);
+// The heading stays available while the content scrolls. A tap or keyboard
+// activation of the grip changes detents without requiring a drag.
+const sheet = $("details"), head = $("mi-head");
+let drag = null;
+function setSheet(state) {
+  sheet.dataset.size = state;
+  sheet.scrollTop = 0;
+  $("grip").setAttribute("aria-label", state === "full" ? "Collapse to preview" : "Expand meteor details");
+}
+$("grip").onclick = () => setSheet(sheet.dataset.size === "full" ? "peek" : sheet.dataset.size === "peek" ? "half" : "full");
+head.onpointerdown = e => {
+  if (!phone.matches || replay || e.target.closest("#close") || e.button !== 0 || !e.isPrimary) return;
+  drag = { id: e.pointerId, y: e.clientY, height: sheet.offsetHeight };
+};
+head.onpointermove = e => {
+  if (drag?.id !== e.pointerId) return;
+  const dy = e.clientY - drag.y;
+  if (!drag.active && Math.abs(dy) < 18) return;
+  if (!drag.active) {
+    head.setPointerCapture(e.pointerId);
+    drag.active = true;
+    buttonTap = null;
+    sheet.classList.add("dragging");
+  }
+  const height = Math.max(40, Math.min(innerHeight * .88, drag.height - dy));
+  sheet.style.height = height + "px";
+};
+head.onpointerup = head.onpointercancel = head.onlostpointercapture = e => {
+  // Ignore the grip losing implicit capture when the header takes over.
+  if (e.type === "lostpointercapture" && e.target !== head) return;
+  if (drag?.id !== e.pointerId) return;
+  const { active, y } = drag;
+  drag = null;
+  sheet.classList.remove("dragging");
+  sheet.style.height = "";
+  if (!active || e.type !== "pointerup") return;
+  const dy = e.clientY - y, size = sheet.dataset.size;
+  if (dy > 45 && (size === "peek" || dy > 210)) select(null);
+  else if (dy > 35) setSheet(size === "full" ? "half" : "peek");
+  else if (dy < -35) setSheet(size === "peek" ? "half" : "full");
+};
+
+shortScreen.addEventListener("change", syncToolbar);
+phone.addEventListener("change", () => { syncToolbar(); showReplayButtons(); });
+syncToolbar();
 if (matchMedia("(pointer: coarse)").matches) $("sky-hint").textContent = "Tap a streak to explore it.";
 const watcher = new ResizeObserver(resize);
 watcher.observe(canvas);
