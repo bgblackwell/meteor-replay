@@ -2,6 +2,7 @@
 
 One line per published release, newest first. Versions follow RELEASING.md. Before v0.25.0 the numbers were two-part (v0.24 = 0.24.0).
 
+- **0.28.1** (2026-12-21): Keyboard focus stays on visible controls in full screen and returns to the list when a meteor is closed
 - **0.28.0** (2026-12-21): Clearer meteor lists and details, the selected row follows the meteor, and versioned releases (VERSION, release.py, CHANGELOG)
 - **0.27.1** (2026-12-21): Mark the beta and link to public GitHub feedback
 - **0.27.0** (2026-12-21): Rank the five longest meteors by recorded duration
