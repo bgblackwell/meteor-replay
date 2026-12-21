@@ -13,14 +13,14 @@ Every published release gets an annotated git tag `vX.Y.Z` and a line in CHANGEL
 
 ## Handoffs from the other AI
 
-The other AI doesn't commit, push, tag or change version stamps. It writes each batch of work to `handoff/YYYY-MM-DD-topic/`. A batch holds full copies of the changed and new files, in the project's layout, plus a NOTES.md giving the version the work was based on, what changed and why, what to test, a suggested patch or minor, and anything unfinished. `handoff/` is in .gitignore, so batches never reach the public site.
+The other AI doesn't push, tag, merge into main or change version stamps. It commits each batch of work to its own local branch, `handoff/<topic>`, and writes a note to `handoffs/YYYY-MM-DD-topic.md` giving the base commit, what changed and why, what it tested, and anything unfinished. `handoffs/` (and `handoff/`) are in .gitignore, so notes never reach the public site.
 
 Claude takes each batch through these steps:
 
-1. Review the files against NOTES.md and against main. If main has moved since the batch's base version, merge with care.
-2. Apply the batch in a copy, test it on port 8001, then copy it into the main folder and commit it with a plain message.
+1. Review the branch diff against the note and against main. Merge batches in the order their base commits imply.
+2. Merge the branch in a separate worktree (never switch the branch of Ben's main folder) and test it on port 8001.
 3. Version it with release.py, re-test, push, and verify the live site (steps 3 to 6 below).
-4. Move the batch to `handoff/done/`, then tell Ben what was published.
+4. Tell Ben what was published. Merged handoff branches can be deleted once they are on GitHub.
 
 Ben's standing decision (2026-12-21): a handoff batch that passes review and tests is published without asking first. If a batch fails review or tests, it stays unpublished and Ben hears why. Any other work is still pushed only when Ben says publish.
 
