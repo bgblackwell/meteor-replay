@@ -540,7 +540,6 @@ body:has(#archive[open]) { overflow: hidden; }
   main { row-gap: 6px; }
 }
 
-#archive #month-preview { width: 100%; margin-top: 10px; color: var(--ink); }
 #archive #month-grid:not(:has(> :nth-child(43))) {
   grid-template-rows: 24px repeat(5, 1fr); height: 288px;
 }

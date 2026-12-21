@@ -158,34 +158,22 @@ function setupCalendar(years, initialDates, read) {
     monthKey = sorted[Math.floor(i / 12)] + "-" + String(i % 12 + 1).padStart(2, "0");
     render();
   }
-  function monthSummary(dates) {
+  function monthSummary() {
     pending?.abort();
     selectedDate = null;
     for (const b of grid.querySelectorAll("[data-key]")) b.setAttribute("aria-pressed", "false");
-    const keys = dates.filter(key => key.startsWith(monthKey + "-")).sort();
     const peaks = [...new Set(Object.entries(calendarEvents)
       .filter(([key, event]) => key.startsWith(monthKey + "-") && event[1] === "peak")
       .map(([, event]) => event[0]))];
-    const title = document.createElement("h3"), info = document.createElement("p");
+    const title = document.createElement("h3");
     title.textContent = month.textContent + " " + year.textContent;
-    info.textContent = keys.length ? keys.length + (keys.length === 1 ? " replay available" : " replays available")
-      : "No replays available this month";
-    list.replaceChildren(title, info);
+    list.replaceChildren(title);
     if (peaks.length) {
       const line = document.createElement("div");
       line.className = "night-highlight";
       line.textContent = (peaks.length === 1 ? "✦ Shower peak · " : "✦ Shower peaks · ") + peaks.join(" & ");
       list.append(line);
     }
-    const action = document.createElement("button");
-    action.id = "month-preview";
-    const first = keys.find(key => key !== current) || keys[0];
-    action.textContent = first ? "Preview " + format(first) : "Browse featured nights";
-    action.onclick = () => {
-      if (first) preview(first, true);
-      else { featured = true; render(); }
-    };
-    list.append(action);
   }
   function preview(key, playable) {
     pending?.abort();
@@ -204,16 +192,13 @@ function setupCalendar(years, initialDates, read) {
       highlight.textContent = eventLabel(event);
       list.append(highlight);
     }
+    if (!playable) return;
     list.append(details);
-    if (!playable) {
-      details.textContent = "No replay available for this night";
-      return;
-    }
     const action = document.createElement("button");
     action.id = "watch-night";
-    action.textContent = key === current ? "Return to replay" : "Watch this night";
+    action.textContent = "Watch this night";
     action.onclick = () => go(key);
-    list.append(action);
+    if (key !== current) list.append(action);
     const show = count => {
       details.textContent = count.toLocaleString("en-US") + (count === 1 ? " recorded meteor" : " recorded meteors");
     };
@@ -241,8 +226,7 @@ function setupCalendar(years, initialDates, read) {
       } catch {
         if (signal.aborted) return;
         details.textContent = "Couldn’t load this night";
-        action.textContent = "Retry";
-        action.onclick = () => preview(key, true);
+        action.remove();
       }
     }, 120);
     signal.addEventListener("abort", () => clearTimeout(timer), {once:true});
@@ -264,9 +248,7 @@ function setupCalendar(years, initialDates, read) {
       dates = await index(featured ? "2026" : yr);
     } catch {
       if (token !== revision) return;
-      list.textContent = "Couldn’t load nights. ";
-      const retry = document.createElement("button");
-      retry.textContent = "Retry"; retry.onclick = render; list.append(retry);
+      list.textContent = "Couldn’t load nights. Reopen the calendar to retry.";
       return;
     }
     if (token !== revision) return;
@@ -287,7 +269,7 @@ function setupCalendar(years, initialDates, read) {
           b.dataset.key = key;
           b.classList.toggle("playable", playable);
           b.onclick = () => {
-            if (selectedDate === key) monthSummary(dates);
+            if (selectedDate === key) monthSummary();
             else preview(key, playable);
           };
         }
@@ -301,7 +283,7 @@ function setupCalendar(years, initialDates, read) {
         grid.append(b);
       }
       if (selectedDate?.startsWith(prefix)) preview(selectedDate, available.has(selectedDate));
-      else monthSummary(dates);
+      else monthSummary();
       return;
     }
     for (const [key, event] of Object.entries(calendarEvents)) {
