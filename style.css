@@ -98,7 +98,7 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
   font: 14px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 #recent button span { overflow: hidden; text-overflow: ellipsis; }
 #recent button span:last-child { font-size: 20px; font-weight: 600; color: var(--pink); text-align: right; }
-#recent li:nth-child(2) button { border-color: var(--soft); }
+#recent button[aria-current="true"] { border-color: var(--pink); }
 #details { --mut: #a6b9b9; --sep: #293b40; padding: 22px 24px; border-radius: 12px; background: #0b1417; color: #edf4f1;
   font: 15px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px var(--sep) inset; }
 #details[hidden], #details [hidden] { display: none; }

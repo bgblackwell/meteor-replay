@@ -1,4 +1,5 @@
 raw/
 .DS_Store
 __pycache__/
+handoffs/
 handoff/
