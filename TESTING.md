@@ -1,0 +1,189 @@
+# Testing Meteor Replay
+
+This file is for a tester who has never seen the app. It says where the app is, what every part should do, what you can check against numbers, and how to report a problem.
+
+## Where it is
+
+- Live site: https://bgblackwell.github.io/meteor-visualizer/
+- Code (public, read-only for testers): https://github.com/bgblackwell/meteor-visualizer
+- No accounts, passwords or keys are needed. Everything is public and runs in the browser.
+- Testers should not push to the repository. Report problems instead (template at the end).
+
+## Running it locally (optional)
+
+Needs Python 3 and nothing else.
+
+```
+git clone https://github.com/bgblackwell/meteor-visualizer.git
+cd meteor-visualizer
+python3 serve.py            # then open http://localhost:8000
+```
+
+`serve.py` is a development server only. It turns off caching and adds a small "Auto / Reload" box in the bottom-right corner that reloads the page when files change. That box must never appear on the live site.
+
+## File map
+
+| File | What it is |
+|---|---|
+| index.html | The page: sky, header, timeline, controls, meteor panel, About dialog |
+| style.css | All styling, including the phone layout |
+| sky.js | All behaviour: sky drawing, playback, picking, panel, replay, zoom |
+| night.js | The data: 17,151 meteors recorded worldwide that night (about 3.8 MB) |
+| stars.js | 5,044 stars and 89 constellation figures |
+| serve.py, start.command | Local preview server (not used by the live site) |
+| stars.py, trim.py | Scripts that built stars.js and night.js from raw data |
+
+## What the app is
+
+A replay of the night of December 13–14, 2026 (the Geminid meteor shower peak) as seen from Albuquerque, NM (35.08° N, 106.65° W, 1.6 km up, time zone America/Denver, MST). Every streak is a real meteor recorded by Global Meteor Network cameras, drawn where an observer on the ground would have seen it. The night runs from 5:00 PM to 7:00 AM local time. Of the 17,151 recorded meteors, 5,398 were above Albuquerque's horizon and bright enough to show (magnitude 5.5 or brighter as seen from there).
+
+Data sources:
+- Meteors: Global Meteor Network, CC BY 4.0.
+- Stars and constellation lines: d3-celestial by Olaf Frohn (BSD-3-Clause), star data from Hipparcos.
+- Shower dates and speeds: American Meteor Society December 2026 activity outlooks.
+
+## Features and expected behaviour
+
+### Header
+- The "METEOR REPLAY" logo, then the date "December 13–14, 2026" as the main heading, then "Albuquerque, NM".
+- Shower tags: "✦ Geminids at peak" first, then "+ 3 other showers ⌄". That reveals Monocerotids, Sigma Hydrids and Comae Berenicids, and changes to "Show fewer ⌃".
+- Clicking a tag opens a card under the tags: name, "At peak tonight" (Geminids only), active dates, peak date, speed, tonight's recorded count, and a one-line note. Clicking the same tag again or pressing Esc closes it.
+- Expected card values:
+
+| Shower | Active | Peak | Speed |
+|---|---|---|---|
+| Geminids | Dec 1 – Dec 24 | Dec 14 | 34 km/s |
+| Monocerotids | Nov 23 – Dec 24 | Dec 10 | 41 km/s |
+| Sigma Hydrids | Nov 22 – Dec 31 | Dec 7 | 58 km/s |
+| Comae Berenicids | Dec 5 – Feb 4 | Dec 19 | 63 km/s |
+
+- Tonight's recorded counts in those cards: Geminids 4,561, Monocerotids 30, Comae Berenicids 29, Sigma Hydrids 29.
+
+### Time row and timeline
+- "Local time · MST" with a clock showing seconds (for example 10:00:00 PM). "Meteors so far" shows the count of meteors up to the clock time, then " / 5,398".
+- The bar chart has one bar per 10 minutes, 84 bars from 5 PM to 7 AM. Bars already played are coral.
+- Hovering the chart shows a time label that snaps to the minute. Clicking or dragging jumps there.
+- With the chart focused: Left/Right or Down/Up move 1 minute; with Shift, 10 minutes; Page Up/Page Down move 1 hour; Home goes to 5 PM; End goes to 7 AM.
+- Play/Pause button. Speeds: Real time (1x), 60x (the default) and 300x. Playback stops at 7 AM. Pressing Play there starts again from 5 PM.
+- The page starts at 10:00 PM, playing at 60x. It starts paused if the device asks for reduced motion.
+
+### Sky
+- A round all-sky map: the center is straight up and the rim is the horizon. East is on the left and west on the right (you are looking up). Rings mark 30° and 60° above the horizon, and N, E, S and W are labelled.
+- Streaks cross at their real speed whatever the clock speed. Bright streaks linger longer after burning out than faint ones: about 0.6 s at magnitude +3, about 3 s at −3, about 4.4 s at −4.4.
+- Click a streak to pick it. A click within 12 px of a streak counts, or 20 px for one still moving or just faded. A streak stays clickable for 1.5 s after it fades.
+- Clicking empty sky closes the selection. Picking a meteor does not pause playback. The picked meteor is outlined in coral until you close it.
+- "Click a streak to explore it." appears in the sky's top-left corner.
+
+### Recent meteors
+- A collapsible list of the 5 newest meteors: time, shower (or "Sporadic"), altitude and compass direction, speed. Clicking a row picks that meteor.
+
+### Meteor panel
+Opens when a meteor is picked from the sky, a trail or Recent meteors. On phones it slides up from the bottom. In full screen on a computer it floats over the sky on the right.
+- Title: "Geminid meteor" (or "Sporadic meteor", or "Meteor" when the shower isn't known), with a × close button. Below it, the meteor's own time with seconds, then "Albuquerque, NM".
+- Four values: Brightness (signed magnitude as seen from Albuquerque, for example "+3.3 mag"), Estimated mass (µg, mg, g or kg), Speed (km/s at entry), Duration (s).
+- Brightness and Estimated mass each have an ⓘ button. Only one explanation is open at a time.
+- Rows: Position at peak ("41° above the southeastern horizon"), Altitude ("102 → 99 km"), Path length (km).
+- "↻ Replay this meteor" (see below).
+- "More measurements" (collapsed): average speed, entry angle, magnitude at 100 km.
+- "Orbit & origin" (collapsed): parent body (only "3200 Phaethon" for Geminids), distance from the Sun, orbital period, inclination, orbit type, Tisserand parameter.
+- Footer: a shower tag that opens the same card as the header's, and "Recorded by N camera(s) in …".
+- Missing values show "—" or the row is left out. A meteor with no timing shows the Replay button disabled with an explanation.
+- Esc closes things in this order: an open ⓘ explanation, then the footer shower card, then the panel.
+
+### Replay this meteor
+1. It pauses and zooms the sky so the whole streak fits with room around it.
+2. It jumps to 1.5 s before the meteor, plays at real speed, and stops 1 s after it ends.
+3. The streak must be on screen from its first frame to its last. The coral outline hides while it replays.
+4. "Return to previous view" then restores the time, zoom, speed and play state from before the replay. That still works after several replays in a row.
+
+Also:
+- Scrubbing, zooming, dragging, Play/Pause or a speed change during a replay stops the automatic steering and leaves things as you set them. There is no snap back.
+- Picking a different meteor stops the replay. Closing the panel during a replay returns to the previous view.
+- On phones, the panel shrinks to its title and buttons during a replay, and the sky scrolls into view.
+
+### Display menu
+Checkboxes:
+- Stars: on by default.
+- Constellations: off.
+- Grid: on.
+- Long exposure trails: off. Keeps the last 30 minutes of streaks drawn.
+- Horizon glow: off.
+
+Under "Experimental":
+- Modeled trains: statistical lingering glows, not observed.
+- Vivid colors.
+
+The menu closes on a click outside it or on Esc.
+
+### Zoom and pan
+- Mouse wheel or trackpad pinch zooms toward the pointer. A two-finger pinch zooms on touch screens. The Zoom slider zooms toward the middle. The range is 1x to 8x.
+- When zoomed in, dragging pans and a click without dragging picks a meteor. Double-click resets the zoom.
+- In the normal page the sky stays in its square box at every zoom.
+
+### Full screen
+- The "Full screen" button makes the sky fill the whole window as a rectangle. It also asks the browser for real full screen where allowed; iPhones don't allow it, so there it fills the window only.
+- At zoom 1 the whole round sky is centered. Zooming in fills the window edge to edge.
+- Corner controls: Play/Pause, speeds and clock in one corner; Display, Exit full screen and the Zoom slider in others.
+- Esc exits full screen when nothing is selected and the menu is closed.
+
+### About
+"About this replay" at the bottom opens a dialog explaining the map, timing, brightness, colors, picking, zoom, trains and stars, plus credits. It closes with the Close button, a click outside it, or Esc.
+
+## Things you can check against numbers
+
+- Counts: "Meteors so far" at 7 AM must read 5,398 / 5,398. At any time it must equal the number of meteors whose time is at or before the clock. That stays true after jumping backwards.
+- Timeline: the bar heights are the counts per 10 minutes. They rise through the evening as the Geminid radiant climbs and stay high through the small hours.
+- Geminid geometry: Geminid streaks, traced backwards, should point to a radiant near the star Castor in Gemini (about RA 7h28m, Dec +33°). It rises in the northeast in the early evening and is near overhead around 2 AM. Turn on Constellations to see Gemini.
+- Star positions: compare the sky with any planetarium (Stellarium, for example) set to Albuquerque, 35.08° N 106.65° W, at the same local time. Bright stars should agree to within about half a degree. The app leaves out atmospheric refraction, so stars near the horizon will sit slightly low.
+- Speeds: a Geminid's entry speed should be about 33–37 km/s, a Sigma Hydrid about 58 km/s, a Comae Berenicid about 63 km/s.
+- Date formatting (the code handles other nights too): "December 13–14, 2026", "January 31–February 1, 2026", "December 31, 2026–January 1, 2027", and a single date for a single-day session. The clock label should read MST in winter and MDT in summer, switching at the US daylight saving dates.
+
+## Regressions to re-test every release
+
+1. Freeze: the sky stopped animating and the controls stopped responding after a while (seen on desktop and phone). The cause was a faint meteor drawn with a negative size. Play a whole night at 300x with all Display options in different combinations. The sky must never freeze, and the browser console must show no errors.
+2. Stale files after a publish: the page must load matching files. Each release changes a `?v=` stamp on the script and style links in index.html. After a release, a normal refresh must show the new version, with no half-old page and no console errors.
+3. The "Auto / Reload" development box must not appear on the live site.
+4. Esc order: the Display menu first, then explanations and shower cards, then the selection, then full screen.
+5. Phone layout: no sideways scrolling at 320 px or 390 px wide. The sky must not overlap the title.
+
+## Known limits
+
+- One night and one place only for now. The date and place heading is built so it can change later.
+- Brightness, mass and orbit come from the network's measurements and estimates. Mass in particular is a rough estimate from the light given off.
+- Shower tags come from a small built-in table (four showers). Meteors from other minor showers show their catalog code (for example "JLL shower").
+- Modeled trains are statistical, not observed.
+- No refraction is applied to stars or meteors.
+- In a background tab or a hidden window, browsers slow animation down a lot. Test with the page visible.
+
+## Suggested test matrix
+
+- Browsers: Safari (macOS and iOS), Chrome (desktop and Android), Firefox, Edge.
+- Widths: 320 px, 390 px, a tablet (768 px), and a desktop (1280 px or wider). Also a phone held sideways (for example 844 × 390).
+- Input: mouse, trackpad (pinch), touch (tap, drag, pinch), keyboard only (Tab, Enter, Space, Esc, arrows).
+- Settings: reduced motion on and off; each Display option; full screen on and off; zoomed and not zoomed.
+
+## Bug report template
+
+```
+Title: one line saying what went wrong
+
+Steps:
+1.
+2.
+3.
+
+What happened:
+What I expected:
+
+Clock time shown in the app:
+Playback speed (Real time / 60x / 300x) and playing or paused:
+Display options on:
+Zoomed? Full screen?
+Meteor picked (its time and shower, if any):
+
+Device and OS:
+Browser and version:
+Window size or phone model:
+Console errors (if you can see them):
+Screenshot or screen recording:
+```

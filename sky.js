@@ -309,7 +309,6 @@ const trainsNow = () => trains.filter((m) => m.t <= now && now < m.t + m.train.l
 const $ = (id) => document.getElementById(id);
 const canvas = $("sky"), ctx = canvas.getContext("2d");
 let sizeW = 0, sizeH = 0, R = 0;                     // canvas width, height and dome radius, in px
-let autoFull = false;                                // the sky filled the window because you zoomed in
 let dpr = 1, baseR = 0;                              // pixel density; dome radius when not zoomed
 let zoom = 1, panX = 0, panY = 0;                    // zoom (1 to 8) and how far the dome is shifted, px
 // How long a streak lingers, by how bright the meteor got. A faint one is a quick scratch that
@@ -346,6 +345,7 @@ function lightAt(m, s, age) {
 
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1);
+  // In its box the sky is square; full screen fills the whole window, whatever its shape.
   sizeW = canvas.clientWidth; sizeH = canvas.clientHeight || sizeW;
   baseR = Math.max(1, Math.min(sizeW, sizeH) / 2 - 24);  // never zero or less, even mid-layout
   canvas.width = sizeW * dpr; canvas.height = sizeH * dpr;
@@ -366,23 +366,12 @@ function applyView() {
   $("zoom-slider").setAttribute("aria-valuetext", `${zoom.toFixed(1)} times`);
 }
 // Zoom by a factor, keeping the sky under the point (x, y) in place (px from the canvas center).
-// Zooming in from the boxed sky lets it fill the window, keeping the spot under the pointer put;
-// zooming back out to the whole sky puts it back in its box.
 function zoomAt(factor, x, y) {
-  if (!fullscreenOn() && zoom * factor > 1.001) {
-    const box = canvas.getBoundingClientRect();
-    const cx = box.left + sizeW / 2 + x, cy = box.top + sizeH / 2 + y, u = (x - panX) / R, v = (y - panY) / R;
-    setFull(true, true);
-    const nb = canvas.getBoundingClientRect();
-    x = cx - nb.left - sizeW / 2; y = cy - nb.top - sizeH / 2;
-    panX = x - u * R; panY = y - v * R;
-  }
   const before = zoom;
   zoom = Math.max(1, Math.min(8, zoom * factor));
   panX = x - (x - panX) * zoom / before;
   panY = y - (y - panY) * zoom / before;
   applyView();
-  if (autoFull && zoom <= 1.001 && fullscreenOn()) setFull(false);
 }
 
 function drawDome() {
@@ -887,15 +876,13 @@ $("vivid").onchange = setColors;
 const dome = $("dome"), page = document.documentElement;
 const fullscreenOn = () => dome.classList.contains("full");
 const browserFull = () => document.fullscreenElement || document.webkitFullscreenElement;
-function setFull(on, auto = false) {
-  autoFull = on && auto;
-  if (!on) { zoom = 1; panX = panY = 0; }          // the boxed sky always shows the whole sky
+function setFull(on) {
   dome.classList.toggle("full", on);
   document.body.classList.toggle("full", on);
   $("fullscreen").textContent = on ? "Exit full screen" : "Full screen";
   resize();
-  if (on) applyView(); else zoomAt(1, 0, 0);
-  if (on && !auto && !browserFull()) (page.requestFullscreen || page.webkitRequestFullscreen)?.call(page)?.catch?.(() => {});
+  zoomAt(1, 0, 0);
+  if (on && !browserFull()) (page.requestFullscreen || page.webkitRequestFullscreen)?.call(page)?.catch?.(() => {});
   if (!on && browserFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
 }
 $("fullscreen").onclick = () => setFull(!fullscreenOn());
@@ -1056,7 +1043,7 @@ canvas.addEventListener("wheel", (e) => {
   const [x, y] = fromCenter(e);
   zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), x, y);  // ctrlKey = trackpad pinch
 }, { passive: false });
-canvas.ondblclick = () => { userTook(); zoom = 1; panX = panY = 0; applyView(); if (autoFull) setFull(false); };
+canvas.ondblclick = () => { userTook(); zoom = 1; panX = panY = 0; applyView(); };
 $("zoom-slider").oninput = (e) => userTook() || zoomAt(8 ** Number(e.target.value) / zoom, 0, 0);  // toward the middle of the view
 $("zoom-slider").onpointerdown = (e) => e.stopPropagation();
 
@@ -1196,8 +1183,7 @@ function returnFromReplay() {
   if (!replay) return;
   const { snap } = replay;
   stopReplay();
-  if (!snap.full) { if (fullscreenOn()) setFull(false); }
-  else { autoFull = snap.auto; zoom = snap.zoom; panX = snap.panX; panY = snap.panY; applyView(); }
+  zoom = snap.zoom; panX = snap.panX; panY = snap.panY; applyView();
   jump(snap.now);
   setSpeed(snap.speed);
   setPlaying(snap.playing);
@@ -1252,11 +1238,10 @@ function framing(m) {
 function startReplay(m) {
   if (!m || !(m.duration > 0)) return;
   cancelTimers();
-  const snap = replay?.snap ?? { now, playing, speed, zoom, panX, panY, full: fullscreenOn(), auto: autoFull };
+  const snap = replay?.snap ?? { now, playing, speed, zoom, panX, panY };
   replay = { m, snap, phase: "framing" };
   setPlaying(false);
   showReplayButtons();
-  if (!fullscreenOn()) setFull(true, true);
   if (phone.matches || canvas.getBoundingClientRect().top < 0 || canvas.getBoundingClientRect().bottom > innerHeight) {
     $("dome").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
   }
