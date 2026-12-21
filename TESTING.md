@@ -35,7 +35,7 @@ python3 serve.py            # then open http://localhost:8000
 
 ## What the app is
 
-Stage A is local only. Use the local server and check the evening date in Albuquerque even when the device is in another time zone. The default is December 13. The figures below apply to this snapshot of the monthly files.
+The multi-night preview is local only. Use the local server and check the evening date in Albuquerque even when the device is in another time zone. The default is December 13. The figures below apply to this snapshot of the monthly files.
 
 | Query | Local start and end | Bars | Visible |
 | --- | --- | --- | --- |
@@ -48,6 +48,13 @@ Stage A is local only. Use the local server and check the evening date in Albuqu
 Under Brightest, replay the first meteor on both added nights. Expect 10:56:44 PM on December 9 (−5.0 mag, estimated 584 g, 3.36 s) and 2:02:03 AM on December 16 (−6.4 mag, 0.77 s). The latter is part of the December 15 evening. Verify Return restores the previous view.
 
 Check Back and Forward, replay and Return on each date. Verify that 2026-02-30 is invalid, 2026-01-21 is outside this preview and a future night is pending. A failed JSON request should show a connection message without silently substituting another night.
+
+For Stage B, run `python3 -B test_nights.py` and use the separate QA output described in README as the nights directory in a scratch preview. Set the browser to a different time zone. Check these Albuquerque evenings.
+
+- 2024-02-29 ends March 1. 2025-12-31 ends January 1, 2026.
+- 2026-03-07 jumps from 1:59 AM MST to 3:00 AM MDT in one minute.
+- 2026-10-31 moves from 1:59 AM MDT to 1:00 AM MST in one minute. Confirm the slider, full-screen clock, table and inspector identify the zone. The playhead must keep moving forward.
+- In a browser override, substitute an empty meteors array. Confirm a usable timeline, no shower tags and an empty list in each mode. Duplicate an event ID instead and confirm playback is withheld. Verify a failed index or night request never falls back to the default.
 
 For the frozen Beta 1 control, run `python3 trim.py --beta1-fixture /tmp/meteor-beta1.json` in a clone containing the beta-1 tag. Override the December JSON request in a test browser with this file. Expect 6,942 above the horizon, 5,398 visible, 84 ten-minute bins, and identical event IDs and rankings to beta-1. The revised monthly source alone changes the visible count to 5,449 even at fixed bounds.
 

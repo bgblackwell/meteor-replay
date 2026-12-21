@@ -1,0 +1,79 @@
+"""Offline regression checks for Albuquerque evening dates and GMN ingestion."""
+from datetime import date, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+import trim
+
+
+class Nights(unittest.TestCase):
+    def test_solar(self):
+        # USNO one-day API, 35.08 N 106.65 W. Sunset and next sunrise
+        # in local civil time, with the offset for each event separately.
+        # https://aa.usno.navy.mil/data/RS_OneDay
+        samples = """
+2024-02-29 18:02 06:35
+2025-12-31 17:05 07:15
+2026-01-22 17:25 07:11
+2026-03-07 18:08 07:27
+2026-06-21 20:24 05:53
+2026-08-12 19:58 06:25
+2026-10-31 18:13 06:28
+2026-12-09 16:55 07:04
+2026-12-13 16:56 07:07
+2026-12-15 16:56 07:08"""
+        for line in samples.strip().splitlines():
+            key, setting, rising = line.split()
+            day = date.fromisoformat(key)
+            noon, dusk, dawn = trim.bounds(day)
+            tomorrow = day + timedelta(days=1)
+            hours = {"2026-03-07": 23, "2026-10-31": 25}.get(key, 24)
+            self.assertEqual(trim.bounds(tomorrow)[0] - noon, timedelta(hours=hours))
+            for instant, expected, civil in [(dusk, setting, day), (dawn, rising, tomorrow)]:
+                local = instant.astimezone(trim.ZONE)
+                self.assertEqual(local.date(), civil)
+                h, m = map(int, expected.split(":"))
+                self.assertLessEqual(abs((local.hour-h)*60 + local.minute-m), 2, key)
+
+    def test_ingest(self):
+        day = date(2025, 12, 31)
+        _, start, end = trim.bounds(day)
+        header = [""] * 86
+        header[0], header[63], header[75], header[76] = "# Unique trajectory", "LatBeg", "Duration", "Peak"
+
+        def row(key, stamp, lat=35, mag=1):
+            cols = [""] * 86
+            cols[0], cols[2], cols[4] = key, stamp.replace(tzinfo=None).isoformat(), "..."
+            cols[63:75:2] = [str(lat), "-106", "96", str(lat), "-106", "89"]
+            cols[75:80] = ["0.5", str(mag), "92", "", "nan"]
+            return ";".join(cols)
+
+        with TemporaryDirectory() as folder:
+            def source(number, *lines):
+                path = Path(folder) / str(number)
+                path.write_text(f"# Summary generated on 2026-01-0{number} 00:00:00 UTC\n"
+                                + ";".join(header) + "\n" + "\n".join(lines))
+                return path
+            old = source(1, row("a", start), row("b", end - timedelta(milliseconds=1)),
+                         row("outside", end), row("bad", start, mag="inf"), row("bad2", start, 91))
+            new = source(2, row("a", start, mag=-4))
+            data = trim.records([new, old], day)
+            a, b = data["meteors"]
+            self.assertEqual((a[0], a[1], a[10], a[15]), ("a", data["dusk"], -4, None))
+            self.assertEqual(b[0], "b")
+            self.assertLess(b[1], data["dawn"])
+            self.assertEqual(trim.records([source(3, row("far", start, -70))], day)["meteors"], [])
+            for paths in [[], [source(4)], [source(5, row("invalid", start, mag="nan"))]]:
+                with self.assertRaises(ValueError):
+                    trim.records(paths, day)
+            stale = source(7, row("a", start))
+            stale.write_text(stale.read_text().replace("2026-01-07", "2026-01-01"))
+            with self.assertRaisesRegex(ValueError, "predates sunrise"):
+                trim.records([stale], day)
+            header[75] = "changed"
+            with self.assertRaises(ValueError):
+                trim.records([source(6, row("a", start))], day)
+
+
+if __name__ == "__main__":
+    unittest.main()

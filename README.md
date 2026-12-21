@@ -6,7 +6,7 @@ Explore recorded meteors from Albuquerque, New Mexico. The default replay opens 
 
 To preview: double-click start.command (the first time, right-click it and choose Open if macOS warns), or run python3 serve.py in Terminal. It opens http://localhost:8000. Save any file and the page reloads by itself; untick Auto to refresh manually. Press Ctrl+C or close the Terminal window to stop.
 
-## Stage A · Five observing nights
+## Five observing nights
 
 Use the local server, not file URLs. Append one of these queries to the preview address.
 
@@ -21,6 +21,12 @@ Each key is the Albuquerque evening date. The timeline covers approximate sunset
 The checked-in JSON is ready to play. To rebuild, run `python3 trim.py` with Python 3.9+ and the system time zone database. The first build caches roughly 290 MB in a sibling folder named Meteor Replay cache. Use `--cache PATH` to choose a different location outside the site. A cached month is reused until manually replaced. Revised source files may change totals.
 
 The build reads [monthly GMN summaries](https://globalmeteornetwork.org/data/traj_summary_data/monthly/), removes duplicate IDs, and keeps trajectories with at least two path samples above the local horizon. The viewer applies the brightness limit. Shower names use the [IAU Meteor Data Center](https://iaumdc.astro.sk/downloads). Times use the [NOAA solar approximation](https://gml.noaa.gov/grad/solcalc/solareqns.PDF).
+
+## Time and data checks
+
+Run `python3 -B test_nights.py` offline. The index in `nights/years.json` lists available year files. Each year lists the evening dates it contains. The viewer measures elapsed seconds from Albuquerque noon in UTC, including sunset and excluding sunrise. A time change during playback changes the local clock label without adding or removing elapsed time. On those nights the table and inspector include MST or MDT.
+
+Use `python3 trim.py --include-test-nights --output ../meteor-qa-nights` to build the five examples plus four boundary dates separately. Keep test files out of the release folder. A missing or unusable source stops the build. A valid source can still yield zero visible events. The checks cannot establish individual camera uptime or detect every gap in a source file.
 
 ## Data credit
 
