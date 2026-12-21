@@ -582,7 +582,7 @@ function showTitleCard() {
   $("place").textContent = HERE.name;
   $("night").textContent = `Night of ${night}`;
   $("recorded").textContent = `${meteors.length.toLocaleString()} recorded`;
-  document.title = `Meteors over ${HERE.name} · Meteor Replay`;
+  document.title = `Meteor Replay · ${HERE.name}`;
   const counts = {};
   for (const m of meteors) if (m.shower && SHOWERS[m.shower]) counts[m.shower] = (counts[m.shower] || 0) + 1;
   const nearPeak = (code) => {
