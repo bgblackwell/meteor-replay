@@ -55,8 +55,8 @@ function validateNight(data, key) {
   const unavailable = key >= today ? "Recordings not yet available for " + key + "." :
     "The night of " + key + " isn’t included in this preview.";
   const error = "Couldn’t load the night of " + key + ". Check your connection and refresh the page.";
-  async function read(name) {
-    const response = await fetch("nights/" + name + ".json");
+  async function read(name, signal) {
+    const response = await fetch("nights/" + name + ".json", {signal});
     if (!response.ok) throw Error(response.status);
     return response.json();
   }
@@ -92,24 +92,26 @@ const calendarEvents = {
   "2026-10-21": ["Orionids", "peak"],
   "2026-11-16": ["Leonids", "peak"],
   "2026-11-17": ["Leonids", "peak"],
-  "2026-12-09": ["3.36-second fireball", "fire"],
+  "2026-12-09": ["Fireball", "fire", -5.0, "10:56:44 PM"],
   "2026-12-13": ["Geminids", "peak"],
-  "2026-12-15": ["Fireball over Albuquerque", "fire"],
+  "2026-12-15": ["Fireball", "fire", -6.4, "2:02:03 AM"],
   "2026-12-21": ["Ursids", "peak"]
 };
 
 function setupCalendar(years, initialDates, read) {
   const el = id => document.getElementById(id);
-  const dialog = el("archive"), y = el("choose-year"), m = el("choose-month"), d = el("choose-day");
+  const dialog = el("archive"), year = el("choose-year"), month = el("choose-month");
+  const grid = el("month-grid"), list = el("night-list"), options = el("date-options");
   const current = NIGHT.date, cache = new Map([[current.slice(0, 4), initialDates]]);
   const sorted = [...years].sort();
   const months = Array.from({length:12}, (_, i) =>
-    new Date(2026, i, 1).toLocaleString("en-US", {month:"short"}));
-  sorted.forEach(year => y.add(new Option(year, year)));
-  months.forEach((name, i) => m.add(new Option(name, String(i + 1).padStart(2, "0"))));
-  let featured = false, revision = 0;
-  const format = key => months[Number(key.slice(5, 7)) - 1] + " " + Number(key.slice(8));
-  const mark = type => type === "peak" ? "✦" : type === "fire" ? "☄" : "●";
+    new Date(2026, i, 1).toLocaleString("en-US", {month:"long"}));
+  const format = key => months[Number(key.slice(5, 7)) - 1].slice(0, 3) + " " + Number(key.slice(8));
+  const mark = type => type === "peak" ? "✦" : "☄";
+  const eventLabel = ([name, type, magnitude, time]) => type === "fire"
+    ? "☄ Fireball · " + signed(magnitude) + " mag at " + time : "✦ " + name + " peak";
+  const summaries = new Map();
+  let selectedDate, monthKey, featured, revision = 0, pending;
   const go = key => {
     dialog.close();
     if (key === current) return;
@@ -117,33 +119,120 @@ function setupCalendar(years, initialDates, read) {
     url.searchParams.set("night", key);
     location.assign(url);
   };
-  async function index(year) {
-    if (!cache.has(year)) {
-      const dates = await read(year);
-      checkDates(dates, year);
-      cache.set(year, dates);
+  async function index(yr) {
+    if (!cache.has(yr)) {
+      const dates = await read(yr);
+      checkDates(dates, yr);
+      cache.set(yr, dates);
     }
-    return cache.get(year);
+    return cache.get(yr);
   }
-  const grid = el("month-grid"), list = el("night-list");
+  function hideOptions() {
+    options.hidden = true;
+    year.setAttribute("aria-expanded", "false");
+    month.setAttribute("aria-expanded", "false");
+    grid.hidden = false;
+    el("calendar-key").hidden = false;
+  }
+  function choose(field) {
+    const open = field.getAttribute("aria-expanded") !== "true";
+    hideOptions();
+    if (!open) return;
+    grid.hidden = true;
+    el("calendar-key").hidden = true;
+    options.hidden = false;
+    field.setAttribute("aria-expanded", "true");
+    const y = monthKey.slice(0,4), m = monthKey.slice(5);
+    options.replaceChildren();
+    (field === year ? sorted : months).forEach((name, i) => {
+      const button = document.createElement("button");
+      button.textContent = name;
+      const key = field === year ? name + "-" + m : y + "-" + String(i+1).padStart(2,"0");
+      button.setAttribute("aria-pressed", String(monthKey === key));
+      button.onclick = () => { monthKey = key; render(); field.focus({preventScroll:true}); };
+      options.append(button);
+    });
+  }
   function shift(n) {
-    const i = sorted.indexOf(y.value) * 12 + m.selectedIndex + n;
-    y.value = sorted[Math.floor(i / 12)];
-    m.selectedIndex = i % 12;
+    const i = sorted.indexOf(monthKey.slice(0,4)) * 12 + Number(monthKey.slice(5)) - 1 + n;
+    monthKey = sorted[Math.floor(i / 12)] + "-" + String(i % 12 + 1).padStart(2, "0");
     render();
   }
+  function preview(key, playable) {
+    pending?.abort();
+    selectedDate = key;
+    for (const b of grid.querySelectorAll("[data-key]")) {
+      b.setAttribute("aria-pressed", String(b.dataset.key === key));
+    }
+    const event = calendarEvents[key];
+    const date = new Date(key + "T12:00:00Z");
+    const title = document.createElement("h3"), details = document.createElement("p");
+    title.textContent = nightText(+date, +date + 86400000, "UTC");
+    list.replaceChildren(title);
+    if (event) {
+      const highlight = document.createElement("div");
+      highlight.className = "night-highlight";
+      highlight.textContent = eventLabel(event);
+      list.append(highlight);
+    }
+    list.append(details);
+    if (!playable) {
+      details.textContent = "No replay available for this night";
+      return;
+    }
+    const action = document.createElement("button");
+    action.id = "watch-night";
+    action.textContent = key === current ? "Return to replay" : "Watch this night";
+    action.onclick = () => go(key);
+    list.append(action);
+    const show = count => {
+      details.textContent = count.toLocaleString("en-US") + (count === 1 ? " recorded meteor" : " recorded meteors");
+    };
+    if (key === current) return show(meteors.length);
+    if (summaries.has(key)) return show(summaries.get(key));
+    details.textContent = "Loading meteor count…";
+    const controller = pending = new AbortController();
+    const {signal} = controller;
+    // Debounce rapid date changes. Keep counts only, never a second sky in memory.
+    const timer = setTimeout(async () => {
+      try {
+        const data = await read(key, signal);
+        if (signal.aborted) return;
+        validateNight(data, key);
+        let count = 0;
+        for (let i = 0; i < data.meteors.length; i++) {
+          if (visiblePath(data.meteors[i], true)) count++;
+          if (i % 400 === 399) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            if (signal.aborted) return;
+          }
+        }
+        summaries.set(key, count);
+        show(count);
+      } catch {
+        if (signal.aborted) return;
+        details.textContent = "Couldn’t load this night";
+        action.textContent = "Retry";
+        action.onclick = () => preview(key, true);
+      }
+    }, 120);
+    signal.addEventListener("abort", () => clearTimeout(timer), {once:true});
+  }
   async function render() {
-    const token = ++revision, prefix = y.value + "-" + m.value + "-";
+    pending?.abort();
+    hideOptions();
+    const token = ++revision, prefix = monthKey + "-", yr = monthKey.slice(0,4);
+    year.textContent = yr;
+    month.textContent = months[Number(monthKey.slice(5)) - 1];
     el("calendar-pane").hidden = featured;
     el("calendar-mode").setAttribute("aria-pressed", String(!featured));
     el("featured-mode").setAttribute("aria-pressed", String(featured));
-    el("month-back").disabled = y.selectedIndex === 0 && m.selectedIndex === 0;
-    el("month-next").disabled = y.selectedIndex === sorted.length - 1 && m.selectedIndex === 11;
+    el("month-back").disabled = monthKey === sorted[0] + "-01";
+    el("month-next").disabled = monthKey === sorted[sorted.length - 1] + "-12";
     grid.replaceChildren(); list.textContent = "Loading nights…";
-    d.replaceChildren(new Option("Day", "")); d.disabled = true;
     let dates;
     try {
-      dates = await index(featured ? "2026" : y.value);
+      dates = await index(featured ? "2026" : yr);
     } catch {
       if (token !== revision) return;
       list.textContent = "Couldn’t load nights. ";
@@ -156,63 +245,70 @@ function setupCalendar(years, initialDates, read) {
     const available = new Set(dates);
     if (!featured) {
       const start = new Date(prefix + "01T00:00:00Z");
-      const length = new Date(Date.UTC(+y.value, +m.value, 0)).getUTCDate();
+      const length = new Date(Date.UTC(+yr, +monthKey.slice(5), 0)).getUTCDate();
       for (const name of ["Su","Mo","Tu","We","Th","Fr","Sa"]) {
         const label = document.createElement("span"); label.textContent = name; grid.append(label);
       }
       for (let i = 0; i < start.getUTCDay(); i++) grid.append(document.createElement("span"));
       for (let i = 1; i <= length; i++) {
         const key = prefix + String(i).padStart(2, "0"), event = calendarEvents[key];
-        const b = document.createElement("button");
-        b.textContent = i; b.disabled = !available.has(key);
+        const b = document.createElement("button"), playable = available.has(key);
+        b.textContent = i; b.disabled = !playable && !event;
         if (!b.disabled) {
-          b.onclick = () => go(key);
-          d.add(new Option(String(i), key)); d.disabled = false;
-          if (key === current) { b.setAttribute("aria-current", "date"); d.value = key; }
+          b.dataset.key = key;
+          b.classList.toggle("playable", playable);
+          b.onclick = () => {
+            if (playable && selectedDate === key) go(key);
+            else preview(key, playable);
+          };
         }
         if (event) {
           const symbol = document.createElement("i");
-          symbol.className = event[1]; symbol.textContent = mark(event[1]);
+          symbol.textContent = mark(event[1]);
           b.append(symbol);
         }
-        b.setAttribute("aria-label", [format(key), y.value, event?.[0],
-          b.disabled ? "No replay" : "Watch replay"].filter(Boolean).join(", "));
+        b.setAttribute("aria-label", [format(key), yr, event && eventLabel(event),
+          playable ? "Preview replay" : "No replay"].filter(Boolean).join(", "));
         grid.append(b);
       }
+      if (selectedDate?.startsWith(prefix)) preview(selectedDate, available.has(selectedDate));
+      else list.textContent = dates.some(key => key.startsWith(prefix)) ? "Choose a night to preview" :
+        "No replays available for " + month.textContent + " " + yr;
+      return;
     }
-    for (const [key, [name, type]] of Object.entries(calendarEvents)) {
-      const playable = available.has(key);
-      if (featured ? !playable : !key.startsWith(prefix)) continue;
-      const row = document.createElement(playable ? "button" : "div");
+    for (const [key, event] of Object.entries(calendarEvents)) {
+      if (!available.has(key)) continue;
+      const row = document.createElement("button");
       row.className = "archive-event";
-      const title = type === "peak" ? name + " peak" : name;
-      for (const text of [format(key), title, playable ? key === current ? "Viewing" : "›" : "No replay"]) {
+      for (const text of [format(key), eventLabel(event), key === current ? "Viewing" : "›"]) {
         const span = document.createElement("span"); span.textContent = text; row.append(span);
       }
-      const marker = document.createElement("i");
-      marker.textContent = mark(type);
-      row.children[1].replaceChildren(marker, title);
       row.classList.toggle("viewing", key === current);
-      if (playable) row.onclick = () => go(key);
+      row.onclick = () => {
+        selectedDate = key; monthKey = key.slice(0,7); featured = false;
+        render().then(() => el("watch-night")?.focus({preventScroll:true}));
+      };
       list.append(row);
-    }
-    if (!featured && d.disabled) {
-      const note = document.createElement("p");
-      note.textContent = "No replays in this preview for " + months[m.selectedIndex] + " " + y.value;
-      list.prepend(note);
     }
   }
   el("choose-night").onclick = () => {
-    y.value = current.slice(0,4); m.value = current.slice(5,7);
+    selectedDate = current; monthKey = current.slice(0,7);
     featured = false; render(); dialog.showModal(); dialog.scrollTop = 0;
   };
   el("archive-close").onclick = () => dialog.close();
-  dialog.onclose = () => { revision++; el("choose-night").focus({preventScroll:true}); };
-  dialog.onkeydown = e => e.stopPropagation();
+  dialog.onclose = () => { pending?.abort(); revision++; el("choose-night").focus({preventScroll:true}); };
+  dialog.onkeydown = e => {
+    e.stopPropagation();
+    if (e.key === "Escape" && !options.hidden) {
+      e.preventDefault();
+      const trigger = year.getAttribute("aria-expanded") === "true" ? year : month;
+      hideOptions(); trigger.focus();
+    }
+  };
   el("month-back").onclick = () => shift(-1);
   el("month-next").onclick = () => shift(1);
-  y.onchange = m.onchange = render;
-  d.onchange = () => { if (d.value) go(d.value); };
+  year.onclick = () => choose(year);
+  month.onclick = () => choose(month);
   el("calendar-mode").onclick = () => { featured = false; render(); };
   el("featured-mode").onclick = () => { featured = true; render(); };
 }

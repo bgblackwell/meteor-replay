@@ -453,34 +453,29 @@ body:has(#archive[open]) { overflow: hidden; }
 .archive-switch { margin: 9px 0; background: #091316; border-radius: 10px; padding: 3px; }
 .archive-switch button { flex: 1; font-size: 14px; border: 0; color: var(--soft); }
 .archive-switch [aria-pressed=true] { background: #25383c; color: var(--ink); }
-.date-fields select { height: 44px; flex: 1; border: 1px solid var(--line); border-radius: 8px; background: #101f23; padding: 0 4px; color: var(--ink); font: 500 16px system-ui; }
-#choose-day { flex: .8; }
 #month-grid { display: grid; grid-template-columns: repeat(7,1fr); text-align: center; margin: 10px 0; }
 #month-grid span { font-size: 12px; color: var(--soft); padding: 3px 0; }
 #month-grid button { position: relative; border: 0; border-radius: 10px; padding-bottom: 6px; font-size: 15px; font-variant-numeric: tabular-nums; }
-#month-grid button:enabled { background: #203439; }
-#month-grid button[aria-current] { background: var(--pink); color: var(--bg); }
+#month-grid button.playable { background: #203439; }
+#archive #month-grid button[aria-pressed=true] { background: var(--pink); color: var(--bg); }
 #archive button:disabled { color: #819596; cursor: default; font-weight: 400; }
 #month-grid i { position: absolute; bottom: 2px; left: 0; width: 100%; font: normal 13px/13px system-ui; color: var(--pink); }
 
-#month-grid [aria-current] i { color: inherit; }
-.archive-key, #archive-note, #night-list p { font-size: 12px; color: var(--soft); }
+#month-grid [aria-pressed=true] i { color: inherit; }
+.archive-key, #night-list p { font-size: 12px; color: var(--soft); }
 .archive-key { justify-content: space-evenly; flex-wrap: wrap; }
 #night-list { margin-top: 12px; }
 #archive .archive-event { display: grid; grid-template-columns: 54px 1fr auto; gap: 6px; align-items: center; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); border-radius: 0; min-height: 44px; font-size: 14px; font-weight: 500; padding: 6px 0; }
 .archive-event span:first-child, .archive-event span:last-child { font-size: 12px; color: var(--soft); }
 #archive button.archive-event span:last-child { color: var(--pink); }
-#archive-note { margin: 12px 0 2px; text-align: center; }
 @media(max-width: 390px) {
   #archive { padding: 10px 7px; }
   .date-fields { gap: 2px; }
   .date-fields button { width: 32px; }
-  .date-fields select { padding: 0; }
 }
 .picker-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #archive .archive-key span:first-child::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; background: #203439; border: 1px solid #779294; vertical-align: -1px; }
 #archive .archive-event span:nth-child(2) { display: flex; gap: 6px; align-items: center; }
-#archive .archive-event i { color: var(--pink); font-style: normal; }
 #archive .archive-event span:last-child { white-space: nowrap; }
 #archive button.archive-event:not(.viewing) span:last-child { font-size: 20px; }
 @media(max-width: 390px) {
@@ -492,13 +487,55 @@ body:has(#archive[open]) { overflow: hidden; }
   #archive:has(#calendar-pane:not([hidden])) { grid-template-columns: 1.3fr 1fr; column-gap: 16px; }
   #archive[open]:has(#calendar-pane:not([hidden])) { display: grid; }
   #archive .archive-switch { margin: 0; }
-  #archive #archive-note { grid-column: 1/-1; }
   #archive #month-grid { margin: 2px 0; }
   #archive #month-grid button { min-height: 38px; }
 }
 /* The initial announcement target is a static heading. */
 #archive-title:focus { outline: none; }
 @media(max-height: 500px) and (min-width: 680px) {
-  #archive #archive-note { margin: 2px 0 0; }
   #archive .archive-key { margin-top: -3px; }
+}
+#archive [hidden] { display: none; }
+#archive :is(#choose-month, #choose-year) {
+  width: auto; flex: 1; font: 600 16px system-ui; color: var(--ink);
+}
+#archive #choose-month { flex: 1.5; }
+#archive :is(#choose-month, #choose-year)::after {
+  content: ""; display: inline-block; width: 6px; height: 6px; border: solid var(--soft);
+  border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); margin-left: 10px;
+}
+#archive .date-fields button[aria-expanded=true] { background: var(--line); }
+#date-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 12px 0; }
+#date-options button { font-size: 14px; }
+#date-options [aria-pressed=true] { color: var(--pink); border-color: var(--pink); }
+#archive #month-grid button[aria-pressed=true]:not(.playable) {
+  background: transparent; color: var(--pink); box-shadow: inset 0 0 0 1px var(--pink);
+}
+#night-list { color: var(--soft); font-size: 14px; }
+#night-list:has(h3) { padding-top: 14px; border-top: 1px solid var(--line); }
+#night-list h3 { margin: 0 0 5px; font-size: 19px; font-weight: 600; color: var(--ink); line-height: 1.25; }
+#night-list p { font-size: 14px; margin: 3px 0; }
+.night-highlight { color: var(--pink); font-weight: 550; }
+#archive #watch-night { width: 100%; color: var(--bg); background: var(--pink); margin-top: 10px; border: 0; }
+#archive #watch-night:hover { background: #ffa3a3; }
+@media(max-height:500px) and (min-width:680px) {
+  #archive #night-list:has(h3) { align-self: center; border: none; margin: 0; }
+}
+
+/* Keep the arrows under the pointer through short months, loading and previews. */
+#archive:has(#calendar-pane:not([hidden])) {
+  height: min(676px, 94dvh); scrollbar-gutter: stable both-edges; overflow-anchor: none;
+}
+#archive .date-fields { position: sticky; top: 0; z-index: 1; background: #0f1c20; }
+#archive .date-fields button { touch-action: manipulation; }
+#archive :is(#month-back, #month-next) { flex: 0 0 44px; }
+#month-grid { grid-template-rows: 24px repeat(6, 44px); }
+#date-options { min-height: 304px; align-content: start; }
+@media(max-height:500px) and (min-width:680px) {
+  #archive:has(#calendar-pane:not([hidden])) { grid-template-rows: 50px auto; align-content: start; }
+  #archive #month-grid { grid-template-rows: 24px repeat(6, 38px); }
+  #date-options { min-height: 245px; }
+}
+@media (max-width: 560px) and (orientation: portrait) and (max-height: 700px) {
+  main { row-gap: 6px; }
 }

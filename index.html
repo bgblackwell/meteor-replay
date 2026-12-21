@@ -133,16 +133,15 @@
   <section id="calendar-pane">
     <div class="archive-line date-fields">
       <button id="month-back" aria-label="Previous month">‹</button>
-      <select id="choose-year" aria-label="Year"></select>
-      <select id="choose-month" aria-label="Month"></select>
-      <select id="choose-day" aria-label="Go to available evening"></select>
+      <button id="choose-month" aria-controls="date-options" aria-expanded="false"></button>
+      <button id="choose-year" aria-controls="date-options" aria-expanded="false"></button>
       <button id="month-next" aria-label="Next month">›</button>
     </div>
+    <div id="date-options" hidden></div>
     <div id="month-grid" aria-label="Albuquerque evenings"></div>
-    <div class="archive-key"><span>Replay</span><span>✦ Shower peak</span><span>☄ Fireball</span></div>
+    <div id="calendar-key" class="archive-key"><span>Replay</span><span>✦ Shower peak</span><span>☄ Fireball</span></div>
   </section>
   <div id="night-list" aria-live="polite"></div>
-  <p id="archive-note">Dates start at sunset in Albuquerque</p>
 </dialog>
 <dialog id="about" aria-labelledby="about-title" tabindex="-1">
   <div id="about-head">

@@ -115,11 +115,8 @@ function meteorColors(speed, mag) {
 
 // ---------- 4. Prepare the night ----------
 const STEPS = 28;                                    // points along each path
-const meteors = [];
-for (const [id, t, shower, la1, lo1, h1, la2, lo2, h2, duration, peakMag, peakHt,
-  vInit, vAvg, entry, grams, cameras, stationIds, raGeo, decGeo,
-  axis, ecc, incl, near, far, peri, node, tisserand] of NIGHT.meteors) {
-  if (t < DUSK || t >= DAWN) continue;
+// Calendar previews use the same visibility cutoff as the replay.
+function visiblePath([, , , la1, lo1, h1, la2, lo2, h2, , peakMag, peakHt], visibleOnly = false) {
   const a = toXYZ(la1, lo1, h1), b = toXYZ(la2, lo2, h2);
   const peakAt = Math.max(0, Math.min(1, (h1 - peakHt) / (h1 - h2 || 1)));
   const path = [];
@@ -131,9 +128,21 @@ for (const [id, t, shower, la1, lo1, h1, la2, lo2, h2, duration, peakMag, peakHt
     const [x, y] = toDome(at.altitude, at.azimuth);
     path.push({ s, x, y, glow: glow(mag), mag, altitude: at.altitude, azimuth: at.azimuth });
   }
-  if (path.length < 2) continue;
+  if (visibleOnly) return path.length >= 2 && path.some(point => point.mag <= FAINTEST);
+  if (path.length < 2) return null;
   const best = path.reduce((p, q) => (q.mag < p.mag ? q : p));
-  if (best.mag > FAINTEST) continue;                 // too faint to see from here
+  if (best.mag > FAINTEST) return null;                 // too faint to see from here
+  return {a, b, path, best};
+}
+const meteors = [];
+for (const row of NIGHT.meteors) {
+  const [id, t, shower, , , h1, , , h2, duration, peakMag, ,
+  vInit, vAvg, entry, grams, cameras, stationIds, raGeo, decGeo,
+  axis, ecc, incl, near, far, peri, node, tisserand] = row;
+  if (t < DUSK || t >= DAWN) continue;
+  const projected = visiblePath(row);
+  if (!projected) continue;
+  const {a, b, path, best} = projected;
   const length = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);   // km
   const [headColor, tailColor] = meteorColors(vInit ?? length / duration, best.mag);
   meteors.push({ headColor, tailColor,
