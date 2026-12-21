@@ -403,3 +403,11 @@ body.full.display-open #details { visibility: hidden; }
   #feed button { font-size: 14px; min-height: 44px; }
   #fold { flex: 0 0 44px; }
 }
+
+#brand { display: flex; align-items: center; gap: 10px; }
+#brand svg { min-width: 0; }
+.beta { flex: none; padding: 4px 6px; border: 1px solid #704446; border-radius: 5px;
+  color: var(--pink); font: 600 10px/1 system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
+#app-links { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; column-gap: 10px; }
+#app-links a, #app-links button { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+#app-links a { color: var(--pink); gap: 4px; text-underline-offset: 3px; }

@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.27.0">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.27.1">
 <title>Meteor Replay · Albuquerque, NM</title>
 <meta name="claude:search" content="An interactive replay of real recorded Geminid meteors over Albuquerque on the night of December 13, 2026. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
-<link rel="stylesheet" href="style.css?v=0.27.0">
+<link rel="stylesheet" href="style.css?v=0.27.1">
 </head>
 <body>
 <main>
@@ -53,7 +53,7 @@
 
   <section id="panel">
     <header>
-      <p id="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -112 878 132" role="img" aria-label="Meteor Replay" id="logo"><defs><mask id="orbit0" maskUnits="userSpaceOnUse" x="-80" y="-140" width="1100" height="320"><rect x="-80" y="-140" width="1100" height="320" fill="white"/><g fill="black" stroke="black" stroke-width="6" stroke-linejoin="round"><path d="M325 -36 L560 -105 L325 -49Z"/><path transform="translate(325 -42) scale(1.6)" d="M0 -13 Q1 -1 11 0 Q1 1 0 13 Q-1 1 -11 0 Q-1 -1 0 -13Z"/></g></mask></defs><g mask="url(#orbit0)"><g transform="translate(0 0) scale(1)" fill="#edf4f1"><path transform="translate(0.00 0)" d="M6.4 -0.0L22.3 -81.1L48.1 -22.5L75.0 -81.1L89.2 -0.0L77.5 -0.0L70.3 -45.5L47.9 3.5L26.3 -45.6L18.2 -0.0Z"/><path transform="translate(102.14 0)" d="M50.6 -64.7L20.4 -64.7L20.4 -46.6L49.8 -46.6L49.8 -35.9L20.4 -35.9L20.4 -10.7L50.6 -10.7L50.6 -0.0L9.0 -0.0L9.0 -75.4L50.6 -75.4Z"/><path transform="translate(164.69 0)" d="M29.8 -64.7L29.8 -0.0L18.5 -0.0L18.5 -64.7L1.1 -64.7L1.1 -75.4L47.1 -75.4L47.1 -64.7Z"/><path transform="translate(218.93 0)" d="M50.6 -64.7L20.4 -64.7L20.4 -46.6L49.8 -46.6L49.8 -35.9L20.4 -35.9L20.4 -10.7L50.6 -10.7L50.6 -0.0L9.0 -0.0L9.0 -75.4L50.6 -75.4Z"/><path transform="translate(281.47 0)" d="M5.3 -38.0Q5.3 -54.0 16.9 -65.4Q28.6 -76.8 44.9 -76.8Q61.0 -76.8 72.5 -65.3Q84.1 -53.8 84.1 -37.6Q84.1 -21.3 72.5 -10.0Q60.8 1.4 44.3 1.4Q29.7 1.4 18.1 -8.7Q5.3 -19.9 5.3 -38.0ZM16.7 -37.9Q16.7 -25.4 25.1 -17.3Q33.5 -9.3 44.4 -9.3Q56.3 -9.3 64.5 -17.5Q72.6 -25.8 72.6 -37.7Q72.6 -49.8 64.6 -57.9Q56.5 -66.1 44.7 -66.1Q33.0 -66.1 24.9 -57.9Q16.7 -49.8 16.7 -37.9Z"/><path transform="translate(376.83 0)" d="M34.6 -32.1L57.9 -0.0L44.0 -0.0L22.5 -30.9L20.4 -30.9L20.4 -0.0L9.0 -0.0L9.0 -75.4L22.4 -75.4Q37.3 -75.4 43.9 -69.8Q51.3 -63.5 51.3 -53.3Q51.3 -45.3 46.7 -39.5Q42.1 -33.7 34.6 -32.1ZM20.4 -40.8L24.0 -40.8Q40.2 -40.8 40.2 -53.1Q40.2 -64.7 24.5 -64.7L20.4 -64.7Z"/></g><g transform="translate(478 0) scale(1)" fill="#edf4f1"><path transform="translate(0.00 0)" d="M34.6 -32.1L57.9 -0.0L44.0 -0.0L22.5 -30.9L20.4 -30.9L20.4 -0.0L9.0 -0.0L9.0 -75.4L22.4 -75.4Q37.3 -75.4 43.9 -69.8Q51.3 -63.5 51.3 -53.3Q51.3 -45.3 46.7 -39.5Q42.1 -33.7 34.6 -32.1ZM20.4 -40.8L24.0 -40.8Q40.2 -40.8 40.2 -53.1Q40.2 -64.7 24.5 -64.7L20.4 -64.7Z"/><path transform="translate(66.21 0)" d="M50.6 -64.7L20.4 -64.7L20.4 -46.6L49.8 -46.6L49.8 -35.9L20.4 -35.9L20.4 -10.7L50.6 -10.7L50.6 -0.0L9.0 -0.0L9.0 -75.4L50.6 -75.4Z"/><path transform="translate(128.75 0)" d="M20.4 -30.6L20.4 -0.0L9.0 -0.0L9.0 -75.4L21.9 -75.4Q31.4 -75.4 36.2 -74.1Q41.1 -72.8 44.8 -69.1Q51.3 -62.7 51.3 -53.1Q51.3 -42.7 44.4 -36.7Q37.5 -30.6 25.7 -30.6ZM20.4 -41.2L24.7 -41.2Q40.3 -41.2 40.3 -53.2Q40.3 -64.9 24.2 -64.9L20.4 -64.9Z"/><path transform="translate(188.75 0)" d="M20.4 -75.4L20.4 -10.7L42.6 -10.7L42.6 -0.0L9.0 -0.0L9.0 -75.4Z"/><path transform="translate(239.09 0)" d="M53.3 -18.3L21.0 -18.3L12.6 -0.0L0.4 -0.0L37.7 -80.1L73.7 -0.0L61.2 -0.0ZM48.7 -29.0L37.5 -54.6L25.8 -29.0Z"/><path transform="translate(319.16 0)" d="M24.3 -32.6L-0.3 -75.4L12.7 -75.4L30.0 -45.3L47.3 -75.4L60.4 -75.4L35.6 -32.6L35.6 -0.0L24.3 -0.0Z"/></g></g><g fill="#ff8b89"><path d="M325 -36 L560 -105 L325 -49Z"/><path transform="translate(325 -42) scale(1.6)" d="M0 -13 Q1 -1 11 0 Q1 1 0 13 Q-1 1 -11 0 Q-1 -1 0 -13Z"/></g></svg></p>
+      <p id="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -112 878 132" role="img" aria-label="Meteor Replay" id="logo"><defs><mask id="orbit0" maskUnits="userSpaceOnUse" x="-80" y="-140" width="1100" height="320"><rect x="-80" y="-140" width="1100" height="320" fill="white"/><g fill="black" stroke="black" stroke-width="6" stroke-linejoin="round"><path d="M325 -36 L560 -105 L325 -49Z"/><path transform="translate(325 -42) scale(1.6)" d="M0 -13 Q1 -1 11 0 Q1 1 0 13 Q-1 1 -11 0 Q-1 -1 0 -13Z"/></g></mask></defs><g mask="url(#orbit0)"><g transform="translate(0 0) scale(1)" fill="#edf4f1"><path transform="translate(0.00 0)" d="M6.4 -0.0L22.3 -81.1L48.1 -22.5L75.0 -81.1L89.2 -0.0L77.5 -0.0L70.3 -45.5L47.9 3.5L26.3 -45.6L18.2 -0.0Z"/><path transform="translate(102.14 0)" d="M50.6 -64.7L20.4 -64.7L20.4 -46.6L49.8 -46.6L49.8 -35.9L20.4 -35.9L20.4 -10.7L50.6 -10.7L50.6 -0.0L9.0 -0.0L9.0 -75.4L50.6 -75.4Z"/><path transform="translate(164.69 0)" d="M29.8 -64.7L29.8 -0.0L18.5 -0.0L18.5 -64.7L1.1 -64.7L1.1 -75.4L47.1 -75.4L47.1 -64.7Z"/><path transform="translate(218.93 0)" d="M50.6 -64.7L20.4 -64.7L20.4 -46.6L49.8 -46.6L49.8 -35.9L20.4 -35.9L20.4 -10.7L50.6 -10.7L50.6 -0.0L9.0 -0.0L9.0 -75.4L50.6 -75.4Z"/><path transform="translate(281.47 0)" d="M5.3 -38.0Q5.3 -54.0 16.9 -65.4Q28.6 -76.8 44.9 -76.8Q61.0 -76.8 72.5 -65.3Q84.1 -53.8 84.1 -37.6Q84.1 -21.3 72.5 -10.0Q60.8 1.4 44.3 1.4Q29.7 1.4 18.1 -8.7Q5.3 -19.9 5.3 -38.0ZM16.7 -37.9Q16.7 -25.4 25.1 -17.3Q33.5 -9.3 44.4 -9.3Q56.3 -9.3 64.5 -17.5Q72.6 -25.8 72.6 -37.7Q72.6 -49.8 64.6 -57.9Q56.5 -66.1 44.7 -66.1Q33.0 -66.1 24.9 -57.9Q16.7 -49.8 16.7 -37.9Z"/><path transform="translate(376.83 0)" d="M34.6 -32.1L57.9 -0.0L44.0 -0.0L22.5 -30.9L20.4 -30.9L20.4 -0.0L9.0 -0.0L9.0 -75.4L22.4 -75.4Q37.3 -75.4 43.9 -69.8Q51.3 -63.5 51.3 -53.3Q51.3 -45.3 46.7 -39.5Q42.1 -33.7 34.6 -32.1ZM20.4 -40.8L24.0 -40.8Q40.2 -40.8 40.2 -53.1Q40.2 -64.7 24.5 -64.7L20.4 -64.7Z"/></g><g transform="translate(478 0) scale(1)" fill="#edf4f1"><path transform="translate(0.00 0)" d="M34.6 -32.1L57.9 -0.0L44.0 -0.0L22.5 -30.9L20.4 -30.9L20.4 -0.0L9.0 -0.0L9.0 -75.4L22.4 -75.4Q37.3 -75.4 43.9 -69.8Q51.3 -63.5 51.3 -53.3Q51.3 -45.3 46.7 -39.5Q42.1 -33.7 34.6 -32.1ZM20.4 -40.8L24.0 -40.8Q40.2 -40.8 40.2 -53.1Q40.2 -64.7 24.5 -64.7L20.4 -64.7Z"/><path transform="translate(66.21 0)" d="M50.6 -64.7L20.4 -64.7L20.4 -46.6L49.8 -46.6L49.8 -35.9L20.4 -35.9L20.4 -10.7L50.6 -10.7L50.6 -0.0L9.0 -0.0L9.0 -75.4L50.6 -75.4Z"/><path transform="translate(128.75 0)" d="M20.4 -30.6L20.4 -0.0L9.0 -0.0L9.0 -75.4L21.9 -75.4Q31.4 -75.4 36.2 -74.1Q41.1 -72.8 44.8 -69.1Q51.3 -62.7 51.3 -53.1Q51.3 -42.7 44.4 -36.7Q37.5 -30.6 25.7 -30.6ZM20.4 -41.2L24.7 -41.2Q40.3 -41.2 40.3 -53.2Q40.3 -64.9 24.2 -64.9L20.4 -64.9Z"/><path transform="translate(188.75 0)" d="M20.4 -75.4L20.4 -10.7L42.6 -10.7L42.6 -0.0L9.0 -0.0L9.0 -75.4Z"/><path transform="translate(239.09 0)" d="M53.3 -18.3L21.0 -18.3L12.6 -0.0L0.4 -0.0L37.7 -80.1L73.7 -0.0L61.2 -0.0ZM48.7 -29.0L37.5 -54.6L25.8 -29.0Z"/><path transform="translate(319.16 0)" d="M24.3 -32.6L-0.3 -75.4L12.7 -75.4L30.0 -45.3L47.3 -75.4L60.4 -75.4L35.6 -32.6L35.6 -0.0L24.3 -0.0Z"/></g></g><g fill="#ff8b89"><path d="M325 -36 L560 -105 L325 -49Z"/><path transform="translate(325 -42) scale(1.6)" d="M0 -13 Q1 -1 11 0 Q1 1 0 13 Q-1 1 -11 0 Q-1 -1 0 -13Z"/></g></svg><span class="beta">Beta</span></p>
       <h1 id="night">December 13–14, 2026</h1>
       <p id="place">Albuquerque, NM</p>
       <div id="showers" hidden>
@@ -120,7 +120,10 @@
       <div id="mi-shower-info" class="shower-box" role="region" aria-label="Shower details" hidden></div>
     </section>
 
-    <button id="about-open" type="button">About Meteor Replay</button>
+    <footer id="app-links">
+      <button id="about-open" type="button">About Meteor Replay</button>
+      <a href="https://github.com/bgblackwell/meteor-replay/issues/new?body=Feedback+or+bug+report%0A%0A%0ADevice+and+browser+%28optional%29%0A%0A%0AMeteor+Replay+beta+%C2%B7+v0.27.1%0APlease+leave+out+personal+information.+This+issue+will+be+public." target="_blank" rel="noopener noreferrer" aria-label="Send feedback on GitHub (public issue, opens in a new tab)">Send feedback <span aria-hidden="true">↗</span></a>
+    </footer>
   </section>
 </main>
 <dialog id="about" aria-labelledby="about-title" tabindex="-1">
@@ -154,8 +157,8 @@
     <p>Shower dates and speeds from the <a href="https://www.amsmeteors.org/">American Meteor Society</a>’s December 2026 activity outlooks.</p>
   </details>
 </dialog>
-<script src="night.js?v=0.27.0"></script>
-<script src="stars.js?v=0.27.0"></script>
-<script src="sky.js?v=0.27.0"></script>
+<script src="night.js?v=0.27.1"></script>
+<script src="stars.js?v=0.27.1"></script>
+<script src="sky.js?v=0.27.1"></script>
 </body>
 </html>
