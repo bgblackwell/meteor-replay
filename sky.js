@@ -832,7 +832,11 @@ const feedRows = Array.from({ length: 5 }, () => {
     if (e.type === "pointerup" && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 10) select(start.meteor);
     showRecent();
   };
-  b.onclick = e => { if (e.detail === 0) select(event); };
+  b.onclick = e => {
+    if (e.detail !== 0) return;
+    select(event);
+    $("close").focus({ preventScroll: true });
+  };
   // Match the displayed meteor even while scrolling holds the list in place.
   function syncSelection() {
     if (event && event === selected) b.setAttribute("aria-current", "true");
@@ -1104,6 +1108,10 @@ function setFull(on) {
   openMenu(false);
   dome.classList.toggle("full", on);
   document.body.classList.toggle("full", on);
+  // The inspector floats over the sky. Everything else in the panel is covered.
+  for (const child of $("panel").children) {
+    if (child !== $("details")) child.inert = on;
+  }
   syncToolbar();
   resize();
   if (on && !browserFull()) (page.requestFullscreen || page.webkitRequestFullscreen)?.call(page)?.catch?.(() => {});
@@ -1214,6 +1222,13 @@ function select(m) {
   if (m === selected) return;
   if (replay) m ? stopReplay() : returnFromReplay();  // a new meteor stops a replay; closing goes back
   redraw = true;
+  // Recover keyboard focus before hiding the inspector or clearing aria-current.
+  if (!m && $("details").contains(document.activeElement) && document.activeElement.matches(":focus-visible")) {
+    const row = document.querySelector('#recent button[aria-current="true"]');
+    const target = fullscreenOn() ? $("fullscreen") :
+      (row && !$("latest").hidden ? row : document.querySelector('#feed [aria-pressed="true"]'));
+    target.focus({ preventScroll: true });
+  }
   selected = m;
   feedRows.forEach(row => row.syncSelection());
   $("details").hidden = !m;
