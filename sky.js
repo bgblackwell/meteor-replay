@@ -349,15 +349,22 @@ function resize() {
   sizeW = canvas.clientWidth; sizeH = canvas.clientHeight || sizeW;
   baseR = Math.max(1, Math.min(sizeW, sizeH) / 2 - 24);  // never zero or less, even mid-layout
   canvas.width = sizeW * dpr; canvas.height = sizeH * dpr;
+  if (replay && replay.phase !== "framing") {
+    const view = framing(replay.m);
+    zoom = view.zoom; panX = view.panX; panY = view.panY;
+  }
   applyView();
 }
 
 // Zooming makes the dome bigger, not the dots: stars and meteors stay the same size on screen,
 // as in binoculars. The dome can't be dragged so far that its edge comes inside the view.
 function applyView() {
+  redraw = true;
   zoom = Math.max(1, Math.min(8, zoom));
+  canvas.style.touchAction = zoom === 1 && !fullscreenOn() ? "pan-y" : "none";
   R = baseR * zoom;
-  const room = R - baseR;
+  // Allow the horizon to move past an overlay during automatic framing.
+  const room = replay ? Infinity : R - baseR;
   panX = Math.max(-room, Math.min(room, panX));
   panY = Math.max(-room, Math.min(room, panY));
   // Put the dome's center at 0,0. The shift is in physical pixels, so it needs the dpr too.
@@ -705,9 +712,10 @@ let next = 0;                                        // index of the next meteor
 let latest = null;
 let live = [];                                       // meteors crossing right now
 
-const firstAfter = (t) => { const i = meteors.findIndex((m) => m.t >= t); return i < 0 ? meteors.length : i; };
+const firstAfter = (t) => { const i = meteors.findIndex((m) => m.t > t); return i < 0 ? meteors.length : i; };
 
 function jump(t) {
+  redraw = true;
   now = t; next = firstAfter(t); latest = meteors[next - 1] || null; live = [];
   showText();
 }
@@ -757,7 +765,16 @@ function showRecent() {
       `${Math.round(m.speed)} km/s`, "›"];
     b.append(...cells.map((text) => Object.assign(document.createElement("span"), { textContent: text })));
     b.setAttribute("aria-label", `${clockText(m.t)}, ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s. Explore`);
-    b.onpointerdown = () => select(m);              // on press, before the list can change
+    b.onpointerdown = (e) => {
+      if (e.pointerType !== "touch") return select(m);
+      // Capture on the stable list. Its rows may be replaced between touch down and up.
+      const list = $("recent");
+      try { list.setPointerCapture(e.pointerId); } catch { return; }
+      list.onlostpointercapture = () => { list.onpointerup = null; };
+      list.onpointerup = (up) => {
+        if (up.pointerId === e.pointerId && Math.hypot(up.clientX - e.clientX, up.clientY - e.clientY) < 10) select(m);
+      };
+    };
     b.onclick = (e) => { if (e.detail === 0) select(m); };  // keyboard: Enter or Space
     li.append(b);
     return li;
@@ -769,10 +786,15 @@ const whereInSky = ({ best }) =>
   `${Math.round(best.altitude)}° up in the ${COMPASS[Math.round((best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`;
 
 let last = performance.now(), textAt = 0;
+// Keep the frame clock current, but skip the thousands of draw calls on a static sky.
+let redraw = true;
+$("menu").addEventListener("change", () => { redraw = true; });
 function frame(ms) {
   requestAnimationFrame(frame);                      // first, so a drawing problem can't stop the sky
   const dt = Math.min(0.1, (ms - last) / 1000);      // real seconds since the last frame
   last = ms;
+  if (!playing && !redraw) return;
+  redraw = false;
   if (playing) {
     now += dt * speed;                               // the sky clock runs fast...
     for (const x of live) x.age += dt;               // ...each streak runs in real time
@@ -785,7 +807,7 @@ function frame(ms) {
     live = live.filter((x) => x.age < x.m.out);
     if (replay?.phase === "playing" && now >= replay.endAt) replayDone();
     if (now >= DAWN) { now = DAWN; setPlaying(false); }
-    if (ms - textAt > 120) { showText(); textAt = ms; }
+    if (playing && ms - textAt > 120) { showText(); textAt = ms; }
   }
   drawDome();
   skyFlash();
@@ -810,8 +832,9 @@ function setSpeed(value) {
 }
 function setPlaying(on) {
   if (on && now >= DAWN) jump(DUSK);
+  if (!on) showText();
   playing = on;
-  $("play").textContent = $("fs-play").textContent = on ? "Pause" : "Play";
+  $("play").textContent = $("sky-play").textContent = $("fs-play").textContent = on ? "Pause" : "Play";
 }
 
 // Timeline: count meteors in 10-minute bins
@@ -858,7 +881,7 @@ track.onkeydown = (e) => {
 for (const label of ["5 PM", "8:30", "Midnight", "3:30", "7 AM"]) {
   const s = document.createElement("span"); s.textContent = label; $("hours").append(s);
 }
-$("play").onclick = $("fs-play").onclick = () => { userTook(); setPlaying(!playing); };
+$("play").onclick = $("sky-play").onclick = $("fs-play").onclick = () => { userTook(); setPlaying(!playing); };
 
 // The Display menu: opens under its button, closes on a click elsewhere or Esc.
 function openMenu(open) {
@@ -985,10 +1008,11 @@ function drawSelected(m) {
   ctx.lineCap = "butt";
 }
 
-const phone = matchMedia("(max-width: 820px)");     // on phones the details slide up from the bottom
+const phone = matchMedia("(max-width: 820px) and (min-height: 501px), (max-width: 560px)");     // on phones the details slide up from the bottom
 function select(m) {
   if (m === selected) return;
   if (replay) m ? stopReplay() : returnFromReplay();  // a new meteor stops a replay; closing goes back
+  redraw = true;
   selected = m;
   $("details").hidden = !m;
   if (!m) return;
@@ -996,17 +1020,17 @@ function select(m) {
   if (!fullscreenOn() && !phone.matches) $("details").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
-// Pointer on the sky. Not zoomed: a press picks a meteor at once, so it can't move away.
+// Pointer on the sky. Mouse presses pick immediately at 1×. Wait for touch release to distinguish scrolling.
 // Zoomed: a press and release picks, a drag looks around instead. Two fingers pinch to zoom.
 const pointers = new Map();
 let dragged = false, pickOnRelease = false, pinchGap = 0;
 const fromCenter = (e) => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left - sizeW / 2, e.clientY - box.top - sizeH / 2]; };
 canvas.onpointerdown = (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch {}  // keeps a drag going if it leaves the sky
-  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+  pointers.set(e.pointerId, { hit: e.pointerType === "touch" && zoom === 1 ? streakAt(e) : undefined, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
   if (pointers.size === 2) { const [a, b] = pointers.values(); pinchGap = Math.hypot(a.x - b.x, a.y - b.y); pickOnRelease = false; return; }
   dragged = false;
-  pickOnRelease = zoom > 1;
+  pickOnRelease = zoom > 1 || e.pointerType === "touch";
   if (!pickOnRelease) select(streakAt(e));          // empty sky = let go
 };
 canvas.onpointermove = (e) => {
@@ -1023,6 +1047,7 @@ canvas.onpointermove = (e) => {
     pinchGap = gap;
     return;
   }
+  if (zoom === 1 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) pickOnRelease = false;
   if (zoom > 1 && (dragged || Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 5)) {
     if (!dragged) userTook();
     dragged = true; pickOnRelease = false;
@@ -1031,7 +1056,10 @@ canvas.onpointermove = (e) => {
   }
 };
 canvas.onpointerup = canvas.onpointercancel = (e) => {
-  if (e.type === "pointerup" && pickOnRelease && !dragged && pointers.size === 1) select(streakAt(e));
+  if (e.type === "pointerup" && pickOnRelease && !dragged && pointers.size === 1) {
+    const hit = pointers.get(e.pointerId)?.hit;
+    select(hit === undefined ? streakAt(e) : hit);
+  }
   pointers.delete(e.pointerId);
   if (pointers.size < 2) pinchGap = 0;
   pickOnRelease = false;
@@ -1174,6 +1202,7 @@ const LEAD = 1.5, TAIL = 1;                          // seconds before and after
 
 function cancelTimers() { cancelAnimationFrame(tween); clearTimeout(settleTimer); tween = settleTimer = 0; }
 function showReplayButtons() {
+  redraw = true;
   $("return").hidden = !(replay && replay.phase === "done");
   $("details").classList.toggle("compact", !!replay && phone.matches);
 }
@@ -1227,18 +1256,15 @@ function framing(m) {
   const v = openSkyBox(), W = v.R - v.L, H = v.B - v.T;
   if (W < 40 || H < 40) return { zoom: 1, panX: 0, panY: 0 };
   const PAD = 0.17, w = Math.max(maxX - minX, 0.01), h = Math.max(maxY - minY, 0.01);
-  const fits = (z, px, py) => pts.every((p) => {
-    const x = p.x * baseR * z + px, y = p.y * baseR * z + py;
-    return x >= v.L + 0.06 * W && x <= v.R - 0.06 * W && y >= v.T + 0.06 * H && y <= v.B - 0.06 * H;
-  });
-  let z = Math.min(6, (1 - 2 * PAD) * W / (w * baseR), (1 - 2 * PAD) * H / (h * baseR));
-  for (; z > 1; z *= 0.92) {
-    const R2 = baseR * z, room = R2 - baseR;
-    const px = Math.max(-room, Math.min(room, (v.L + v.R) / 2 - (minX + maxX) / 2 * R2));
-    const py = Math.max(-room, Math.min(room, (v.T + v.B) / 2 - (minY + maxY) / 2 * R2));
-    if (fits(z, px, py)) return { zoom: z, panX: px, panY: py };
-  }
-  return { zoom: 1, panX: 0, panY: 0 };              // a long track: the whole sky shows it all
+  // Replay uses the center of the unobscured area, which may be far from the
+  // canvas center when a side panel is open. Manual pan limits would hide edge events.
+  const z = Math.max(1, Math.min(6, (1 - 2 * PAD) * W / (w * baseR), (1 - 2 * PAD) * H / (h * baseR)));
+  return {
+    zoom: z,
+    panX: (v.L + v.R - (minX + maxX) * baseR * z) / 2,
+    panY: (v.T + v.B - (minY + maxY) * baseR * z) / 2,
+  };
+
 }
 
 function startReplay(m) {
@@ -1291,10 +1317,11 @@ function replayDone() {
   setPlaying(false);
   replay.phase = "done";
   showReplayButtons();
-  showText();
 }
 
 
+phone.addEventListener("change", showReplayButtons);
+if (matchMedia("(pointer: coarse)").matches) $("sky-hint").textContent = "Tap a streak to explore it.";
 const watcher = new ResizeObserver(resize);
 watcher.observe(canvas);
 resize();

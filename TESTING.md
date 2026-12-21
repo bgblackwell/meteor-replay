@@ -72,7 +72,7 @@ Data sources:
 - Streaks cross at their real speed whatever the clock speed. Bright streaks linger longer after burning out than faint ones: about 0.6 s at magnitude +3, about 3 s at −3, about 4.4 s at −4.4.
 - Click a streak to pick it. A click within 12 px of a streak counts, or 20 px for one still moving or just faded. A streak stays clickable for 1.5 s after it fades.
 - Clicking empty sky closes the selection. Picking a meteor does not pause playback. The picked meteor is outlined in coral until you close it.
-- "Click a streak to explore it." appears in the sky's top-left corner.
+- "Click a streak to explore it." appears in the sky’s top-left corner where space permits. Touch devices say “Tap a streak to explore it.”
 
 ### Recent meteors
 - A collapsible list of the 5 newest meteors: time, shower (or "Sporadic"), altitude and compass direction, speed. Clicking a row picks that meteor.
@@ -149,6 +149,11 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 3. The "Auto / Reload" development box must not appear on the live site.
 4. Esc order: the Display menu first, then explanations and shower cards, then the selection, then full screen.
 5. Phone layout: no sideways scrolling at 320 px or 390 px wide. The sky must not overlap the title.
+
+6. On a phone, swipe vertically over the unzoomed sky outside full screen. The page should scroll. Pinch to zoom, then drag to pan. Swipe through Recent meteors without selecting a row, then tap a row to open it.
+7. In the single-column layout the Play/Pause button beside Zoom stays synchronized with the timeline and full-screen controls. Let playback end naturally and verify the clock stops at exactly 7:00:00 AM.
+8. In landscape full screen at 844 × 390, replay the 12:17:24 AM Geminid. The whole streak should appear to the left of the inspector. Rotate during replay, repeat, and check Return to previous view.
+9. At 740 × 360 in full screen, expand both Display help notes. Scroll within the menu and tap Vivid colors. When paused, Display toggles should still redraw the sky.
 
 ## Known limits
 
