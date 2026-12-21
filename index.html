@@ -7,7 +7,7 @@
 <meta name="claude:search" content="An interactive replay of real recorded Geminid meteors over Albuquerque on the night of December 13, 2026. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
-<link rel="stylesheet" href="style.css?v=0.17.2">
+<link rel="stylesheet" href="style.css?v=0.18">
 </head>
 <body>
 <main>
@@ -37,8 +37,11 @@
 
   <section id="panel">
     <header>
-      <h1>The Geminids over Albuquerque</h1>
-      <p>Every streak is a meteor that cameras recorded on the night of December 13, 2026, drawn where you would have seen it. Click a streak to explore it.</p>
+      <p id="app-name">Meteor Shower Visualizer</p>
+      <h1>Meteors over <span id="place">Albuquerque, NM</span></h1>
+      <p id="night-line"><span id="night">Night of Dec 13–14, 2026</span>&ensp;·&ensp;<span id="recorded"></span></p>
+      <p id="showers" hidden></p>
+      <p id="intro">Every streak is a real meteor recorded by cameras, reconstructed as you'd have seen it from the ground. Click one to explore it.</p>
     </header>
 
     <div id="now">
@@ -91,8 +94,8 @@
       <p>Position, timing and peak brightness are measured. The fade in and out is a curve fitted through each measured peak. Dimming near the horizon assumes clear air.</p>
       <p>Data: <a href="https://globalmeteornetwork.org/data/">Global Meteor Network</a>, CC BY 4.0, trimmed and reprojected. Stars and constellations: <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> by Olaf Frohn, BSD-3-Clause, star data from Hipparcos.</p>
 </dialog>
-<script src="night.js?v=0.17.2"></script>
-<script src="stars.js?v=0.17.2"></script>
-<script src="sky.js?v=0.17.2"></script>
+<script src="night.js?v=0.18"></script>
+<script src="stars.js?v=0.18"></script>
+<script src="sky.js?v=0.18"></script>
 </body>
 </html>

@@ -12,7 +12,7 @@
 
 // ---------- 1. Where you stand ----------
 // Change these numbers and reload. The meteors stay put in space; only your view moves.
-const HERE = { lat: 35.08, lon: -106.65, heightKm: 1.6, utcOffset: -7 };
+const HERE = { name: "Albuquerque, NM", lat: 35.08, lon: -106.65, heightKm: 1.6, utcOffset: -7 };
 
 const START = Date.parse(NIGHT.start);      // ms; every meteor time counts seconds from here
 const HOUR = 3600;
@@ -567,6 +567,36 @@ function setColors() {
   for (const m of meteors) [m.headColor, m.tailColor] = pick(m.vInit, m.best.mag);
 }
 
+// ---------- Title card ----------
+// Filled in from the data, so another night or place only needs new data and settings.
+// A shower is listed as active if it has 20 or more meteors tonight, biggest first, and marked
+// "(peak)" within a day of its usual maximum (month-day, from the IMO shower calendar).
+const PEAKS = { GEM: "12-14", MON: "12-09", HYD: "12-09" };
+function showTitleCard() {
+  const local = (t) => new Date(START + t * 1000 + HERE.utcOffset * HOUR * 1000);
+  const evening = local(DUSK), morning = local(DAWN);
+  const month = (d) => d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short" });
+  const night = month(evening) === month(morning)
+    ? `${month(evening)} ${evening.getUTCDate()}–${morning.getUTCDate()}, ${morning.getUTCFullYear()}`
+    : `${month(evening)} ${evening.getUTCDate()} – ${month(morning)} ${morning.getUTCDate()}, ${morning.getUTCFullYear()}`;
+  $("place").textContent = HERE.name;
+  $("night").textContent = `Night of ${night}`;
+  $("recorded").textContent = `${meteors.length.toLocaleString()} recorded`;
+  document.title = `Meteors over ${HERE.name}`;
+  const counts = {};
+  for (const m of meteors) if (m.shower && SHOWERS[m.shower]) counts[m.shower] = (counts[m.shower] || 0) + 1;
+  const nearPeak = (code) => {
+    if (!PEAKS[code]) return false;
+    const [mo, day] = PEAKS[code].split("-").map(Number);
+    const peak = Date.UTC(morning.getUTCFullYear(), mo - 1, day, 12);
+    return Math.abs(peak - morning.getTime()) <= 1.5 * 86400000;
+  };
+  const active = Object.entries(counts).filter(([, n]) => n >= 20).sort((a, b) => b[1] - a[1])
+    .map(([code]) => `${showerName({ shower: code })}s${nearPeak(code) ? " (peak)" : ""}`);
+  $("showers").textContent = `Active showers: ${active.join("\u2002·\u2002")}`;
+  $("showers").hidden = active.length === 0;
+}
+
 // ---------- 7. Clock and controls ----------
 let now = 10 * HOUR;                                 // 10 PM, in seconds after noon
 let speed = 60, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -979,6 +1009,7 @@ function showDetails(m) {
 const watcher = new ResizeObserver(resize);
 watcher.observe(canvas);
 resize();
+showTitleCard();
 setPlaying(playing);
 jump(now);
 requestAnimationFrame(frame);
