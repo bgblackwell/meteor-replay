@@ -1,4 +1,4 @@
-/* Geminid night replay, v0
+/* Meteor Replay
    Plain JavaScript, no libraries. Read it top to bottom:
      1. Where you stand
      2. The core math: map position -> place in your sky
@@ -16,7 +16,7 @@ const HERE = { name: "Albuquerque, NM", lat: 35.08, lon: -106.65, heightKm: 1.6,
 
 const START = Date.parse(NIGHT.start);      // ms; every meteor time counts seconds from here
 const HOUR = 3600;
-const DUSK = 5 * HOUR, DAWN = 19 * HOUR;    // 5 PM to 7 AM local
+const DUSK = NIGHT.dusk, DAWN = NIGHT.dawn;  // elapsed seconds from local noon
 
 
 // ---------- 2. The core math ----------
@@ -119,7 +119,7 @@ const meteors = [];
 for (const [id, t, shower, la1, lo1, h1, la2, lo2, h2, duration, peakMag, peakHt,
   vInit, vAvg, entry, grams, cameras, stationIds, raGeo, decGeo,
   axis, ecc, incl, near, far, peri, node, tisserand] of NIGHT.meteors) {
-  if (t < DUSK || t > DAWN) continue;
+  if (t < DUSK || t >= DAWN) continue;
   const a = toXYZ(la1, lo1, h1), b = toXYZ(la2, lo2, h2);
   const peakAt = Math.max(0, Math.min(1, (h1 - peakHt) / (h1 - h2 || 1)));
   const path = [];
@@ -616,32 +616,19 @@ const SHOWER_INFO = {
 };
 const monthDay = (md) => { const [m, d] = md.split("-").map(Number);
   return `${new Date(Date.UTC(2000, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })} ${d}`; };
-// A month-day as a UTC interval in the year that puts it nearest the night.
-function dayRange(md, nearMs) {
-  const [m, d] = md.split("-").map(Number), y = new Date(nearMs).getUTCFullYear();
-  const pick = [y - 1, y, y + 1].map((yy) => Date.UTC(yy, m - 1, d)).sort((p, q) => Math.abs(p - nearMs) - Math.abs(q - nearMs))[0];
-  return [pick, pick + 86400000];
-}
-// Active: its activity period overlaps the night (an end exactly at the start doesn't count).
-// At peak: its date of maximum (a UTC day) overlaps the night. Never guessed from counts.
-function activeShowers(fromMs, toMs, info = SHOWER_INFO) {
-  const out = [];
-  Object.entries(info).forEach(([code, s], priority) => {
-    const start = dayRange(s.from, fromMs)[0];
-    let end = dayRange(s.to, fromMs)[1];
-    if (end <= start) end += 365 * 86400000;
-    if (!(start < toMs && end > fromMs)) return;
-    const [p0, p1] = dayRange(s.peak, fromMs);
-    out.push({ code, priority, peak: p0 < toMs && p1 > fromMs, name: `${showerName({ shower: code })}s` });
-  });
-  return out.sort((a, b) => (b.peak - a.peak) || (a.priority - b.priority) || a.name.localeCompare(b.name));
+// Tags describe observed events. Only the December 2026 calendar has peak data.
+function observedShowers() {
+  return Object.keys(showerCounts).filter(Boolean).map(code => ({
+    code, name: showerPlural(code), count: showerCounts[code],
+    peak: code === "GEM" && NIGHT.date === "2026-12-13"
+  })).sort((a, b) => b.peak - a.peak || b.count - a.count || a.name.localeCompare(b.name));
 }
 
 let showerCounts = {}, nightShowers = [];
-function showerTag(s, lead) {
+function showerTag(s) {
   const b = document.createElement("button");
   b.type = "button"; b.className = s.peak ? "tag peak" : "tag"; b.dataset.shower = s.code;
-  b.textContent = s.peak ? `✦ ${s.name} at peak` : lead ? `${s.name} active` : s.name;
+  b.textContent = s.peak ? `✦ ${s.name} at peak` : `${s.name} · ${s.count.toLocaleString()}`;
   b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "shower-info");
   b.onclick = () => showShower(b.getAttribute("aria-expanded") === "true" ? null : b);
   return b;
@@ -652,34 +639,42 @@ function showTitleCard() {
   const [a, b] = nightText(from, to, HERE.timeZone).split("–");
   $("night").replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
   $("place").textContent = HERE.name;
-  document.title = `Meteor Replay · ${HERE.name}`;
+  document.title = `Meteor Replay · ${nightText(from, to, HERE.timeZone)} · ${HERE.name}`;
   showerCounts = {};
   for (const m of meteors) showerCounts[m.shower] = (showerCounts[m.shower] || 0) + 1;
-  nightShowers = activeShowers(from, to);
+  nightShowers = observedShowers();
   showShower(null);
-  if (!Object.keys(SHOWER_INFO).length) { $("showers").hidden = true; return; }  // no catalog: unknown, so say nothing
+  if (!nightShowers.length) {
+    $("showers").hidden = true;
+    if (!meteors.length) $("place").textContent += " · No meteors recorded for this night";
+    return;
+  }
   const row = $("shower-row"), more = $("shower-more");
   more.hidden = true; more.replaceChildren(); row.replaceChildren();
-  if (!nightShowers.length) {
-    const q = document.createElement("strong"); q.className = "quiet";
-    q.textContent = showerCounts[""] ? "Sporadic meteors" : "No active showers";
-    row.append(q);
+  // A tie among single detections should not make one shower the headline.
+  const lead = nightShowers[0];
+  const quietNight = lead.count === 1 && showerCounts[""] > meteors.length / 2;
+  if (quietNight) {
+    const quiet = document.createElement("strong");
+    quiet.className = "quiet";
+    quiet.textContent = "Mostly sporadic";
+    row.append(quiet);
   } else {
-    row.append(showerTag(nightShowers[0], true));
-    const rest = nightShowers.slice(1);
-    if (rest.length) {
-      more.append(...rest.map((s) => showerTag(s)));
-      const t = document.createElement("button");
-      t.type = "button"; t.className = "tag more"; t.setAttribute("aria-controls", "shower-more"); t.setAttribute("aria-expanded", "false");
-      const label = () => t.textContent = more.hidden ? `+ ${rest.length} other shower${rest.length > 1 ? "s" : ""} ⌄` : "Show fewer ⌃";
-      t.onclick = () => {
-        const closing = !more.hidden, hadFocus = more.contains(document.activeElement);
-        if (closing && document.querySelector('#shower-more .tag[aria-expanded="true"]')) showShower(null);
-        more.hidden = closing; t.setAttribute("aria-expanded", String(!closing)); label();
-        if (hadFocus) t.focus();
-      };
-      label(); row.append(t, more);
-    }
+    row.append(showerTag(lead));
+  }
+  const rest = quietNight ? nightShowers : nightShowers.slice(1);
+  if (rest.length) {
+    more.append(...rest.map((s) => showerTag(s)));
+    const t = document.createElement("button");
+    t.type = "button"; t.className = "tag more"; t.setAttribute("aria-controls", "shower-more"); t.setAttribute("aria-expanded", "false");
+    const label = () => t.textContent = more.hidden ? `+ ${rest.length} ${quietNight ? "" : "other "}shower${rest.length > 1 ? "s" : ""} ⌄` : "Show fewer ⌃";
+    t.onclick = () => {
+      const closing = !more.hidden, hadFocus = more.contains(document.activeElement);
+      if (closing && document.querySelector('#shower-more .tag[aria-expanded="true"]')) showShower(null);
+      more.hidden = closing; t.setAttribute("aria-expanded", String(!closing)); label();
+      if (hadFocus) t.focus();
+    };
+    label(); row.append(t, more);
   }
   $("showers").hidden = false;
 }
@@ -694,7 +689,7 @@ function showShower(tag) {
 }
 // Name, status, dates, speed, tonight's count and a note, for a shower code.
 function showerInfoNodes(code) {
-  const s = nightShowers.find((x) => x.code === code), info = SHOWER_INFO[code];
+  const s = nightShowers.find((x) => x.code === code), info = NIGHT.date.startsWith("2026-12-") ? SHOWER_INFO[code] : null;
   const h = document.createElement("h3"); h.textContent = showerPlural(code);
   const out = [h];
   if (s) { const st = document.createElement("p"); st.className = "status"; st.textContent = s.peak ? "At peak tonight" : "Active tonight"; out.push(st); }
@@ -703,8 +698,8 @@ function showerInfoNodes(code) {
   const dl = document.createElement("dl");
   for (const [k, v] of rows) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
   const p = document.createElement("p");
-  p.textContent = info?.note ?? "Part of a known shower: dust that shares one parent comet or asteroid.";
-  out.push(dl, p);
+  out.push(dl);
+  if (info?.note) { p.textContent = info.note; out.push(p); }
   return out;
 }
 addEventListener("keydown", (e) => {
@@ -729,7 +724,9 @@ function jump(t) {
   showRecent(true);
 }
 
-const SHOWERS = { GEM: "Geminid", HYD: "Sigma Hydrid", MON: "Monocerotid", COM: "Comae Berenicid", "": "Not part of a known shower" };
+const SHOWERS = Object.fromEntries(Object.entries(NIGHT.showers).map(([code, name]) =>
+  [code, name.replace(/s$/, "")]));
+SHOWERS[""] = "Not part of a known shower";
 const COMPASS_SHORT = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
 const clockOptions = { timeZone: HERE.timeZone, hour: "numeric", minute: "2-digit" };
@@ -871,7 +868,7 @@ function showRecent(force = false) {
   feedRows.forEach((row, i) => row.render(ranked ? ranked[i] : meteors[next - 1 - i]));
 }
 const showerName = (m) => SHOWERS[m.shower] ?? m.shower + " shower";
-const showerPlural = (code) => SHOWERS[code] ? `${SHOWERS[code]}s` : `${code} shower`;
+const showerPlural = code => NIGHT.showers[code] ?? `${code} shower`;
 const whereInSky = ({ best }) =>
   `${Math.round(best.altitude)}° up in the ${COMPASS[Math.round((best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`;
 
@@ -935,11 +932,12 @@ function setPlaying(on) {
 }
 
 // Timeline: count meteors in 10-minute bins
-const bins = new Array((DAWN - DUSK) / 600).fill(0);
+const bins = new Array(Math.ceil((DAWN - DUSK) / 600)).fill(0);
 for (const m of meteors) bins[Math.min(bins.length - 1, Math.floor((m.t - DUSK) / 600))]++;
-const tallest = Math.max(...bins);
-for (const n of bins) {
+const tallest = Math.max(1, ...bins);
+for (const [i, n] of bins.entries()) {
   const bar = document.createElement("i");
+  bar.style.flexGrow = Math.min(600, DAWN - DUSK - i * 600);
   bar.style.height = `${100 * n / tallest}%`;
   $("bars").append(bar);
 }
@@ -1002,8 +1000,14 @@ track.onkeydown = (e) => {
   userTook();
   jump(Math.max(DUSK, Math.min(DAWN, Math.round(t / 60) * 60)));
 };
-for (const label of ["5 PM", "8:30", "Midnight", "3:30", "7 AM"]) {
-  const s = document.createElement("span"); s.textContent = label; $("hours").append(s);
+// Use the same elapsed-time scale for ticks, scrubbing and the playhead.
+for (let i = 0; i <= 4; i++) {
+  const tick = document.createElement("span");
+  const t = Math.round((DUSK + (DAWN - DUSK) * i / 4) / 60) * 60;
+  tick.textContent = timeText(t).replace(/\s+/g, " ");
+  if (i > 0 && i < 4) tick.textContent = tick.textContent.replace(/ [AP]M$/, "");
+  tick.style.left = (100 * (t - DUSK) / (DAWN - DUSK)) + "%";
+  $("hours").append(tick);
 }
 $("play").onclick = $("fs-play").onclick = () => { userTook(); setPlaying(!playing); };
 
@@ -1609,6 +1613,8 @@ const visibility = new IntersectionObserver(([entry]) => {
 visibility.observe(canvas);
 const watcher = new ResizeObserver(resize);
 watcher.observe(canvas);
+document.querySelector("main").hidden = false;
+$("night-status").hidden = true;
 resize();
 showTitleCard();
 setPlaying(playing);

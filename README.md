@@ -1,10 +1,24 @@
 # Meteor Replay
 
-A replay of the night of December 13, 2026, during the Geminid meteor shower, seen from Albuquerque. The page draws real meteors recorded by Global Meteor Network cameras onto an all-sky dome, a round view of the whole sky as if you were lying on your back looking straight up.
+Explore recorded meteors from Albuquerque, New Mexico. The default replay opens the December 2026 Geminids. The page draws real meteors recorded by Global Meteor Network cameras onto an all-sky dome, a round view of the whole sky as if you were lying on your back looking straight up.
 
 ## Preview
 
-To preview: double-click start.command (the first time, right-click it and choose Open if macOS warns), or run python3 serve.py in Terminal. It opens http://localhost:8000. Save any file and the page reloads by itself; untick Auto to use the Reload button instead. Press Ctrl+C or close the Terminal window to stop.
+To preview: double-click start.command (the first time, right-click it and choose Open if macOS warns), or run python3 serve.py in Terminal. It opens http://localhost:8000. Save any file and the page reloads by itself; untick Auto to refresh manually. Press Ctrl+C or close the Terminal window to stop.
+
+## Stage A · Three observing nights
+
+Use the local server, not file URLs. Append one of these queries to the preview address.
+
+- `?night=2026-01-22` — quiet winter night
+- `?night=2026-08-12` — Perseids
+- `?night=2026-12-13` — Geminids (default)
+
+Each key is the Albuquerque evening date. The timeline covers approximate sunset to sunrise. The public counts reflect local visibility and camera coverage.
+
+The checked-in JSON is ready to play. To rebuild, run `python3 trim.py` with Python 3.9+ and the system time zone database. The first build caches roughly 290 MB in a sibling folder named Meteor Replay cache. Use `--cache PATH` to choose a different location outside the site. A cached month is reused until manually replaced. Revised source files may change totals.
+
+The build reads [monthly GMN summaries](https://globalmeteornetwork.org/data/traj_summary_data/monthly/), removes duplicate IDs, and keeps trajectories with at least two path samples above the local horizon. The viewer applies the brightness limit. Shower names use the [IAU Meteor Data Center](https://iaumdc.astro.sk/downloads). Times use the [NOAA solar approximation](https://gml.noaa.gov/grad/solcalc/solareqns.PDF).
 
 ## Data credit
 

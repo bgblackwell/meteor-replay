@@ -412,3 +412,13 @@ body.full.display-open #details { visibility: hidden; }
 #app-links a, #app-links button { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
 #app-links a { text-decoration: none; color: var(--pink); gap: 4px; text-underline-offset: 3px; }
 #app-links a span:first-child { text-decoration: underline; }
+
+main[hidden] { display: none; }
+#night-status { margin: 30vh auto; max-width: 34em; text-align: center; padding: 20px; }
+#hours { position: relative; height: 1.5em; font-variant-numeric: tabular-nums; }
+#hours span { position: absolute; white-space: nowrap; transform: translateX(-50%); }
+#hours span:first-child { transform: none; }
+#hours span:last-child { transform: translateX(-100%); }
+@media (max-width: 370px), (max-height: 500px) {
+  #hours span:nth-child(even) { display: none; }
+}

@@ -28,14 +28,24 @@ python3 serve.py            # then open http://localhost:8000
 | index.html | The page: sky, header, timeline, controls, meteor panel, About dialog |
 | style.css | All styling, including the phone layout |
 | sky.js | All behaviour: sky drawing, playback, picking, panel, replay, zoom |
-| night.js | The data: 17,151 meteors recorded worldwide that night (about 3.8 MB) |
+| night.js | Date validation, night loading and failure messages |
 | stars.js | 5,044 stars and 89 constellation figures |
 | serve.py, start.command | Local preview server (not used by the live site) |
-| stars.py, trim.py | Scripts that built stars.js and night.js from raw data |
+| stars.py, trim.py | Build stars.js and the yearly index and nightly files in nights/ |
 
 ## What the app is
 
-A replay of the night of December 13–14, 2026 (the Geminid meteor shower peak) as seen from Albuquerque, NM (35.08° N, 106.65° W, 1.6 km up, time zone America/Denver, MST). Every streak is a real meteor recorded by Global Meteor Network cameras, drawn where an observer on the ground would have seen it. The night runs from 5:00 PM to 7:00 AM local time. Of the 17,151 recorded meteors, 5,398 were above Albuquerque's horizon and bright enough to show (magnitude 5.5 or brighter as seen from there).
+Stage A is local only. Use the local server and check the evening date in Albuquerque even when the device is in another time zone. The default is December 13. The figures below apply to this snapshot of the monthly files.
+
+| Query | Local start and end | Bars | Visible |
+| --- | --- | --- | --- |
+| ?night=2026-01-22 | 5:24 PM – 7:11 AM MST | 83 | 63 |
+| ?night=2026-08-12 | 8:00 PM – 6:24 AM MDT | 63 | 534 |
+| ?night=2026-12-13 | 4:56 PM – 7:07 AM MST | 86 | 5,449 |
+
+Check Back and Forward, replay and Return on each date. Verify that 2026-02-30 is invalid, 2026-01-21 is outside this preview and a future night is pending. A failed JSON request should show a connection message without silently substituting another night.
+
+For the frozen Beta 1 control, run `python3 trim.py --beta1-fixture /tmp/meteor-beta1.json` in a clone containing the beta-1 tag. Override the December JSON request in a test browser with this file. Expect 6,942 above the horizon, 5,398 visible, 84 ten-minute bins, and identical event IDs and rankings to beta-1. The revised monthly source alone changes the visible count to 5,449 even at fixed bounds.
 
 Data sources:
 - Meteors: Global Meteor Network, CC BY 4.0.
@@ -46,25 +56,15 @@ Data sources:
 
 ### Header
 - The "METEOR REPLAY" logo, then the date "December 13–14, 2026" as the main heading, then "Albuquerque, NM".
-- Shower tags: "✦ Geminids at peak" first, then "+ 3 other showers ⌄". That reveals Monocerotids, Sigma Hydrids and Comae Berenicids, and changes to "Show fewer ⌃".
-- Clicking a tag opens a card under the tags: name, "At peak tonight" (Geminids only), active dates, peak date, speed, tonight's recorded count, and a one-line note. Clicking the same tag again or pressing Esc closes it.
-- Expected card values:
-
-| Shower | Active | Peak | Speed |
-|---|---|---|---|
-| Geminids | Dec 1 – Dec 24 | Dec 14 | 34 km/s |
-| Monocerotids | Nov 23 – Dec 24 | Dec 10 | 41 km/s |
-| Sigma Hydrids | Nov 22 – Dec 31 | Dec 7 | 58 km/s |
-| Comae Berenicids | Dec 5 – Feb 4 | Dec 19 | 63 km/s |
-
-- Tonight's recorded counts in those cards: Geminids 4,561, Monocerotids 30, Comae Berenicids 29, Sigma Hydrids 29.
+- December shows the Geminids at peak. August shows 380 Perseids without claiming a peak. January leads with Mostly sporadic. Expand to inspect minor showers, check the counts and close cards using Escape.
+- Shower names come from the IAU Meteor Data Center. Use the supplied code when no name is available.
 
 ### Time row and timeline
-- "Local time · MST" with a clock showing seconds (for example 10:00:00 PM). "Meteors so far" shows the count of meteors up to the clock time, then " / 5,398".
-- The bar chart has one bar per 10 minutes, 84 bars from 5 PM to 7 AM. Bars already played are coral.
+- "Local time · MST" with a clock showing seconds (for example 10:00:00 PM). "Meteors so far" shows the count of meteors up to the clock time, then " / 5,449".
+- The bar chart has one bar per 10 minutes, with a proportional final bar when sunrise falls partway through a bin. Bars already played are coral.
 - Hovering the chart shows a time label that snaps to the minute. Clicking or dragging jumps there.
-- With the chart focused: Left/Right or Down/Up move 1 minute; with Shift, 10 minutes; Page Up/Page Down move 1 hour; Home goes to 5 PM; End goes to 7 AM.
-- Play/Pause button. Speeds: Real time (1x), 60x (the default) and 300x. Playback stops at 7 AM. Pressing Play there starts again from 5 PM.
+- With the chart focused: Left/Right or Down/Up move 1 minute; with Shift, 10 minutes; Page Up/Page Down move 1 hour; Home goes to sunset and End goes to sunrise.
+- Play/Pause button. Speeds: Real time (1x), 60x (the default) and 300x. Playback stops at sunrise. Pressing Play there starts again from sunset.
 - The page starts at 10:00 PM, playing at 60x. It starts paused if the device asks for reduced motion.
 
 ### Sky
@@ -82,7 +82,7 @@ Data sources:
 - Longest ranks the whole night by recorded duration. Expect 4.11, 3.48, 3.22, 2.76 and 2.60 seconds. Check that switching back to Brightest restores magnitude units.
 - Select the fourth Longest row (7:21:29 PM). Only that row should have a coral border. Switch to Brightest and back, then close details. Check that the highlight clears. In Recent, the selection should follow its meteor until it leaves the list.
 - With the keyboard, open a row with Enter. Focus should move to Close. Escape returns to the matching row or the active list tab if the meteor has left the list.
-- At 5 PM Recent is empty. Brightest and Longest still show all five. Switching lists must not change time or pause playback.
+- At sunset Recent is empty. Brightest and Longest still show all five. Switching lists must not change time or pause playback.
 
 ### Meteor panel
 Opens when a meteor is picked from the sky, a trail or any of the three lists. On phones it slides up from the bottom. In full screen on a computer it floats over the sky on the right.
@@ -144,7 +144,7 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 
 ## Things you can check against numbers
 
-- Counts: "Meteors so far" at 7 AM must read 5,398 / 5,398. At any time it must equal the number of meteors whose time is at or before the clock. That stays true after jumping backwards.
+- Counts: "Meteors so far" at sunrise on the default night must read 5,449 / 5,449. At any time it must equal the number of meteors whose time is at or before the clock. That stays true after jumping backwards.
 - Timeline: the bar heights are the counts per 10 minutes. They rise through the evening as the Geminid radiant climbs and stay high through the small hours.
 - Geminid geometry: Geminid streaks, traced backwards, should point to a radiant near the star Castor in Gemini (about RA 7h28m, Dec +33°). It rises in the northeast in the early evening and is near overhead around 2 AM. Turn on Constellations to see Gemini.
 - Star positions: compare the sky with any planetarium (Stellarium, for example) set to Albuquerque, 35.08° N 106.65° W, at the same local time. Bright stars should agree to within about half a degree. The app leaves out atmospheric refraction, so stars near the horizon will sit slightly low.
@@ -160,7 +160,7 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 5. Phone layout: no sideways scrolling at 320 px or 390 px wide. The sky must not overlap the title.
 
 6. On a phone, swipe vertically over the unzoomed sky outside full screen. The page should scroll. Pinch to zoom, then drag to pan. Swipe through Recent meteors without selecting a row, then tap a row to open it.
-7. In portrait the header, sky, timeline and play controls should fit the first screen with the default tags collapsed. Zoom is in Display. Check a 390 × 664 portrait and 740 × 360 landscape viewport. Let playback end naturally and verify the clock stops at exactly 7:00:00 AM.
+7. In portrait the header, sky, timeline and play controls should fit the first screen with the default tags collapsed. Zoom is in Display. Check a 390 × 664 portrait and 740 × 360 landscape viewport. Let playback end naturally and verify the clock stops at the selected sunrise time.
 8. In landscape full screen at 844 × 390, replay the 12:17:24 AM Geminid. The whole streak should appear to the left of the inspector. Rotate during replay, repeat, and check Return to previous view.
 9. At 740 × 360 in full screen, expand both Display help notes. Scroll within the menu and tap Vivid colors. When paused, Display toggles should still redraw the sky.
 
@@ -172,9 +172,9 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 
 ## Known limits
 
-- One night and one place only for now. The date and place heading is built so it can change later.
+- Three nights in Albuquerque. No calendar yet.
 - Brightness, mass and orbit come from the network's measurements and estimates. Mass in particular is a rough estimate from the light given off.
-- Shower tags come from a small built-in table (four showers). Meteors from other minor showers show their catalog code (for example "JLL shower").
+- Detailed shower facts are limited to four December showers.
 - Modeled trains are statistical, not observed.
 - No refraction is applied to stars or meteors.
 - In a background tab or a hidden window, browsers slow animation down a lot. Test with the page visible.
