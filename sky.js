@@ -616,11 +616,13 @@ const SHOWER_INFO = {
 };
 const monthDay = (md) => { const [m, d] = md.split("-").map(Number);
   return `${new Date(Date.UTC(2000, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })} ${d}`; };
-// Tags describe observed events. Only the December 2026 calendar has peak data.
+// Albuquerque evening dates with a sourced peak. Never infer a peak from counts.
+// IMO 2026 calendar p. 11: Aug 13 02–04 UTC = Aug 12 20–22 MDT.
+const peakNights = { PER: "2026-08-12", GEM: "2026-12-13" };
 function observedShowers() {
   return Object.keys(showerCounts).filter(Boolean).map(code => ({
     code, name: showerPlural(code), count: showerCounts[code],
-    peak: code === "GEM" && NIGHT.date === "2026-12-13"
+    peak: peakNights[code] === NIGHT.date
   })).sort((a, b) => b.peak - a.peak || b.count - a.count || a.name.localeCompare(b.name));
 }
 
@@ -628,7 +630,7 @@ let showerCounts = {}, nightShowers = [];
 function showerTag(s) {
   const b = document.createElement("button");
   b.type = "button"; b.className = s.peak ? "tag peak" : "tag"; b.dataset.shower = s.code;
-  b.textContent = s.peak ? `✦ ${s.name} at peak` : `${s.name} · ${s.count.toLocaleString()}`;
+  b.textContent = s.peak ? `✦ ${s.name} at peak` : `${s.name} active`;
   b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "shower-info");
   b.onclick = () => showShower(b.getAttribute("aria-expanded") === "true" ? null : b);
   return b;
