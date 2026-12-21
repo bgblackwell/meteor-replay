@@ -412,3 +412,15 @@ body.full.display-open #details { visibility: hidden; }
 #app-links a, #app-links button { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
 #app-links a { text-decoration: none; color: var(--pink); gap: 4px; text-underline-offset: 3px; }
 #app-links a span:first-child { text-decoration: underline; }
+
+/* Keep the clock and Exit in place while the desktop sky is idle. */
+#dome.full:not(.compact-bar).resting :is(#fs-play, #fs-speeds, #menu-button, #zoom) {
+  opacity: 0;
+  pointer-events: none;
+}
+#dome.full:not(.compact-bar).resting #fs-clock { color: var(--soft); }
+@media (prefers-reduced-motion: no-preference) {
+  #dome.full:not(.compact-bar) :is(#fs-play, #fs-speeds, #menu-button, #zoom) {
+    transition: opacity 180ms ease;
+  }
+}
