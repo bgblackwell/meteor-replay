@@ -4,8 +4,8 @@ This file is for a tester who has never seen the app. It says where the app is, 
 
 ## Where it is
 
-- Live site: https://bgblackwell.github.io/meteor-visualizer/
-- Code (public, read-only for testers): https://github.com/bgblackwell/meteor-visualizer
+- Live site: https://bgblackwell.github.io/meteor-replay/
+- Code (public, read-only for testers): https://github.com/bgblackwell/meteor-replay
 - No accounts, passwords or keys are needed. Everything is public and runs in the browser.
 - Testers should not push to the repository. Report problems instead (template at the end).
 
@@ -14,8 +14,8 @@ This file is for a tester who has never seen the app. It says where the app is, 
 Needs Python 3 and nothing else.
 
 ```
-git clone https://github.com/bgblackwell/meteor-visualizer.git
-cd meteor-visualizer
+git clone https://github.com/bgblackwell/meteor-replay.git
+cd meteor-replay
 python3 serve.py            # then open http://localhost:8000
 ```
 
