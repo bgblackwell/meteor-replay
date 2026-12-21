@@ -85,13 +85,14 @@ function validateNight(data, key) {
   } catch { fail(error); }
 })();
 
-// Shower peaks and fireball markers come from each year's index (see trim.py PEAKS and
-// FIREBALL). The Featured tab reads nights/featured.json.
+// Shower peaks and fireball markers come from each year's index (trim.py SHOWER_PEAKS and
+// FIREBALL). One marker per evening: a shower peak wins over a fireball.
+// The Featured tab lists the dates in nights/featured.json.
 function eventsOf(index) {
   const out = {};
-  for (const [key, name] of Object.entries(index.peaks)) (out[key] ??= []).push([name, "peak"]);
   for (const [key, n] of Object.entries(index.nights))
-    if (n.fireball) (out[key] ??= []).push(["Fireball", "fire", n.brightest, n.fireball]);
+    if (n.fireball) out[key] = ["Fireball", "fire", n.brightest, n.fireball];
+  for (const [key, name] of Object.entries(index.peaks)) out[key] = [name, "peak"];
   return out;
 }
 
@@ -160,8 +161,8 @@ function setupCalendar(years, initialIndex, read) {
     selectedDate = null;
     for (const b of grid.querySelectorAll("[data-key]")) b.setAttribute("aria-pressed", "false");
     const peaks = [...new Set(Object.entries(events)
-      .filter(([key]) => key.startsWith(monthKey + "-"))
-      .flatMap(([, list]) => list.filter(e => e[1] === "peak").map(e => e[0])))];
+      .filter(([key, event]) => key.startsWith(monthKey + "-") && event[1] === "peak")
+      .map(([, event]) => event[0]))];
     const title = document.createElement("h3");
     title.textContent = month.textContent + " " + year.textContent;
     list.replaceChildren(title);
@@ -178,12 +179,12 @@ function setupCalendar(years, initialIndex, read) {
     for (const b of grid.querySelectorAll("[data-key]")) {
       b.setAttribute("aria-pressed", String(b.dataset.key === key));
     }
-    const dayEvents = events[key] || [];
+    const event = events[key];
     const date = new Date(key + "T12:00:00Z");
     const title = document.createElement("h3"), details = document.createElement("p");
     title.textContent = nightText(+date, +date + 86400000, "UTC");
     list.replaceChildren(title);
-    for (const event of dayEvents) {
+    if (event) {
       const highlight = document.createElement("div");
       highlight.className = "night-highlight";
       highlight.textContent = eventLabel(event);
@@ -220,10 +221,10 @@ function setupCalendar(years, initialIndex, read) {
       yearIndex = await index(yr);
       if (featured && !picks) {
         const loaded = await read("featured");
-        if (!Array.isArray(loaded) || !loaded.every(p => Array.isArray(p) && p.length === 2 &&
-            validNightKey(p[0]) && typeof p[1] === "string" && p[1])) throw Error("Invalid featured list");
+        if (!Array.isArray(loaded) || !loaded.every(validNightKey)) throw Error("Invalid featured list");
         picks = loaded;
       }
+      if (featured) for (const y of new Set(picks.map(key => key.slice(0, 4)))) await index(y);
     } catch {
       if (token !== revision) return;
       list.textContent = "Couldn’t load nights. Reopen the calendar to retry.";
@@ -241,9 +242,9 @@ function setupCalendar(years, initialIndex, read) {
       }
       for (let i = 0; i < start.getUTCDay(); i++) grid.append(document.createElement("span"));
       for (let i = 1; i <= length; i++) {
-        const key = prefix + String(i).padStart(2, "0"), dayEvents = events[key] || [];
+        const key = prefix + String(i).padStart(2, "0"), event = events[key];
         const b = document.createElement("button"), playable = available.has(key);
-        b.textContent = i; b.disabled = !playable && !dayEvents.length;
+        b.textContent = i; b.disabled = !playable && !event;
         if (!b.disabled) {
           b.dataset.key = key;
           b.classList.toggle("playable", playable);
@@ -252,12 +253,12 @@ function setupCalendar(years, initialIndex, read) {
             else preview(key, playable);
           };
         }
-        if (dayEvents.length) {
+        if (event) {
           const symbol = document.createElement("i");
-          symbol.textContent = [...new Set(dayEvents.map(e => mark(e[1])))].join("");
+          symbol.textContent = mark(event[1]);
           b.append(symbol);
         }
-        b.setAttribute("aria-label", [format(key), yr, ...dayEvents.map(eventLabel),
+        b.setAttribute("aria-label", [format(key), yr, event && eventLabel(event),
           playable ? "Preview replay" : "No replay"].filter(Boolean).join(", "));
         grid.append(b);
       }
@@ -265,10 +266,12 @@ function setupCalendar(years, initialIndex, read) {
       else monthSummary();
       return;
     }
-    for (const [key, label] of picks) {
+    for (const key of picks) {
+      const yearIndex = cache.get(key.slice(0, 4)), event = eventsOf(yearIndex)[key];
+      if (!Object.hasOwn(yearIndex.nights, key) || !event) continue;
       const row = document.createElement("button");
       row.className = "archive-event";
-      for (const text of [format(key) + ", " + key.slice(0, 4), label, key === current ? "Viewing" : "›"]) {
+      for (const text of [format(key), eventLabel(event), key === current ? "Viewing" : "›"]) {
         const span = document.createElement("span"); span.textContent = text; row.append(span);
       }
       row.classList.toggle("viewing", key === current);

@@ -331,19 +331,11 @@ def peaks(year):
     return dict(sorted(found.items()))
 
 
-# Hand-picked for the Featured tab. Short labels; every date must be built.
-# {meteors} and {brightest} are filled in from the data at each build.
+# Hand-picked for the Featured tab, in date order. Every date must be built and have a
+# calendar marker; the calendar labels each one from its marker.
 FEATURED = [
-    ("2026-12-13", "Geminids peak · {meteors} meteors"),
-    ("2026-12-15", "Brightest fireball · {brightest}"),
-    ("2026-12-17", "Fireball · {brightest}"),
-    ("2026-11-09", "Predawn fireball · {brightest}"),
-    ("2026-12-09", "Fireball near Gallup · {brightest}"),
-    ("2025-12-13", "Geminids peak · {meteors} meteors"),
-    ("2025-08-11", "Perseids peak · {meteors} meteors"),
-    ("2025-01-02", "Quadrantids · {meteors} meteors"),
-    ("2025-04-21", "Lyrids · {meteors} meteors"),
-    ("2025-05-04", "2025’s brightest · {brightest}"),
+    "2025-01-02", "2025-04-21", "2025-05-04", "2025-08-11", "2025-12-13",
+    "2026-11-09", "2026-12-09", "2026-12-13", "2026-12-15", "2026-12-17",
 ]
 
 # Column numbers in the raw file, counting from 0.
@@ -428,12 +420,13 @@ def write_indexes(folder):
         write(folder / (year + ".json"), dict(nights=nights, peaks=peaks(int(year))))
     write(folder / "years.json", sorted(years))
     built = {k for nights in years.values() for k in nights}
-    every = {k: n for nights in years.values() for k, n in nights.items()}
-    picks = [[k, label.format(meteors=f"{every[k]['meteors']:,}",
-                              brightest=f"{every[k]['brightest']:+.1f}".replace("-", "−"))]
-             for k, label in FEATURED if k in built]
-    if folder.resolve() == (ROOT / "nights").resolve() and len(picks) != len(FEATURED):
-        raise ValueError("Featured night not built: " + str({k for k, _ in FEATURED} - built))
+    picks = [k for k in FEATURED if k in built]
+    if folder.resolve() == (ROOT / "nights").resolve():
+        marked = {k for y, nights in years.items() for k, n in nights.items()
+                  if "fireball" in n or k in peaks(int(y))}
+        if set(FEATURED) - built or set(FEATURED) - marked:
+            raise ValueError("Featured night not built or unmarked: "
+                             + str(set(FEATURED) - (built & marked)))
     write(folder / "featured.json", picks)
     return years
 
