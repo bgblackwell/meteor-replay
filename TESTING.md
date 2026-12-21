@@ -207,3 +207,7 @@ Window size or phone model:
 Console errors (if you can see them):
 Screenshot or screen recording:
 ```
+
+### Mobile scrolling regression
+
+On iPhone Safari, run at 300× during a busy period. In portrait and landscape, swipe starting on a Recent row and let the scroll coast. Rows should hold still within the list, then catch up after scrolling stops. Playback should continue. Tap a row and verify the selected time matches. Repeat with Brightest. In landscape the sky should stay fixed as the controls scroll, with no flashes. Rotate back and check full screen and exit.

@@ -348,12 +348,18 @@ function resize() {
   // The dome stays circular even when the canvas fills a rectangular pane.
   sizeW = canvas.clientWidth; sizeH = canvas.clientHeight || sizeW;
   baseR = Math.max(1, Math.min(sizeW, sizeH) / 2 - 24);  // never zero or less, even mid-layout
-  canvas.width = sizeW * dpr; canvas.height = sizeH * dpr;
+  // Assigning either dimension clears the bitmap, even at the same size.
+  const w = Math.round(sizeW * dpr), h = Math.round(sizeH * dpr);
+  if (canvas.width !== w) canvas.width = w;
+  if (canvas.height !== h) canvas.height = h;
   if (replay && replay.phase !== "framing") {
     const view = framing(replay.m);
     zoom = view.zoom; panX = view.panX; panY = view.panY;
   }
   applyView();
+  // ResizeObserver runs after animation callbacks. Paint before this frame is presented.
+  drawSky();
+  redraw = false;
 }
 
 // Zooming makes the dome bigger, not the dots: stars and meteors stay the same size on screen,
@@ -592,8 +598,8 @@ function nightText(fromMs, toMs, timeZone) {
   return `${a.month} ${a.day}, ${a.year}`;
 }
 // "MST" or "MDT", from the moment itself, so daylight saving changes are handled.
-const zoneAbbr = (ms) => new Intl.DateTimeFormat("en-US", { timeZone: HERE.timeZone, timeZoneName: "short" })
-  .formatToParts(ms).find((p) => p.type === "timeZoneName")?.value ?? "";
+const zoneFormat = new Intl.DateTimeFormat("en-US", { timeZone: HERE.timeZone, timeZoneName: "short" });
+const zoneAbbr = (ms) => zoneFormat.formatToParts(ms).find((p) => p.type === "timeZoneName")?.value ?? "";
 
 // Shower facts, from the American Meteor Society's December 2026 activity outlooks:
 // active dates and date of maximum (month-day), entry speed, and a short note. Order is the
@@ -720,14 +726,24 @@ function jump(t) {
   redraw = true;
   now = t; next = firstAfter(t); latest = meteors[next - 1] || null; live = [];
   showText();
+  showRecent(true);
 }
 
 const SHOWERS = { GEM: "Geminid", HYD: "Sigma Hydrid", MON: "Monocerotid", COM: "Comae Berenicid", "": "Not part of a known shower" };
 const COMPASS_SHORT = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
-const timeText = (t, parts) => new Date(START + t * 1000)
-  .toLocaleTimeString("en-US", { timeZone: HERE.timeZone, hour: "numeric", minute: "2-digit", ...parts });
-const clockText = (t) => timeText(t, { second: "2-digit" });
+const clockOptions = { timeZone: HERE.timeZone, hour: "numeric", minute: "2-digit" };
+const minuteFormat = new Intl.DateTimeFormat("en-US", clockOptions);
+const secondFormat = new Intl.DateTimeFormat("en-US", { ...clockOptions, second: "2-digit" });
+const timeText = t => minuteFormat.format(START + t * 1000);
+const clockText = t => secondFormat.format(START + t * 1000).replace(/\s+/g, " ");
+const clockDigits = document.createTextNode(""), meridiem = document.createElement("small");
+$("clock").replaceChildren(clockDigits, meridiem);
+$("count-total").textContent = ` / ${meteors.length.toLocaleString()}`;
+let priorBin = -1;
+function setText(el, value) {
+  if (el.textContent !== value) el.textContent = value;
+}
 
 function showText() {
   const clock = clockText(now);
@@ -735,24 +751,36 @@ function showText() {
   if ($("clock").dataset.t !== clock) {
     $("fs-clock").textContent = clock;
     $("clock").dataset.t = clock;
-    $("clock").replaceChildren(`${hms} `, Object.assign(document.createElement("small"), { textContent: ampm || "" }));
+    clockDigits.data = hms + " ";
+    setText(meridiem, ampm || "");
   }
-  $("tz").textContent = zoneAbbr(START + now * 1000);
-  $("count-now").textContent = next.toLocaleString();
-  $("count-total").textContent = ` / ${meteors.length.toLocaleString()}`;
+  setText($("tz"), zoneAbbr(START + now * 1000));
+  setText($("count-now"), next.toLocaleString());
   const track = $("track");
   track.setAttribute("aria-valuenow", Math.round(now));
-  track.setAttribute("aria-valuetext", clockText(now));
+  track.setAttribute("aria-valuetext", clock);
   $("playhead").style.left = `${100 * (now - DUSK) / (DAWN - DUSK)}%`;
-  const done = (now - DUSK) / 600;
-  [...$("bars").children].forEach((b, i) => b.classList.toggle("past", i < done));
+  const done = Math.ceil((now - DUSK) / 600);
+  if (done !== priorBin) {
+    [...$("bars").children].forEach((b, i) => b.classList.toggle("past", i < done));
+    priorBin = done;
+  }
   showRecent();
 }
 
 // Rank once, by local peak magnitude. Never reorder the chronological data.
 const highlights = meteors.filter(m => Number.isFinite(m.best.mag))
   .sort((a,b) => a.best.mag - b.best.mag || a.t - b.t).slice(0, 5);
-let brightest = false, recentIds = null;
+let brightest = false, renderedFeed = null;
+let scrolling = false, scrollTimer, rowTouch;
+// A scroll, including its momentum, holds only the list. The sky and clock keep running.
+function holdRows() {
+  scrolling = true;
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => { scrolling = false; showRecent(); }, 160);
+}
+window.addEventListener("scroll", holdRows, { passive: true });
+$("panel").addEventListener("scroll", holdRows, { passive: true });
 function showFeed(ranked) {
   brightest = ranked;
   $("recent-mode").setAttribute("aria-pressed", !ranked);
@@ -760,45 +788,64 @@ function showFeed(ranked) {
   $("latest").setAttribute("aria-label", ranked ? "Brightest meteors" : "Recent meteors");
   $("rank-note").hidden = !ranked;
   foldFeed(false);
-  showRecent();
 }
 function foldFeed(folded) {
   $("latest").hidden = folded;
+  if (!folded) showRecent(true);
   $("fold").setAttribute("aria-expanded", !folded);
   $("fold").setAttribute("aria-label", (folded ? "Expand" : "Collapse") + " meteor list");
 }
 $("recent-mode").onclick = () => showFeed(false);
 $("bright-mode").onclick = () => showFeed(true);
 $("fold").onclick = () => foldFeed(!$("latest").hidden);
-function showRecent() {
-  const list = brightest ? highlights : meteors.slice(Math.max(0, next - 5), next).reverse();
-  const ids = (brightest ? "b" : "r") + list.map(m => m.id).join();
-  if (ids === recentIds) return;
-  recentIds = ids;
-  if (!list.length) return void $("recent").replaceChildren(Object.assign(document.createElement("li"), { textContent: "None yet tonight." }));
-  $("recent").replaceChildren(...list.map((m) => {
-    const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button";
+// Reuse five physical rows. Never detach the element under a finger or keyboard focus.
+const emptyRow = document.createElement("li");
+emptyRow.textContent = "None yet tonight.";
+$("recent").append(emptyRow);
+const feedRows = Array.from({ length: 5 }, () => {
+  const li = document.createElement("li"), b = document.createElement("button");
+  b.type = "button";
+  const cells = Array.from({ length: 6 }, () => {
+    const cell = document.createElement("span");
+    b.append(cell);
+    return cell;
+  });
+  li.append(b);
+  $("recent").append(li);
+  let event;
+  b.onpointerdown = e => {
+    if (e.pointerType !== "touch") return select(event);
+    rowTouch = { id: e.pointerId, x: e.clientX, y: e.clientY, meteor: event };
+  };
+  b.onpointerup = b.onpointercancel = e => {
+    if (rowTouch?.id !== e.pointerId) return;
+    const start = rowTouch;
+    rowTouch = null;
+    if (e.type === "pointerup" && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 10) select(start.meteor);
+    showRecent();
+  };
+  b.onclick = e => { if (e.detail === 0) select(event); };
+  return m => {
+    li.hidden = !m;
+    if (event === m) return;
+    event = m;
+    if (!m) return;
     const mag = Number.isFinite(m.best.mag) ? signed(m.best.mag) + " mag" : "—";
-    const cells = [clockText(m.t), m.shower === "" ? "Sporadic" : showerName(m),
+    const time = clockText(m.t);
+    const values = [time, m.shower === "" ? "Sporadic" : showerName(m),
       `${Math.round(m.best.altitude)}° ${COMPASS_SHORT[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`,
       `${Math.round(m.speed)} km/s`, mag, "›"];
-    b.append(...cells.map((text) => Object.assign(document.createElement("span"), { textContent: text })));
-    b.setAttribute("aria-label", `${clockText(m.t)}, ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s, ${mag}. Explore`);
-    b.onpointerdown = (e) => {
-      if (e.pointerType !== "touch") return select(m);
-      // Capture on the stable list. Its rows may be replaced between touch down and up.
-      const list = $("recent");
-      try { list.setPointerCapture(e.pointerId); } catch { return; }
-      list.onlostpointercapture = () => { list.onpointerup = null; };
-      list.onpointerup = (up) => {
-        if (up.pointerId === e.pointerId && Math.hypot(up.clientX - e.clientX, up.clientY - e.clientY) < 10) select(m);
-      };
-    };
-    b.onclick = (e) => { if (e.detail === 0) select(m); };  // keyboard: Enter or Space
-    li.append(b);
-    return li;
-  }));
+    values.forEach((value, i) => setText(cells[i], value));
+    b.setAttribute("aria-label", `${time}, ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s, ${mag}. Explore`);
+  };
+});
+function showRecent(force = false) {
+  if ($("latest").hidden || rowTouch || (scrolling && !force)) return;
+  const key = brightest ? "brightest" : next;
+  if (renderedFeed === key) return;
+  renderedFeed = key;
+  emptyRow.hidden = brightest || next > 0;
+  feedRows.forEach((render, i) => render(brightest ? highlights[i] : meteors[next - 1 - i]));
 }
 const showerName = (m) => SHOWERS[m.shower] ?? m.shower + " shower";
 const showerPlural = (code) => SHOWERS[code] ? `${SHOWERS[code]}s` : `${code} shower`;
@@ -823,12 +870,17 @@ function frame(ms) {
       latest = m;
       live.push({ m, age: 0 });
     }
+    if (gone.length && gone[0].until <= ms) gone = gone.filter(g => g.until > ms);
     for (const x of live) if (x.age >= x.m.out) gone.push({ m: x.m, until: performance.now() + GRACE_MS });
     live = live.filter((x) => x.age < x.m.out);
     if (replay?.phase === "playing" && now >= replay.endAt) replayDone();
     if (now >= DAWN) { now = DAWN; setPlaying(false); }
     if (playing && ms - textAt > 120) { showText(); textAt = ms; }
   }
+  if (skyVisible) drawSky();
+}
+
+function drawSky() {
   drawDome();
   skyFlash();
   const sidereal = siderealTime(START + now * 1000);  // where the turning sky is at the clock time
@@ -853,7 +905,7 @@ function setSpeed(value) {
 }
 function setPlaying(on) {
   if (on && now >= DAWN) jump(DUSK);
-  if (!on) showText();
+  if (!on) { showText(); showRecent(true); }
   playing = on;
   $("fs-play").classList.toggle("running", on);
   $("play").textContent = $("fs-play").textContent = on ? "Pause" : "Play";
@@ -943,7 +995,7 @@ for (const surface of [canvas, $("recent")]) {
 // A button can light up on touchstart without the browser sending a click.
 // Handle a completed one-finger tap at release, while user activation is still
 // available for fullscreen. Cancel the compatibility click, not scrolling.
-// Recent rows have their own capture logic because they change under the finger.
+// Recent rows handle their own touch release and keep the pressed meteor stable.
 let buttonTap = null;
 document.addEventListener("touchstart", (e) => {
   buttonTap = null;
@@ -1514,6 +1566,12 @@ shortScreen.addEventListener("change", syncToolbar);
 phone.addEventListener("change", () => { syncToolbar(); showReplayButtons(); });
 syncToolbar();
 if (matchMedia("(pointer: coarse)").matches) $("sky-hint").textContent = "Tap a streak to explore it.";
+let skyVisible = true;
+const visibility = new IntersectionObserver(([entry]) => {
+  skyVisible = entry.isIntersecting;
+  if (skyVisible) redraw = true;
+}, { rootMargin: "64px" });
+visibility.observe(canvas);
 const watcher = new ResizeObserver(resize);
 watcher.observe(canvas);
 resize();
