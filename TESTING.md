@@ -215,3 +215,9 @@ Screenshot or screen recording:
 ### Mobile scrolling regression
 
 On iPhone Safari, run at 300× during a busy period. In portrait and landscape, swipe starting on a Recent row and let the scroll coast. Rows should hold still within the list, then catch up after scrolling stops. Playback should continue. Tap a row and verify the selected time matches. Repeat with Brightest. In landscape the sky should stay fixed as the controls scroll, with no flashes. Rotate back and check full screen and exit.
+
+### Consistency review before handoff
+
+- Compare additions with the closest established example. Check the normal flow, alternate entry points, wording, typography, spacing, interaction states, dismissal and focus return. Inspect rendered examples on desktop, portrait and short landscape before requesting design feedback.
+- For shower cards, use Geminids as the reference. Compare the header tag and the meteor inspector’s shower chip for each observed shower. On phones expand the inspector first. Verify matching title, status, Active, Peak, Speed, Tonight, explanatory note and visual styling. Check the narrowest screen for wrapping.
+- August 12 should show Perseids, At peak tonight, Jul 17 – Aug 24, Aug 13, 59 km/s and 380 recorded on this snapshot. Minor streams may show approximate values or “Not listed” where unsourced. Confirm that selecting a different meteor does not leave a previous shower’s details visible.

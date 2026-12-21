@@ -54,12 +54,7 @@ header p, details p { color: var(--soft); }
 @media (pointer: coarse) { .tag { min-height: 44px; } }
 .quiet { font-weight: 500; color: #edf4f1; }
 .quiet::before { content: "✦"; color: #ff8b89; margin-right: 8px; }
-#shower-info { margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: #122126; font-size: 14px; line-height: 1.45; color: #a6b9b9; }
-#shower-info h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: #edf4f1; }
-#shower-info .status { margin: -2px 0 6px; color: #ff8b89; font-size: 12px; font-weight: 600; }
-#shower-info dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 0 0 6px; }
-#shower-info dd { margin: 0; font-weight: 600; color: #edf4f1; }
-#shower-info p { margin: 0; }
+#shower-info { margin-top: 8px; }
 #sky-hint { position: absolute; left: 0; top: 0; margin: 0; font-size: 13px; color: var(--soft); opacity: .8; pointer-events: none; }
 #dome.full #sky-hint { display: none; }
 #now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 14px; padding-top: 18px; border-top: 1px solid #29393d; }
@@ -136,10 +131,10 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 .shower-box { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #122126; font-size: 14px; line-height: 1.45; color: #a6b9b9; }
 .shower-box h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: #edf4f1; }
 .shower-box .status { margin: -2px 0 6px; color: #ff8b89; font-size: 12px; font-weight: 600; }
-.shower-box dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 0 0 6px; }
-.shower-box dl div { display: contents; }
-.shower-box dd { margin: 0; text-align: left; font-weight: 600; color: #edf4f1; }
-.shower-box p { margin: 0; }
+:is(#shower-info, #mi-shower-info).shower-box dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 0 0 6px; }
+:is(#shower-info, #mi-shower-info).shower-box dt { color: inherit; }
+:is(#shower-info, #mi-shower-info).shower-box dd { margin: 0; text-align: left; font-weight: 600; color: #edf4f1; }
+.shower-box p { margin: 0; color: inherit; }
 @media (max-width: 420px) {
   #details { padding: 18px 15px; font-size: 14px; }
   #mi-title { font-size: 27px; }

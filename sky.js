@@ -601,10 +601,23 @@ function nightText(fromMs, toMs, timeZone) {
 const zoneFormat = new Intl.DateTimeFormat("en-US", { timeZone: HERE.timeZone, timeZoneName: "short" });
 const zoneAbbr = (ms) => zoneFormat.formatToParts(ms).find((p) => p.type === "timeZoneName")?.value ?? "";
 
-// Shower facts, from the American Meteor Society's December 2026 activity outlooks:
-// active dates and date of maximum (month-day), entry speed, and a short note. Order is the
-// catalog's priority. A shower missing here is unknown, never assumed inactive.
+// 2026 only. IMO calendar p. 11 and NASA for the Perseids. Other named
+// maxima below come from the August and December AMS activity outlooks.
 const SHOWER_INFO = {
+  PER: { from: "07-17", to: "08-24", peak: "08-13", speed: 59,
+    note: "The Perseids come from dust left by comet Swift–Tuttle. Trace their streaks backward and they point toward Perseus." },
+  SDA: { from: "07-12", to: "08-23", peak: "07-30", speed: 39,
+    note: "This shower appears low in the southern sky from Albuquerque. Its meteors trace back to Aquarius." },
+  ERI: { from: "07-10", to: "09-10", peak: "08-05", speed: 64,
+    note: "These fast meteors appear to come from Eridanus, a constellation that winds across the sky like a river." },
+  EHY: { from: "11-22", to: "12-31", peak: "12-08", speed: 62,
+    note: "These meteors appear to come from near the head of Hydra, the water snake." },
+  XVI: { from: "11-26", to: "12-30", peak: "12-15", speed: 68,
+    note: "Observers in Japan identified this fast shower in video recordings from the SonotaCo network." },
+  DSV: { from: "11-26", to: "01-24", peak: "12-23", speed: 66,
+    note: "Despite its name, this shower lasts well into January. Its meteors trace back to Virgo." },
+  DAB: { from: "12-11", to: "12-20", peak: "12-14", speed: 69,
+    note: "This short shower overlaps the Geminids, but its meteors travel about twice as fast." },
   GEM: { from: "12-01", to: "12-24", peak: "12-14", speed: 34,
     note: "One of the year's strongest showers. Its slow, often bright meteors are crumbs of the rocky asteroid 3200 Phaethon." },
   MON: { from: "11-23", to: "12-24", peak: "12-10", speed: 41,
@@ -613,6 +626,22 @@ const SHOWER_INFO = {
     note: "A minor shower of fast meteors, streaming from near the head of Hydra, the water snake." },
   COM: { from: "12-05", to: "02-04", peak: "12-19", speed: 63,
     note: "A faint, long-lasting shower of swift meteors that keeps going into early February." },
+};
+// Approximate 2026 activity windows and median geocentric speeds (km/s)
+// from WMPL's gmn_shower_table_20230518.txt. First and last solar longitude
+// samples converted to calendar dates. These are not peak predictions.
+const STREAM_WINDOWS = {
+  AIC: ["08-10","09-12",38], AOA: ["08-06","08-31",37], AUD: ["08-03","09-07",21],
+  EQA: ["08-01","08-17",20], ETR: ["08-07","08-12",65], FTC: ["08-08","08-25",52],
+  KAP: ["07-12","08-23",66], NDA: ["07-31","09-16",38], PAU: ["07-26","08-14",44],
+  SIA: ["07-23","08-22",30], CVD: ["01-19","01-31",48],
+  JBC: ["12-28","01-25",63], LBO: ["01-05","01-27",48], NCC: ["12-22","01-30",28],
+  OHY: ["01-15","02-11",59], ACA: ["11-14","12-13",45], DAD: ["11-12","12-19",41],
+  DRV: ["11-18","12-28",68], DSA: ["12-10","01-15",20], DZT: ["12-09","12-16",25],
+  GCM: ["11-24","01-17",43], JLL: ["11-29","12-31",39], MVE: ["12-09","12-27",56],
+  OLE: ["11-24","02-04",41], ORN: ["11-24","01-05",27], ORS: ["11-07","12-26",27],
+  PIH: ["10-17","02-13",70], THA: ["11-07","12-15",33], THY: ["12-08","12-17",63],
+  TPY: ["12-06","01-13",64]
 };
 const monthDay = (md) => { const [m, d] = md.split("-").map(Number);
   return `${new Date(Date.UTC(2000, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })} ${d}`; };
@@ -691,18 +720,34 @@ function showShower(tag) {
 }
 // Name, status, dates, speed, tonight's count and a note, for a shower code.
 function showerInfoNodes(code) {
-  const s = nightShowers.find((x) => x.code === code), info = NIGHT.date.startsWith("2026-12-") ? SHOWER_INFO[code] : null;
-  const h = document.createElement("h3"); h.textContent = showerPlural(code);
-  const out = [h];
-  if (s) { const st = document.createElement("p"); st.className = "status"; st.textContent = s.peak ? "At peak tonight" : "Active tonight"; out.push(st); }
-  const rows = info ? [["Active", `${monthDay(info.from)} – ${monthDay(info.to)}`], ["Peak", monthDay(info.peak)], ["Speed", `${info.speed} km/s`]] : [];
-  rows.push(["Tonight", `${(showerCounts[code] || 0).toLocaleString()} recorded`]);
+  const shower = nightShowers.find(item => item.code === code);
+  const thisYear = NIGHT.date.startsWith("2026-");
+  const info = thisYear && SHOWER_INFO[code];
+  const [from, to, speed] = (thisYear && STREAM_WINDOWS[code]) || [];
+  const events = meteors.filter(m => m.shower === code);
+  const best = events.reduce((a, m) => !a || m.best.mag < a.best.mag ? m : a, null);
+  const h = document.createElement("h3");
+  h.textContent = showerPlural(code);
+  const status = document.createElement("p");
+  status.className = "status";
+  status.textContent = shower?.peak ? "At peak tonight" : "Active tonight";
+  const range = (a, b) => `${monthDay(a)} – ${monthDay(b)}`;
+  const rows = [
+    ["Active", info ? range(info.from, info.to) : from ? "≈ " + range(from, to) : "Not listed"],
+    ["Peak", info?.peak ? monthDay(info.peak) : "Not listed"],
+    ["Speed", info ? `${info.speed} km/s` : speed ? `≈ ${speed} km/s` :
+      known(best?.vInit) ? `${num(best.vInit, 1)} km/s at entry` : "Not listed"],
+    ["Tonight", `${events.length.toLocaleString()} recorded`]
+  ];
   const dl = document.createElement("dl");
   for (const [k, v] of rows) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
   const p = document.createElement("p");
-  out.push(dl);
-  if (info?.note) { p.textContent = info.note; out.push(p); }
-  return out;
+  if (info?.note) p.textContent = info.note;
+  else if (best) {
+    const subject = events.length === 1 ? "This meteor" : "The brightest meteor from this shower";
+    p.textContent = `${subject} appeared at ${clockText(best.t)} and was brightest ${whereInSky(best)}.`;
+  }
+  return [h, status, dl, p];
 }
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || $("shower-info").hidden) return;
