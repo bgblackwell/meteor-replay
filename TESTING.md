@@ -19,7 +19,7 @@ cd meteor-replay
 python3 serve.py            # then open http://localhost:8000
 ```
 
-`serve.py` is a development server only. It turns off caching and adds a small "Auto / Reload" box in the bottom-right corner that reloads the page when files change. That box must never appear on the live site.
+`serve.py` is a development server only. It turns off caching and adds a small "Auto" checkbox in the top-right corner that reloads the page when files change. It hides in full screen to keep Exit reachable. The checkbox must never appear on the live site.
 
 ## File map
 
@@ -159,7 +159,7 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 
 1. Freeze: the sky stopped animating and the controls stopped responding after a while (seen on desktop and phone). The cause was a faint meteor drawn with a negative size. Play a whole night at 300x with all Display options in different combinations. The sky must never freeze, and the browser console must show no errors.
 2. Stale files after a publish: the page must load matching files. Each release changes a `?v=` stamp on the script and style links in index.html. After a release, a normal refresh must show the new version, with no half-old page and no console errors.
-3. The "Auto / Reload" development box must not appear on the live site.
+3. The "Auto" development checkbox must not appear on the live site.
 4. Esc order: the Display menu first, then explanations and shower cards, then the selection, then full screen.
 5. Phone layout: no sideways scrolling at 320 px or 390 px wide. The sky must not overlap the title.
 
