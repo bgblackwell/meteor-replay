@@ -295,6 +295,9 @@ body.full.display-open #details { visibility: hidden; }
 #tip { z-index: 2; bottom: calc(100% + 10px); }
 #grip, #zoom-reset { display: none; }
 /* Keep the clock and Exit in place while the desktop sky is idle. */
+/* Override the inline grab and meteor cursors until the next pointer event. */
+body.full:has(#dome.resting:not(.compact-bar)) :is(#dome, #details),
+body.full:has(#dome.resting:not(.compact-bar)) :is(#dome, #details) * { cursor: none !important; }
 #dome.full:not(.compact-bar).resting :is(#fs-play, #fs-speeds, #menu-button, #zoom) {
   opacity: 0;
   pointer-events: none;
