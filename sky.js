@@ -115,11 +115,8 @@ function meteorColors(speed, mag) {
 
 // ---------- 4. Prepare the night ----------
 const STEPS = 28;                                    // points along each path
-const meteors = [];
-for (const [id, t, shower, la1, lo1, h1, la2, lo2, h2, duration, peakMag, peakHt,
-  vInit, vAvg, entry, grams, cameras, stationIds, raGeo, decGeo,
-  axis, ecc, incl, near, far, peri, node, tisserand] of NIGHT.meteors) {
-  if (t < DUSK || t >= DAWN) continue;
+// Calendar previews use the same visibility cutoff as the replay.
+function visiblePath([, , , la1, lo1, h1, la2, lo2, h2, , peakMag, peakHt], visibleOnly = false) {
   const a = toXYZ(la1, lo1, h1), b = toXYZ(la2, lo2, h2);
   const peakAt = Math.max(0, Math.min(1, (h1 - peakHt) / (h1 - h2 || 1)));
   const path = [];
@@ -131,9 +128,21 @@ for (const [id, t, shower, la1, lo1, h1, la2, lo2, h2, duration, peakMag, peakHt
     const [x, y] = toDome(at.altitude, at.azimuth);
     path.push({ s, x, y, glow: glow(mag), mag, altitude: at.altitude, azimuth: at.azimuth });
   }
-  if (path.length < 2) continue;
+  if (visibleOnly) return path.length >= 2 && path.some(point => point.mag <= FAINTEST);
+  if (path.length < 2) return null;
   const best = path.reduce((p, q) => (q.mag < p.mag ? q : p));
-  if (best.mag > FAINTEST) continue;                 // too faint to see from here
+  if (best.mag > FAINTEST) return null;                 // too faint to see from here
+  return {a, b, path, best};
+}
+const meteors = [];
+for (const row of NIGHT.meteors) {
+  const [id, t, shower, , , h1, , , h2, duration, peakMag, ,
+  vInit, vAvg, entry, grams, cameras, stationIds, raGeo, decGeo,
+  axis, ecc, incl, near, far, peri, node, tisserand] = row;
+  if (t < DUSK || t >= DAWN) continue;
+  const projected = visiblePath(row);
+  if (!projected) continue;
+  const {a, b, path, best} = projected;
   const length = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);   // km
   const [headColor, tailColor] = meteorColors(vInit ?? length / duration, best.mag);
   meteors.push({ headColor, tailColor,
@@ -365,6 +374,13 @@ function resize() {
 
 // Zooming makes the dome bigger, not the dots: stars and meteors stay the same size on screen,
 // as in binoculars. The dome can't be dragged so far that its edge comes inside the view.
+let zoomIdle;
+function revealZoom() {
+  const badge = $("zoom-reset");
+  clearTimeout(zoomIdle);
+  badge.classList.remove("faded");
+  if (!badge.hidden) zoomIdle = setTimeout(() => badge.classList.add("faded"), 3000);
+}
 function applyView() {
   redraw = true;
   zoom = Math.max(1, Math.min(8, zoom));
@@ -378,6 +394,7 @@ function applyView() {
   ctx.setTransform(dpr, 0, 0, dpr, dpr * (sizeW / 2 + panX), dpr * (sizeH / 2 + panY));
   $("zoom-reset").hidden = zoom <= 1.001 || !!replay;
   $("zoom-reset").textContent = zoom.toFixed(1) + "×";
+  if (!$("zoom-reset").hidden) revealZoom();
   $("zoom-slider").value = Math.log(zoom) / Math.log(8);  // the slider is even in steps of doubling
   $("zoom-slider").setAttribute("aria-valuetext", `${zoom.toFixed(1)} times`);
 }
@@ -698,11 +715,13 @@ const monthDay = (md) => { const [m, d] = md.split("-").map(Number);
 // Albuquerque evening dates with a sourced peak. Never infer a peak from counts.
 // IMO 2026 calendar p. 11: Aug 13 02–04 UTC = Aug 12 20–22 MDT.
 const peakNights = { PER: "2026-08-12", GEM: "2026-12-13" };
-function observedShowers() {
-  return Object.keys(showerCounts).filter(Boolean).map(code => ({
+function headerShowers() {
+  // Limit only the header. Keep every visible meteor and its shower in the inspector.
+  const minimum = Math.max(5, Math.ceil(meteors.length / 50)); // at least 2%
+  return Object.keys(showerCounts).filter(code => code && showerCounts[code] >= minimum).map(code => ({
     code, name: showerPlural(code), count: showerCounts[code],
     peak: peakNights[code] === NIGHT.date
-  })).sort((a, b) => b.peak - a.peak || b.count - a.count || a.name.localeCompare(b.name));
+  })).sort((a, b) => b.peak - a.peak || b.count - a.count || a.name.localeCompare(b.name)).slice(0, 4);
 }
 
 let showerCounts = {}, nightShowers = [];
@@ -718,37 +737,34 @@ function showTitleCard() {
   const from = START + DUSK * 1000, to = START + DAWN * 1000;
   // The range dash gets its own span so it can have a little room on each side.
   const [a, b] = nightText(from, to, HERE.timeZone).split("–");
-  $("night").replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
+  $("night-label").replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
   $("place").textContent = HERE.name;
   document.title = `Meteor Replay · ${nightText(from, to, HERE.timeZone)} · ${HERE.name}`;
   showerCounts = Object.create(null);
   for (const m of meteors) showerCounts[m.shower] = (showerCounts[m.shower] || 0) + 1;
-  nightShowers = observedShowers();
+  nightShowers = headerShowers();
   showShower(null);
-  if (!nightShowers.length) {
-    $("showers").hidden = true;
-    if (!meteors.length) $("count-total").textContent = " recorded";
-    return;
-  }
   const row = $("shower-row"), more = $("shower-more");
   more.hidden = true; more.replaceChildren(); row.replaceChildren();
-  // A tie among single detections should not make one shower the headline.
-  const lead = nightShowers[0];
-  const quietNight = lead.count === 1 && showerCounts[""] > meteors.length / 2;
-  if (quietNight) {
-    const quiet = document.createElement("strong");
-    quiet.className = "quiet";
-    quiet.textContent = "Mostly sporadic";
-    row.append(quiet);
-  } else {
-    row.append(showerTag(lead));
+  if (!nightShowers.length) {
+    if (!meteors.length) $("count-total").textContent = " recorded";
+    const mostlySporadic = showerCounts[""] > meteors.length / 2;
+    $("showers").hidden = !mostlySporadic;
+    if (mostlySporadic) {
+      const quiet = document.createElement("strong");
+      quiet.className = "quiet";
+      quiet.textContent = "Mostly sporadic";
+      row.append(quiet);
+    }
+    return;
   }
-  const rest = quietNight ? nightShowers : nightShowers.slice(1);
+  const [lead, ...rest] = nightShowers;
+  row.append(showerTag(lead));
   if (rest.length) {
     more.append(...rest.map((s) => showerTag(s)));
     const t = document.createElement("button");
     t.type = "button"; t.className = "tag more"; t.setAttribute("aria-controls", "shower-more"); t.setAttribute("aria-expanded", "false");
-    const label = () => t.textContent = more.hidden ? `+ ${rest.length} ${quietNight ? "" : "other "}shower${rest.length > 1 ? "s" : ""} ⌄` : "Show fewer ⌃";
+    const label = () => t.textContent = more.hidden ? `+ ${rest.length} other shower${rest.length > 1 ? "s" : ""} ⌄` : "Show fewer ⌃";
     t.onclick = () => {
       const closing = !more.hidden, hadFocus = more.contains(document.activeElement);
       if (closing && document.querySelector('#shower-more .tag[aria-expanded="true"]')) showShower(null);
@@ -795,7 +811,7 @@ function showerInfoNodes(code) {
   return [h, status, dl, p];
 }
 addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || $("shower-info").hidden) return;
+  if ($("archive").open || e.key !== "Escape" || $("shower-info").hidden) return;
   const open = document.querySelector('.tag[data-shower][aria-expanded="true"]');
   showShower(null); if (open) open.focus(); e.stopImmediatePropagation();
 }, true);
@@ -1193,6 +1209,7 @@ function syncToolbar() {
 }
 let idleTimer, keyboardActivity = false;
 function revealControls() {
+  revealZoom();
   clearTimeout(idleTimer);
   dome.classList.remove("resting");
   if (!fullscreenOn() || !$("menu").hidden) return;
@@ -1368,6 +1385,7 @@ const pointers = new Map();
 let dragged = false, pickOnRelease = false, pinchGap = 0;
 const fromCenter = (e) => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left - sizeW / 2, e.clientY - box.top - sizeH / 2]; };
 canvas.onpointerdown = (e) => {
+  revealZoom();
   try { canvas.setPointerCapture(e.pointerId); } catch {}  // keeps a drag going if it leaves the sky
   pointers.set(e.pointerId, { hit: e.pointerType === "touch" && zoom === 1 ? streakAt(e) : undefined, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
   if (pointers.size === 2) { const [a, b] = pointers.values(); pinchGap = Math.hypot(a.x - b.x, a.y - b.y); pickOnRelease = false; return; }
@@ -1561,6 +1579,7 @@ function cancelTimers() { cancelAnimationFrame(tween); clearTimeout(settleTimer)
 function showReplayButtons() {
   redraw = true;
   $("zoom-reset").hidden = zoom <= 1.001 || !!replay;
+  revealZoom();
   $("return").hidden = !(replay && replay.phase === "done");
   $("details").classList.toggle("compact", !!replay && phone.matches);
 }

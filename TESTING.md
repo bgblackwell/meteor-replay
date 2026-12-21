@@ -67,7 +67,8 @@ Data sources:
 
 ### Header
 - The "METEOR REPLAY" logo, then the date "December 13–14, 2026" as the main heading, then "Albuquerque, NM".
-- December shows the Geminids at peak. August shows ✦ Perseids at peak. Its card shows 380 recorded. Other tags say active and keep counts in the cards. January leads with Mostly sporadic. Expand to inspect minor showers, check the counts and close cards using Escape.
+- Header tags require at least five visible meteors and at least 2% of the visible total. Show up to four, confirmed peaks first, then by count and name. Only the first tag starts visible.
+- December 13 and August 12 each show one peak tag without a menu. The Perseids card shows 380 recorded. December 9 shows two more showers and December 15 shows three more. Expand, check the cards and counts, then collapse with a secondary card open. Its details should close. January 22 shows Mostly sporadic without a menu. Select a named meteor excluded from the header and verify its identification remains intact.
 - Shower names come from the IAU Meteor Data Center. Use the supplied code when no name is available.
 
 ### Time row and timeline
