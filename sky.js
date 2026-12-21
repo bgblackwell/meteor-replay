@@ -365,6 +365,13 @@ function resize() {
 
 // Zooming makes the dome bigger, not the dots: stars and meteors stay the same size on screen,
 // as in binoculars. The dome can't be dragged so far that its edge comes inside the view.
+let zoomIdle;
+function revealZoom() {
+  const badge = $("zoom-reset");
+  clearTimeout(zoomIdle);
+  badge.classList.remove("faded");
+  if (!badge.hidden) zoomIdle = setTimeout(() => badge.classList.add("faded"), 3000);
+}
 function applyView() {
   redraw = true;
   zoom = Math.max(1, Math.min(8, zoom));
@@ -378,6 +385,7 @@ function applyView() {
   ctx.setTransform(dpr, 0, 0, dpr, dpr * (sizeW / 2 + panX), dpr * (sizeH / 2 + panY));
   $("zoom-reset").hidden = zoom <= 1.001 || !!replay;
   $("zoom-reset").textContent = zoom.toFixed(1) + "×";
+  if (!$("zoom-reset").hidden) revealZoom();
   $("zoom-slider").value = Math.log(zoom) / Math.log(8);  // the slider is even in steps of doubling
   $("zoom-slider").setAttribute("aria-valuetext", `${zoom.toFixed(1)} times`);
 }
@@ -1192,6 +1200,7 @@ function syncToolbar() {
 }
 let idleTimer;
 function revealControls() {
+  revealZoom();
   clearTimeout(idleTimer);
   dome.classList.remove("resting");
   if (!dome.classList.contains("compact-bar") || !$("menu").hidden) return;
@@ -1348,6 +1357,7 @@ const pointers = new Map();
 let dragged = false, pickOnRelease = false, pinchGap = 0;
 const fromCenter = (e) => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left - sizeW / 2, e.clientY - box.top - sizeH / 2]; };
 canvas.onpointerdown = (e) => {
+  revealZoom();
   try { canvas.setPointerCapture(e.pointerId); } catch {}  // keeps a drag going if it leaves the sky
   pointers.set(e.pointerId, { hit: e.pointerType === "touch" && zoom === 1 ? streakAt(e) : undefined, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
   if (pointers.size === 2) { const [a, b] = pointers.values(); pinchGap = Math.hypot(a.x - b.x, a.y - b.y); pickOnRelease = false; return; }
@@ -1541,6 +1551,7 @@ function cancelTimers() { cancelAnimationFrame(tween); clearTimeout(settleTimer)
 function showReplayButtons() {
   redraw = true;
   $("zoom-reset").hidden = zoom <= 1.001 || !!replay;
+  revealZoom();
   $("return").hidden = !(replay && replay.phase === "done");
   $("details").classList.toggle("compact", !!replay && phone.matches);
 }
