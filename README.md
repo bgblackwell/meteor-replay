@@ -1,4 +1,4 @@
-# Geminid night replay
+# Meteor Replay
 
 A replay of the night of December 13, 2026, during the Geminid meteor shower, seen from Albuquerque. The page draws real meteors recorded by Global Meteor Network cameras onto an all-sky dome, a round view of the whole sky as if you were lying on your back looking straight up.
 
