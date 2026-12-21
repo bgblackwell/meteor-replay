@@ -1,5 +1,7 @@
 // One document per observing night. Always use Albuquerque's evening date.
 let NIGHT;
+// Night files change with each release. Reuse this script's ?v= so browsers fetch fresh data.
+const DATA_VERSION = new URL(document.currentScript.src).searchParams.get("v") || "";
 const NIGHT_ZONE = "America/Denver";
 function validNightKey(key) {
   if (typeof key !== "string" || !/^\d{4}-\d\d-\d\d$/.test(key)) return false;
@@ -56,7 +58,7 @@ function validateNight(data, key) {
     "The night of " + key + " isn’t included in this preview.";
   const error = "Couldn’t load the night of " + key + ". Check your connection and refresh the page.";
   async function read(name, signal) {
-    const response = await fetch("nights/" + name + ".json", {signal});
+    const response = await fetch("nights/" + name + ".json?v=" + encodeURIComponent(DATA_VERSION), {signal});
     if (!response.ok) throw Error(response.status);
     return response.json();
   }
@@ -65,13 +67,16 @@ function validateNight(data, key) {
     if (!Array.isArray(years) || !years.every(y => typeof y === "string" && /^\d{4}$/.test(y)))
       throw Error("Invalid year list");
     if (!years.includes(year)) return fail(unavailable);
-    const dates = await read(year);
-    checkDates(dates, year);
-    if (!dates.includes(key)) return fail(unavailable);
+    const nights = await read(year);
+    checkIndex(nights, year);
+    if (!Object.hasOwn(nights, key)) {
+      const newest = years[years.length - 1] === year && Object.keys(nights).sort().pop();
+      return fail(newest && key > newest ? "Recordings not yet available for " + key + "." : unavailable);
+    }
     const data = await read(key);
     validateNight(data, key);
     NIGHT = data;
-    setupCalendar(years, dates, read);
+    setupCalendar(years, nights, read);
     const viewer = document.createElement("script");
     viewer.src = document.getElementById("viewer-source").dataset.src;
     viewer.onerror = () => fail(error);
@@ -98,11 +103,11 @@ const calendarEvents = {
   "2026-12-21": ["Ursids", "peak"]
 };
 
-function setupCalendar(years, initialDates, read) {
+function setupCalendar(years, initialNights, read) {
   const el = id => document.getElementById(id);
   const dialog = el("archive"), year = el("choose-year"), month = el("choose-month");
   const grid = el("month-grid"), list = el("night-list"), options = el("date-options");
-  const current = NIGHT.date, cache = new Map([[current.slice(0, 4), initialDates]]);
+  const current = NIGHT.date, cache = new Map([[current.slice(0, 4), initialNights]]);
   const sorted = [...years].sort();
   const months = Array.from({length:12}, (_, i) =>
     new Date(2026, i, 1).toLocaleString("en-US", {month:"long"}));
@@ -110,7 +115,7 @@ function setupCalendar(years, initialDates, read) {
   const mark = type => type === "peak" ? "✦" : "☄";
   const eventLabel = ([name, type, magnitude, time]) => type === "fire"
     ? "☄ Fireball (" + signed(magnitude) + " mag) at " + time : "✦ " + name + " peak";
-  const summaries = new Map();
+  let counts = initialNights;
   let selectedDate, monthKey, featured, revision = 0, pending;
   const go = key => {
     dialog.close();
@@ -121,9 +126,9 @@ function setupCalendar(years, initialDates, read) {
   };
   async function index(yr) {
     if (!cache.has(yr)) {
-      const dates = await read(yr);
-      checkDates(dates, yr);
-      cache.set(yr, dates);
+      const nights = await read(yr);
+      checkIndex(nights, yr);
+      cache.set(yr, nights);
     }
     return cache.get(yr);
   }
@@ -203,33 +208,8 @@ function setupCalendar(years, initialDates, read) {
       details.textContent = count.toLocaleString("en-US") + (count === 1 ? " recorded meteor" : " recorded meteors");
     };
     if (key === current) return show(meteors.length);
-    if (summaries.has(key)) return show(summaries.get(key));
-    details.textContent = "Loading meteor count…";
-    const controller = pending = new AbortController();
-    const {signal} = controller;
-    // Debounce rapid date changes. Keep counts only, never a second sky in memory.
-    const timer = setTimeout(async () => {
-      try {
-        const data = await read(key, signal);
-        if (signal.aborted) return;
-        validateNight(data, key);
-        let count = 0;
-        for (let i = 0; i < data.meteors.length; i++) {
-          if (visiblePath(data.meteors[i], true)) count++;
-          if (i % 400 === 399) {
-            await new Promise(resolve => requestAnimationFrame(resolve));
-            if (signal.aborted) return;
-          }
-        }
-        summaries.set(key, count);
-        show(count);
-      } catch {
-        if (signal.aborted) return;
-        details.textContent = "Couldn’t load this night";
-        action.remove();
-      }
-    }, 120);
-    signal.addEventListener("abort", () => clearTimeout(timer), {once:true});
+    // The year index carries each night's visible count, so a preview downloads nothing.
+    show(counts[key].meteors);
   }
   async function render() {
     pending?.abort();
@@ -243,9 +223,9 @@ function setupCalendar(years, initialDates, read) {
     el("month-back").disabled = monthKey === sorted[0] + "-01";
     el("month-next").disabled = monthKey === sorted[sorted.length - 1] + "-12";
     grid.replaceChildren(); list.textContent = "Loading nights…";
-    let dates;
+    let nights;
     try {
-      dates = await index(featured ? "2026" : yr);
+      nights = await index(featured ? "2026" : yr);
     } catch {
       if (token !== revision) return;
       list.textContent = "Couldn’t load nights. Reopen the calendar to retry.";
@@ -253,7 +233,7 @@ function setupCalendar(years, initialDates, read) {
     }
     if (token !== revision) return;
     list.replaceChildren();
-    const available = new Set(dates);
+    const available = new Set(Object.keys(nights)); counts = nights;
     if (!featured) {
       const start = new Date(prefix + "01T00:00:00Z");
       const length = new Date(Date.UTC(+yr, +monthKey.slice(5), 0)).getUTCDate();
@@ -323,7 +303,12 @@ function setupCalendar(years, initialDates, read) {
   el("featured-mode").onclick = () => { featured = true; render(); };
 }
 
-function checkDates(dates, year) {
-  if (!Array.isArray(dates) || !dates.every(d => validNightKey(d) && d.startsWith(year + "-")))
+function checkIndex(nights, year) {
+  const known = v => v === null || Number.isFinite(v);
+  const time = v => typeof v === "string" && /^\d\d:\d\d$/.test(v);
+  if (!nights || typeof nights !== "object" || Array.isArray(nights) ||
+      !Object.entries(nights).every(([d, n]) => validNightKey(d) && d.startsWith(year + "-") &&
+        n && Number.isInteger(n.meteors) && n.meteors >= 0 && known(n.brightest) &&
+        time(n.sunset) && time(n.sunrise)))
     throw Error("Invalid night index");
 }

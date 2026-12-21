@@ -101,17 +101,50 @@ def source_time(path):
         return instant if instant.tzinfo else instant.replace(tzinfo=UTC)
 
 
-def records(paths, day, fixed=False):
-    noon, start, end = bounds(day, fixed)
-    # Each GMN month is in UTC. Both ends can be on the following UTC day.
-    prefixes = tuple(d.isoformat() for d in (start.date(), end.date()))
-    rows = {}
-    skipped = 0
+def night_of(when):
+    """Albuquerque evening date: local noon to the next local noon."""
+    local = when.astimezone(ZONE)
+    return local.date() - timedelta(days=local.hour < 12)
+
+
+def source_month(path):
+    match = re.fullmatch(r"traj_summary_monthly_(\d{6})\.txt", path.name)
+    return match and match[1]
+
+
+def check_header(path):
+    source_time(path)
+    with path.open(errors="replace") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            if not line.startswith("#"):
+                break
+            if "Unique trajectory" in line:
+                columns = [c.strip() for c in line.split(";")]
+                if (len(columns) == 86 and columns[LAT1] == "LatBeg"
+                        and columns[DURATION] == "Duration" and columns[PEAK_MAG] == "Peak"):
+                    return
+                break
+    raise ValueError("Unexpected or missing GMN schema in " + str(path))
+
+
+def collect(paths, days, fixed=False, settle=timedelta(0)):
+    """Read each source once and split it into evenings.
+
+    Returns ({day: night or None}, {day: reason}, log). The newest source wins when
+    a trajectory ID repeats. A schema change anywhere stops the whole build.
+    """
+    windows = {day: bounds(day, fixed) for day in days}
+    prefixes = {d.date().isoformat() for _, s, e in windows.values() for d in (s, e)}
     if not paths:
         raise ValueError("No source files")
     ordered = sorted(paths, key=source_time)
-    if source_time(ordered[-1]) < end:
-        raise ValueError("Latest summary predates sunrise for " + str(day))
+    generated = {path: source_time(path) for path in ordered}
+    rows = {day: {} for day in days}
+    where = {}
+    log = {}
+    count = lambda reason: log.__setitem__(reason, log.get(reason, 0) + 1)
     for path in ordered:
         header = False
         with path.open(errors="replace") as f:
@@ -126,41 +159,117 @@ def records(paths, day, fixed=False):
                     continue
                 parts = line.split(";", 3)
                 if len(parts) < 4:
-                    skipped += 1
+                    count("short line")
                     continue
                 stamp = parts[TIME].strip()
-                if not stamp.startswith(prefixes):
+                if stamp[:10] not in prefixes:
                     continue
                 try:
                     when = datetime.fromisoformat(stamp)
-                    if when.tzinfo is None:
-                        when = when.replace(tzinfo=UTC)
-                    if not start <= when < end:
-                        continue
+                except ValueError:
+                    count("bad time")
+                    continue
+                if when.tzinfo is None:
+                    when = when.replace(tzinfo=UTC)
+                day = night_of(when)
+                if day not in windows:
+                    continue
+                noon, start, end = windows[day]
+                if not start <= when < end:
+                    continue
+                try:
                     col = [c.strip() for c in line.split(";")]
                     if len(col) != 86 or not col[ID]:
-                        raise ValueError("Malformed trajectory")
+                        raise ValueError("malformed trajectory")
                     row = trim(col, when, noon)
                     if (row[9] <= 0 or abs(row[3]) > 90 or abs(row[6]) > 90
                             or abs(row[4]) > 180 or abs(row[7]) > 180
                             or row[5] < 0 or row[8] < 0):
-                        raise ValueError("Invalid timing or position")
+                        raise ValueError("invalid timing or position")
                     # Rounding to centiseconds must not place a row at sunrise.
                     row[1] = min(row[1], (end - noon).total_seconds() - 0.01)
                     json.dumps(row, allow_nan=False)
-                except (ValueError, OverflowError):
-                    skipped += 1
+                except (ValueError, OverflowError) as error:
+                    text = str(error).lower()
+                    count(text if text in ("malformed trajectory", "invalid timing or position",
+                                           "invalid shower code") else "unreadable number")
                     continue
-                rows[row[0]] = row
+                previous = where.get(row[0])
+                if previous is not None:
+                    old = rows[previous].pop(row[0])
+                    count("revised" if old != row else "repeated")
+                rows[day][row[0]] = row
+                where[row[0]] = day
         if not header:
             raise ValueError("Missing GMN header in " + str(path))
-    if not rows:
-        raise ValueError("No valid source observations for " + str(day))
-    events = sorted((r for r in rows.values() if above(r)), key=lambda r: r[1])
-    print(day, start.astimezone(ZONE).strftime("%H:%M"), end.astimezone(ZONE).strftime("%H:%M"),
-          len(rows), "global,", len(events), "above horizon,", skipped, "invalid")
-    return dict(date=str(day), start=noon.isoformat(), dusk=int((start-noon).total_seconds()),
-                dawn=int((end-noon).total_seconds()), meteors=events)
+    nights, failed = {}, {}
+    for day, (noon, start, end) in windows.items():
+        months = {start.strftime("%Y%m"), end.strftime("%Y%m")}
+        named = [p for p in ordered if source_month(p)]
+        relevant = [p for p in named if source_month(p) in months] if named else ordered
+        if named and {source_month(p) for p in relevant} != months:
+            failed[day] = "missing source month"
+        elif max(generated[p] for p in relevant) < end + settle:
+            failed[day] = "Latest summary predates sunrise for " + str(day)
+        elif not rows[day]:
+            failed[day] = "No valid source observations for " + str(day)
+        else:
+            events = sorted((r for r in rows[day].values() if above(r)), key=lambda r: r[1])
+            nights[day] = dict(date=str(day), start=noon.isoformat(),
+                               dusk=int((start-noon).total_seconds()),
+                               dawn=int((end-noon).total_seconds()), meteors=events)
+            log.setdefault("global", {})[str(day)] = len(rows[day])
+    return nights, failed, log
+
+
+def records(paths, day, fixed=False):
+    nights, failed, log = collect(paths, [day], fixed)
+    if day in failed:
+        raise ValueError(failed[day])
+    data = nights[day]
+    print(day, log["global"][str(day)], "global,", len(data["meteors"]), "above horizon")
+    return data
+
+
+# ---------- What a person in Albuquerque could see (mirrors sky.js) ----------
+STEPS, FAINTEST = 28, 5.5
+
+
+def look(point):
+    d = [x - y for x, y in zip(point, ME)]
+    km = math.sqrt(sum(v*v for v in d))
+    return degrees(math.asin(sum(v*u for v, u in zip(d, UP)) / km)), km
+
+
+def airmass(altitude):
+    return 1 / (sin(radians(altitude)) + 0.50572 * (altitude + 6.07995) ** -1.6364)
+
+
+def visible_mag(row):
+    """Brightest apparent magnitude along the path, or None if the viewer drops it."""
+    la1, lo1, h1, la2, lo2, h2, peak_mag, peak_ht = row[3:9] + row[10:12]
+    a, b = xyz(la1, lo1, h1), xyz(la2, lo2, h2)
+    peak_at = max(0, min(1, (h1 - peak_ht) / ((h1 - h2) or 1)))
+    mags = []
+    for i in range(STEPS + 1):
+        s = i / STEPS
+        altitude, km = look([v + (w - v) * s for v, w in zip(a, b)])
+        if altitude <= 0:
+            continue
+        drop = max(1.5, 4 - peak_mag)
+        x = (peak_at - s) / peak_at if s < peak_at else (s - peak_at) / ((1 - peak_at) or 1)
+        mags.append(peak_mag + drop * x * x + 5 * math.log10(km / 100) + 0.2 * airmass(altitude))
+    if len(mags) < 2 or min(mags) > FAINTEST:
+        return None
+    return min(mags)
+
+
+def summary(data):
+    mags = [m for m in map(visible_mag, data["meteors"]) if m is not None]
+    noon = datetime.fromisoformat(data["start"])
+    clock = lambda seconds: (noon + timedelta(seconds=seconds)).astimezone(ZONE).strftime("%H:%M")
+    return dict(meteors=len(mags), brightest=round(min(mags), 1) if mags else None,
+                sunset=clock(data["dusk"]), sunrise=clock(data["dawn"]))
 
 # Column numbers in the raw file, counting from 0.
 ID, TIME, SHOWER = 0, 2, 4
@@ -211,8 +320,39 @@ def trim(col, when, noon):
 
 
 def write(path, data):
+    """Replace a file only once the new text is complete, and only if it changed."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, separators=(",", ":"), allow_nan=False) + "\n")
+    text = json.dumps(data, separators=(",", ":"), allow_nan=False) + "\n"
+    if path.exists() and path.read_text() == text:
+        return
+    temp = path.with_name(path.name + ".part")
+    temp.write_text(text)
+    temp.replace(path)
+
+
+def evenings(year, now):
+    """Every evening of a year whose sunrise has passed by at least SETTLE."""
+    day = date(year, 1, 1)
+    while day.year == year and bounds(day)[2] + SETTLE <= now:
+        yield day
+        day += timedelta(days=1)
+
+
+# GMN keeps solving trajectories for a while after each night. Wait this long
+# after sunrise before a night counts as complete.
+SETTLE = timedelta(hours=24)
+
+
+def write_indexes(folder):
+    """Rebuild each year's index from the night files actually present."""
+    years = {}
+    for path in sorted(folder.glob("????-??-??.json")):
+        data = json.loads(path.read_text())
+        years.setdefault(path.stem[:4], {})[path.stem] = summary(data)
+    for year, nights in years.items():
+        write(folder / (year + ".json"), nights)
+    write(folder / "years.json", sorted(years))
+    return years
 
 
 def main():
@@ -221,6 +361,10 @@ def main():
     parser.add_argument("--beta1-fixture", type=Path, metavar="FILE",
                         help="Write the original fixed-window test JSON from the beta-1 git tag, then exit")
     parser.add_argument("--output", type=Path, default=ROOT / "nights")
+    parser.add_argument("--year", type=int, action="append", default=[],
+                        help="Also build every complete evening of this year (repeatable)")
+    parser.add_argument("--allow-drops", action="store_true",
+                        help="Replace a night even if the new source has under half its meteors")
     parser.add_argument("--include-test-nights", action="store_true",
                         help="Add leap day, New Year and DST cases to a separate QA output folder")
     args = parser.parse_args()
@@ -237,23 +381,50 @@ def main():
                                       dusk=18000, dawn=68400, showers={"GEM": "Geminids"}, meteors=events))
         return
     catalog = names(fetch(args.cache, MDC))
-    years = {}
-    dates = DATES
+    days = {date.fromisoformat(key) for key in DATES}
     if args.include_test_nights:
-        dates += ("2024-02-29", "2025-12-31", "2026-03-07", "2026-10-31")
-    for key in sorted(dates):
-        day = date.fromisoformat(key)
-        _, start, end = bounds(day)
-        sources = {GMN + dt.strftime("traj_summary_monthly_%Y%m.txt") for dt in (start, end)}
-        data = records([fetch(args.cache, url) for url in sorted(sources)], day)
-        codes = sorted({row[2] for row in data["meteors"] if row[2]})
-        data["showers"] = {c: catalog[c] for c in codes if c in catalog}
-        print("Missing shower codes:", set(codes) - catalog.keys())
-        write(args.output / (key + ".json"), data)
-        years.setdefault(day.year, []).append(key)
-    for year, dates in years.items():
-        write(args.output / (str(year) + ".json"), dates)
-    write(args.output / "years.json", sorted(map(str, years)))
+        days |= {date.fromisoformat(k) for k in ("2024-02-29", "2025-12-31", "2026-03-07", "2026-10-31")}
+    now = datetime.now(UTC)
+    for year in args.year:
+        days |= set(evenings(year, now))
+    # One calendar month of evenings at a time, from the one or two GMN months it needs.
+    batches = {}
+    for day in days:
+        batches.setdefault((day.year, day.month), []).append(day)
+    failures, totals = {}, {}
+    needs = {key: sorted({dt.strftime("%Y%m") for d in batches[key] for dt in bounds(d)[1:]})
+             for key in batches}
+    sources = {m: fetch(args.cache, GMN + "traj_summary_monthly_" + m + ".txt")
+               for m in sorted({m for ms in needs.values() for m in ms})}
+    # Check every source before writing anything, so a changed file stops the build cleanly.
+    for path in sources.values():
+        check_header(path)
+    for key in sorted(batches):
+        group = sorted(batches[key])
+        paths = [sources[m] for m in needs[key]]
+        nights, failed, log = collect(paths, group, settle=SETTLE)
+        failures.update(failed)
+        for reason, n in log.items():
+            if reason != "global":
+                totals[reason] = totals.get(reason, 0) + n
+        for day, data in sorted(nights.items()):
+            codes = sorted({row[2] for row in data["meteors"] if row[2]})
+            data["showers"] = {c: catalog[c] for c in codes if c in catalog}
+            missing = set(codes) - catalog.keys()
+            print(day, log["global"][str(day)], "global,", len(data["meteors"]), "above horizon",
+                  "· unnamed showers " + " ".join(sorted(missing)) if missing else "")
+            target = args.output / (str(day) + ".json")
+            if target.exists() and not args.allow_drops:
+                before = len(json.loads(target.read_text())["meteors"])
+                if before >= 20 and len(data["meteors"]) < before / 2:
+                    failures[day] = f"source now has {len(data['meteors'])} rows, file has {before}"
+                    continue
+            write(target, data)
+    for day, reason in sorted(failures.items()):
+        print("KEPT EXISTING FILE, NOT REBUILT:", day, reason)
+    print("Rows set aside:", totals or "none")
+    years = write_indexes(args.output)
+    print("Indexed:", {y: len(n) for y, n in years.items()})
 
 
 if __name__ == "__main__":

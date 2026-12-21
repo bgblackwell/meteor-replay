@@ -74,6 +74,28 @@ class Nights(unittest.TestCase):
             with self.assertRaises(ValueError):
                 trim.records([source(6, row("a", start))], day)
 
+    def test_visible_counts_match_viewer(self):
+        # Counts the browser shows for these nights (Stage A review, 2026-12-21).
+        folder = Path(__file__).resolve().parent / "nights"
+        index = __import__("json").loads((folder / "2026.json").read_text())
+        expected = {"2026-01-22": (63, -1.2), "2026-08-12": (534, -2.2), "2026-12-09": (1093, -5.0),
+                    "2026-12-13": (5449, -4.4), "2026-12-15": (783, -6.4)}
+        for key, (count, brightest) in expected.items():
+            data = __import__("json").loads((folder / (key + ".json")).read_text())
+            self.assertEqual(trim.summary(data)["meteors"], count, key)
+            self.assertEqual((index[key]["meteors"], index[key]["brightest"]), (count, brightest), key)
+
+    def test_header_check_skips_blank_lines(self):
+        header = [""] * 86
+        header[0], header[63], header[75], header[76] = "# Unique trajectory", "LatBeg", "Duration", "Peak"
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "traj_summary_monthly_202501.txt"
+            path.write_text("# Summary generated on 2025-02-02 00:00:00 UTC\n\n" + ";".join(header) + "\n")
+            trim.check_header(path)
+            path.write_text(path.read_text().replace("LatBeg", "LatStart"))
+            with self.assertRaises(ValueError):
+                trim.check_header(path)
+
 
 if __name__ == "__main__":
     unittest.main()

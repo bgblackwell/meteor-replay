@@ -57,7 +57,7 @@ At any time, `python3 release.py check` confirms that all stamps in index.html m
 
 ## Why the stamps matter
 
-Browsers cache style.css and the scripts. The `?v=` stamp makes them fetch fresh copies, so nobody gets a half-old page. The feedback link carries the version too, so each bug report says which release it came from.
+Browsers cache style.css, the scripts and the night data. The `?v=` stamp makes them fetch fresh copies, so nobody gets a half-old page. night.js passes its own stamp on to every `nights/*.json` request, so a data-only update still needs a release. The feedback link carries the version too, so each bug report says which release it came from.
 
 ## Tags not to push
 
