@@ -461,7 +461,7 @@ body:has(#archive[open]) { overflow: hidden; }
 #archive button:disabled { color: #819596; cursor: default; font-weight: 400; }
 #month-grid i { position: absolute; bottom: 4px; left: 0; width: 100%; font: normal 13px/13px system-ui; color: var(--pink); }
 
-#month-grid [aria-pressed=true] i { color: #fff; text-shadow: 0 0 2px #57262a, 0 1px 1px #57262a; font-weight: 700; }
+#month-grid [aria-pressed=true] i { color: #fff; font-weight: 700; }
 .archive-key, #night-list p { font-size: 12px; color: var(--soft); }
 .archive-key { justify-content: space-evenly; flex-wrap: wrap; }
 #night-list { margin-top: 12px; }
