@@ -101,15 +101,56 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 #recent button span { overflow: hidden; text-overflow: ellipsis; }
 #recent button span:last-child { font-size: 20px; font-weight: 600; color: var(--pink); text-align: right; }
 #recent li:first-child button { border-color: var(--soft); }
-#details { border: 1px solid var(--pink); border-radius: 8px; padding: 14px 16px; }
-#details[hidden] { display: none; }
-#details-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-#details h2 { color: var(--pink); }
-#close { min-height: 36px; }
-#facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 16px; margin: 12px 0 0; }
-#facts dt { font-size: 14px; color: var(--soft); padding-top: 1px; }
-#facts dd { margin: 0; }
-#facts small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--soft); }
+#details { --mut: #a6b9b9; --sep: #293b40; padding: 22px 24px; border-radius: 12px; background: #0b1417; color: #edf4f1;
+  font: 15px/1.45 system-ui, sans-serif; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px var(--sep) inset; }
+#details[hidden], #details [hidden] { display: none; }
+#mi-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#mi-title { margin: 0; font: 400 32px/1.18 Georgia, serif; letter-spacing: -.025em; color: #edf4f1; }
+#close { width: 44px; height: 44px; min-height: 44px; margin: -10px -10px -10px 0; padding: 0; border: 0; font-size: 26px; line-height: 1; color: var(--mut); }
+#mi-when { margin: 5px 0 0; font-size: 14px; color: var(--mut); }
+#mi-when b { color: #ff8b89; font-weight: 600; }
+#mi-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 17px 12px; margin: 21px 0 16px; padding: 17px 0; border-block: 1px solid var(--sep); }
+#mi-stats .tip, #mi-stats .label { display: block; margin: 0 0 3px; padding: 0; min-height: 0; border: 0; background: none;
+  font: 500 13px/20px system-ui, sans-serif; color: var(--mut); text-align: left; cursor: default; }
+#mi-stats .tip { cursor: pointer; }
+#mi-stats .tip[aria-expanded=true], #mi-stats .tip:hover { color: #ff8b89; }
+#mi-stats .num { font-size: 29px; font-weight: 600; line-height: 1.2; letter-spacing: -.03em; white-space: nowrap; }
+#mi-stats .num span { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--mut); }
+.explain { grid-column: 1 / -1; margin: 0; padding: 12px; border-radius: 7px; background: #142327; font-size: 14px; color: #edf4f1; }
+#details dl { margin: 0 0 14px; }
+#details dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; }
+#details dt { color: var(--mut); white-space: nowrap; }
+#details dd { margin: 0; text-align: right; font-weight: 500; }
+#replay { display: block; width: 100%; margin: 18px 0; padding: 12px; border: 0; border-radius: 8px; background: #ff8b89; color: #201314; font-weight: 600; }
+#replay:disabled { opacity: .45; cursor: not-allowed; }
+#replay-note { margin: -10px 0 16px; font-size: 13px; color: var(--mut); }
+#return { display: block; width: 100%; margin: -8px 0 18px; padding: 10px; border: 1px solid #34494e; border-radius: 8px; background: #112024; color: #edf4f1; font-weight: 500; }
+#details details { border-top: 1px solid var(--sep); }
+#details summary { display: flex; align-items: center; justify-content: space-between; min-height: 46px; list-style: none; font-size: 14px; font-weight: 500; cursor: pointer; }
+#details summary::-webkit-details-marker { display: none; }
+#details summary::after { content: ""; width: 7px; height: 7px; margin-right: 5px; border: solid var(--mut); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+#details details[open] summary::after { transform: rotate(225deg); }
+#details details dl { font-size: 14px; }
+#details .hint { margin: 0 0 15px; font-size: 13px; color: var(--mut); }
+#mi-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 15px; border-top: 1px solid var(--sep); font-size: 13px; color: var(--mut); }
+.chip { min-height: 0; padding: 5px 12px; border: 1px solid #714448; border-radius: 30px; background: #261d20; color: #ff8b89; font: 500 13px/20px system-ui, sans-serif; }
+#details button:focus-visible, #details summary:focus-visible { outline: 2px solid #ff8b89; outline-offset: 3px; }
+.shower-box { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #122126; font-size: 14px; line-height: 1.45; color: #a6b9b9; }
+.shower-box h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: #edf4f1; }
+.shower-box .status { margin: -2px 0 6px; color: #ff8b89; font-size: 12px; font-weight: 600; }
+.shower-box dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 0 0 6px; }
+.shower-box dl div { display: contents; }
+.shower-box dd { margin: 0; text-align: left; font-weight: 600; color: #edf4f1; }
+.shower-box p { margin: 0; }
+@media (max-width: 420px) {
+  #details { padding: 18px 15px; font-size: 14px; }
+  #mi-title { font-size: 27px; }
+  #mi-stats .num { font-size: 24px; }
+  #mi-stats .num span, #mi-stats .tip, #mi-stats .label { font-size: 12px; }
+}
+@media (pointer: coarse) { #mi-stats .tip { padding-block: 12px; margin-block: -12px -9px; } }
+/* While a meteor replays on a phone, the sheet shrinks so the sky shows. */
+#details.compact #mi-stats, #details.compact #mi-rows, #details.compact details, #details.compact #mi-foot, #details.compact .shower-box { display: none; }
 summary { cursor: pointer; min-height: 32px; }
 #about-open { justify-self: start; min-height: 32px; padding: 0; border: 0; font-size: 14px; font-weight: 400; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; opacity: .75; }
 #about-open:hover { opacity: 1; }
@@ -129,7 +170,7 @@ a { color: var(--ink); }
   #zoom { position: static; width: auto; min-height: 44px; margin-top: 8px; }
   #dome.full #zoom { position: absolute; }
   #zoom input { height: 36px; }
-  #tools > button, #close, #about-close { min-height: 44px; }
+  #tools > button, #about-close { min-height: 44px; }
   #menu { width: min(320px, calc(100vw - 24px)); }
   #menu label { min-height: 44px; }
   #recent { grid-auto-rows: 44px; min-height: calc(5 * 44px + 16px); }
@@ -138,9 +179,9 @@ a { color: var(--ink); }
   #clock { font-size: 40px; }
   /* A tapped meteor's details slide up over the page, so the sky stays in view. */
   #details { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; max-height: 58vh; overflow-y: auto;
-    padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; border-width: 1px 0 0;
-    background: #0f1c20; box-shadow: 0 -10px 30px rgba(0,0,0,.6); }
-  #details-head { position: sticky; top: -14px; padding-top: 2px; background: #0f1c20; }
+    padding-bottom: calc(18px + env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0;
+    box-shadow: 0 -1px 0 #293b40, 0 -10px 30px rgba(0,0,0,.6); }
+  #mi-head { position: sticky; top: -22px; padding-top: 4px; background: #0b1417; z-index: 1; }
   #dome.full { padding: 0; }
   #dome.full canvas { width: min(100vw, 100vh); height: min(100vw, 100vh); }
   #dome.full #zoom { left: auto; right: 12px; top: 12px; bottom: auto; width: 150px; }

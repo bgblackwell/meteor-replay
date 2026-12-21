@@ -673,17 +673,23 @@ function showShower(tag) {
   const box = $("shower-info");
   for (const b of document.querySelectorAll(".tag[data-shower]")) b.setAttribute("aria-expanded", String(b === tag));
   if (!tag) { box.hidden = true; return; }
-  const s = nightShowers.find((x) => x.code === tag.dataset.shower), info = SHOWER_INFO[s.code];
-  const h = document.createElement("h3"); h.textContent = s.name;
-  const status = document.createElement("p"); status.className = "status"; status.textContent = s.peak ? "At peak tonight" : "Active tonight";
-  const dl = document.createElement("dl");
-  for (const [k, v] of [["Active", `${monthDay(info.from)} – ${monthDay(info.to)}`], ["Peak", monthDay(info.peak)],
-    ["Speed", `${info.speed} km/s`], ["Tonight", `${(showerCounts[s.code] || 0).toLocaleString()} recorded`]]) {
-    const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd);
-  }
-  const p = document.createElement("p"); p.textContent = info.note;
-  box.replaceChildren(h, ...(s.peak ? [status] : []), dl, p);
+  box.replaceChildren(...showerInfoNodes(tag.dataset.shower));
   box.hidden = false;
+}
+// Name, status, dates, speed, tonight's count and a note, for a shower code.
+function showerInfoNodes(code) {
+  const s = nightShowers.find((x) => x.code === code), info = SHOWER_INFO[code];
+  const h = document.createElement("h3"); h.textContent = showerPlural(code);
+  const out = [h];
+  if (s) { const st = document.createElement("p"); st.className = "status"; st.textContent = s.peak ? "At peak tonight" : "Active tonight"; out.push(st); }
+  const rows = info ? [["Active", `${monthDay(info.from)} – ${monthDay(info.to)}`], ["Peak", monthDay(info.peak)], ["Speed", `${info.speed} km/s`]] : [];
+  rows.push(["Tonight", `${(showerCounts[code] || 0).toLocaleString()} recorded`]);
+  const dl = document.createElement("dl");
+  for (const [k, v] of rows) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
+  const p = document.createElement("p");
+  p.textContent = info?.note ?? "Part of a known shower: dust that shares one parent comet or asteroid.";
+  out.push(dl, p);
+  return out;
 }
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape" || $("shower-info").hidden) return;
@@ -757,6 +763,7 @@ function showRecent() {
   }));
 }
 const showerName = (m) => SHOWERS[m.shower] ?? m.shower + " shower";
+const showerPlural = (code) => SHOWERS[code] ? `${SHOWERS[code]}s` : `${code} shower`;
 const whereInSky = ({ best }) =>
   `${Math.round(best.altitude)}° up in the ${COMPASS[Math.round((best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`;
 
@@ -775,6 +782,7 @@ function frame(ms) {
     }
     for (const x of live) if (x.age >= x.m.out) gone.push({ m: x.m, until: performance.now() + GRACE_MS });
     live = live.filter((x) => x.age < x.m.out);
+    if (replay?.phase === "playing" && now >= replay.endAt) replayDone();
     if (now >= DAWN) { now = DAWN; setPlaying(false); }
     if (ms - textAt > 120) { showText(); textAt = ms; }
   }
@@ -792,9 +800,13 @@ function frame(ms) {
     }
   }
   for (const x of live) drawMeteor(x.m, x.age);
-  if (selected) drawSelected(selected);
+  if (selected && !replay) drawSelected(selected);
 }
 
+function setSpeed(value) {
+  speed = value;
+  for (const b of document.querySelectorAll(".speeds button")) b.setAttribute("aria-pressed", b.dataset.speed === String(value));
+}
 function setPlaying(on) {
   if (on && now >= DAWN) jump(DUSK);
   playing = on;
@@ -829,7 +841,7 @@ function showTip(x) {
   $("hoverline").hidden = false;
 }
 function hideTip() { $("tip").hidden = $("hoverline").hidden = true; }
-track.onpointerdown = (e) => { try { track.setPointerCapture(e.pointerId); } catch {} jump(timeAtX(e.clientX)); showTip(e.clientX); };
+track.onpointerdown = (e) => { userTook(); try { track.setPointerCapture(e.pointerId); } catch {} jump(timeAtX(e.clientX)); showTip(e.clientX); };
 track.onpointermove = (e) => { showTip(e.clientX); if (track.hasPointerCapture(e.pointerId)) jump(timeAtX(e.clientX)); };
 track.onpointerleave = (e) => { if (!track.hasPointerCapture(e.pointerId)) hideTip(); };
 track.onpointerup = (e) => { if (e.pointerType !== "mouse") hideTip(); };
@@ -839,12 +851,13 @@ track.onkeydown = (e) => {
     : e.key === "Home" ? DUSK : e.key === "End" ? DAWN : null;
   if (t == null) return;
   e.preventDefault();
+  userTook();
   jump(Math.max(DUSK, Math.min(DAWN, Math.round(t / 60) * 60)));
 };
 for (const label of ["5 PM", "8:30", "Midnight", "3:30", "7 AM"]) {
   const s = document.createElement("span"); s.textContent = label; $("hours").append(s);
 }
-$("play").onclick = $("fs-play").onclick = () => setPlaying(!playing);
+$("play").onclick = $("fs-play").onclick = () => { userTook(); setPlaying(!playing); };
 
 // The Display menu: opens under its button, closes on a click elsewhere or Esc.
 function openMenu(open) {
@@ -883,10 +896,7 @@ for (const group of [$("speeds"), $("fs-speeds")]) {
     b.textContent = label;
     b.dataset.speed = value;
     b.setAttribute("aria-pressed", value === speed);
-    b.onclick = () => {
-      speed = value;
-      for (const other of document.querySelectorAll(".speeds button")) other.setAttribute("aria-pressed", other.dataset.speed === String(value));
-    };
+    b.onclick = () => { userTook(); setSpeed(value); };
     group.append(b);
   }
 }
@@ -976,6 +986,8 @@ function drawSelected(m) {
 
 const phone = matchMedia("(max-width: 820px)");     // on phones the details slide up from the bottom
 function select(m) {
+  if (m === selected) return;
+  if (replay) m ? stopReplay() : returnFromReplay();  // a new meteor stops a replay; closing goes back
   selected = m;
   $("details").hidden = !m;
   if (!m) return;
@@ -1004,12 +1016,14 @@ canvas.onpointermove = (e) => {
   if (pointers.size === 2) {
     const [a, b] = pointers.values(), gap = Math.hypot(a.x - b.x, a.y - b.y);
     const box = canvas.getBoundingClientRect();
+    userTook();
     if (pinchGap) zoomAt(gap / pinchGap, (a.x + b.x) / 2 - box.left - size / 2, (a.y + b.y) / 2 - box.top - size / 2);
     panX += dx / 2; panY += dy / 2; applyView();
     pinchGap = gap;
     return;
   }
   if (zoom > 1 && (dragged || Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 5)) {
+    if (!dragged) userTook();
     dragged = true; pickOnRelease = false;
     canvas.style.cursor = "grabbing";
     panX += dx; panY += dy; applyView();
@@ -1024,11 +1038,12 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
 };
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
+  userTook();
   const [x, y] = fromCenter(e);
   zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), x, y);  // ctrlKey = trackpad pinch
 }, { passive: false });
-canvas.ondblclick = () => { zoom = 1; panX = panY = 0; applyView(); };
-$("zoom-slider").oninput = (e) => zoomAt(8 ** Number(e.target.value) / zoom, 0, 0);  // toward the middle of the view
+canvas.ondblclick = () => { userTook(); zoom = 1; panX = panY = 0; applyView(); };
+$("zoom-slider").oninput = (e) => userTook() || zoomAt(8 ** Number(e.target.value) / zoom, 0, 0);  // toward the middle of the view
 $("zoom-slider").onpointerdown = (e) => e.stopPropagation();
 
 // About: tucked into a small link at the bottom; opens over the page.
@@ -1036,76 +1051,240 @@ $("about-open").onclick = () => $("about").showModal();
 $("about-close").onclick = () => $("about").close();
 $("about").onclick = (e) => { if (e.target === $("about")) $("about").close(); };  // click outside the box
 $("close").onclick = () => select(null);
-addEventListener("keydown", (e) => { if (e.key === "Escape" && selected) select(null); });
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || !selected || !$("menu").hidden || $("about").open) return;
+  const tip = document.querySelector('#mi-stats .tip[aria-expanded="true"]');
+  if (tip) { showTipText(null); tip.focus(); }
+  else if (!$("mi-shower-info").hidden) { showMeteorShower(false); $("mi-shower").focus(); }
+  else select(null);
+  e.stopImmediatePropagation();
+}, true);
 
 // ---------- The details, in plain words ----------
 const num = (n, places = 0) => n.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places }).replace("-", "−");
-const MORE = {
-  GEM: "Geminids are grit shed by 3200 Phaethon, a rocky object that swings closer to the Sun than Mercury.",
-  "": "A lone piece of space dust, not part of any known shower.",
-};
-const ROUGHLY = [[0.005, "a grain of sand"], [0.05, "a grain of rice"], [0.5, "a dried pea"], [2, "a paper clip"],
-  [10, "a coin"], [100, "a golf ball"], [Infinity, "an apple or more"]];
+const known = (v) => v != null && Number.isFinite(v);
+const signed = (v, places = 1) => (v > 0 ? "+" : "") + num(v, places);   // num already writes "−"
 const country = (code) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code === "UK" ? "GB" : code); } catch { return code; } };
+const THE = { US: "the US", UK: "the UK", GB: "the UK", NL: "the Netherlands", CZ: "the Czech Republic" };
+const PARENTS = { GEM: "3200 Phaethon" };             // parent bodies we can stand behind
 
-function orbitWords({ axis, ecc, incl, near, far }) {
-  if (ecc >= 1 || axis <= 0) {
-    return ["An open path, not a closed loop",
-      "Its measured speed was a touch too high for an orbit around the Sun. That is almost always a small measuring error, not a visitor from another star."];
+// Grams -> a readable number and unit: µg, mg, g or kg.
+function massParts(g) {
+  if (!known(g)) return null;
+  if (g === 0) return ["0", "g"];
+  const [v, unit] = g < 1e-3 ? [g * 1e6, "µg"] : g < 1 ? [g * 1e3, "mg"] : g < 1000 ? [g, "g"] : [g / 1000, "kg"];
+  return [v < 1 ? v.toPrecision(2) : num(v, v < 10 ? 1 : 0), unit];
+}
+function setNum(el, value, unit) {
+  if (value == null) { el.textContent = "—"; return; }
+  el.replaceChildren(`${value} `, Object.assign(document.createElement("span"), { textContent: unit }));
+}
+function setRows(dl, rows) {
+  dl.replaceChildren(...rows.filter(([, v]) => v != null).map(([k, v]) => {
+    const div = document.createElement("div"), dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = k; dd.textContent = v; div.append(dt, dd); return div;
+  }));
+  return dl.children.length;
+}
+
+function showTipText(tip) {
+  for (const t of document.querySelectorAll("#mi-stats .tip")) {
+    const on = t === tip;
+    t.setAttribute("aria-expanded", String(on));
+    $(t.getAttribute("aria-controls")).hidden = !on;
   }
-  const years = axis ** 1.5;                         // Kepler: years = (size of orbit in AU) to the power 1.5
-  const tilt = incl > 90 ? "going round the opposite way to the planets" : `tilted ${num(incl)}° from the Earth's orbit`;
-  return [`From ${num(near, 2)} to ${num(far, 1)} AU from the Sun, once every ${num(years, years < 10 ? 1 : 0)} years`,
-    `Before it met the Earth it went round the Sun on its own path, ${tilt}. 1 AU is the Earth's distance from the Sun; Jupiter is at 5.2 AU.`];
 }
+for (const t of document.querySelectorAll("#mi-stats .tip")) t.onclick = () => showTipText(t.getAttribute("aria-expanded") === "true" ? null : t);
 
-function familyWords(tj) {
-  const kind = tj > 3 ? "Asteroid-like orbit" : tj > 2 ? "Comet-like orbit (short-period)" : "Comet-like orbit (Halley-type or long-period)";
-  return [kind, `Its Tisserand number is ${num(tj, 2)}: a score for how Jupiter steers an orbit. Above 3 looks like an asteroid's, below 3 like a comet's.`];
+function showMeteorShower(open) {
+  $("mi-shower-info").hidden = !open;
+  $("mi-shower").setAttribute("aria-expanded", String(open));
+  if (selected) $("mi-shower").textContent = `${showerPlural(selected.shower)} ${open ? "−" : "+"}`;
+  if (open) $("mi-shower-info").replaceChildren(...showerInfoNodes(selected.shower));
 }
-
-function trainWords(m) {
-  const { p, why, kind } = m.trainOdds;
-  const value = `About ${num(p * 100)}% chance it left one`;
-  const reason = why === "high"
-    ? `It burned out at ${num(m.h2)} km, above ${TRAIN_ZONE} km. Meteors that stop that high almost never leave a glowing train.`
-    : why === "shower"
-      ? `It got down to ${num(m.h2)} km, ${m.h2 < 85 ? "passing through" : "into"} the 85–93 km layer where trains form. Of ${showerName(m)}s that got that low in a New Mexico camera study, ${num(p * 100)}% left a train lasting over a minute.`
-      : `It got down to ${num(m.h2)} km, ${m.h2 < 85 ? "passing through" : "into"} the 85–93 km layer where trains form. Of meteors on ${kind} orbits that got that low in a New Mexico camera study, ${num(p * 100)}% left a train lasting over a minute.`;
-  const modeled = m.train ? ` With modeled trains on, this one gets one lasting about ${num(m.train.life / 60)} minutes.` : "";
-  return [value, `${reason}${modeled} That camera picked up fainter glows than an eye can.`];
-}
+$("mi-shower").onclick = () => showMeteorShower($("mi-shower-info").hidden);
 
 function showDetails(m) {
-  const time = clockText(m.t);
-  const mg = m.grams < 1;
-  const places = [...new Set(m.stationIds.split(",").map((s) => country(s.slice(0, 2))))];
-  const rows = [
-    ["Shower", showerName(m), MORE[m.shower] ?? "Part of a known shower: dust that shares one parent comet or asteroid."],
-    ["Time", `${time} in Albuquerque`, `${num(m.duration, 2)} seconds from first glow to gone.`],
-    ["Where to look", whereInSky(m), "At its brightest point. Straight up is 90°."],
-    ["Height", `${num(m.h1)} km down to ${num(m.h2)} km`,
-      `About ${num(m.h2 / 11)} times higher than airliners fly, where the air is hundreds of thousands of times thinner than at the ground.`],
-    ["Path", `${num(m.length)} km long`, "The straight line it burned along before the air stopped it."],
-    ["Speed", `${num(m.vInit, 1)} km/s (about ${num(Math.round(m.vInit * 3.6) * 1000)} km/h)`,
-      `Fast enough to cross the United States in about ${num(4500 / m.vInit / 60)} minute${Math.round(4500 / m.vInit / 60) === 1 ? "" : "s"}. On average ${num(m.vAvg, 1)} km/s: the air slows it down.`],
-    ["Entry angle", `${num(m.entry)}° below level`, "0° would skim along the top of the air; 90° would dive straight down."],
-    ["Brightness", `Magnitude ${num(m.best.mag, 1)} from Albuquerque`,
-      `${num(m.peakMag, 1)} as recorded, the standard way: as if 100 km straight overhead. Smaller is brighter; Sirius is −1.5 and the faintest stars you can see are about 6.`],
-    ["Mass", mg ? `${num(m.grams * 1000, m.grams < 0.01 ? 1 : 0)} milligrams` : m.grams < 1.05 ? "1 gram" : `${num(m.grams, m.grams < 10 ? 1 : 0)} grams`,
-      `About as heavy as ${ROUGHLY.find(([g]) => m.grams < g)[1]}. Estimated from how much light it gave off.`],
-    ["Seen by", `${m.cameras} cameras in ${places.join(", ")}`,
-      "Each camera sees it from a different spot. Combining the views pins down its path in 3D."],
-    ["Orbit", ...orbitWords(m.orbit)],
-    ["Family", ...familyWords(m.orbit.tisserand)],
-    ["Persistent train", ...trainWords(m)],
-  ];
-  $("facts").replaceChildren(...rows.flatMap(([label, value, note]) => {
-    const dt = document.createElement("dt"), dd = document.createElement("dd"), small = document.createElement("small");
-    dt.textContent = label; dd.textContent = value; small.textContent = note; dd.append(small);
-    return [dt, dd];
-  }));
+  const compass = COMPASS[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8];
+  $("mi-title").textContent = m.shower === "" ? "Sporadic meteor" : SHOWERS[m.shower] ? `${SHOWERS[m.shower]} meteor` : "Meteor";
+  $("mi-time").textContent = clockText(m.t);
+  $("mi-place").textContent = HERE.name;
+  setNum($("mi-mag"), known(m.best.mag) ? signed(m.best.mag) : null, "mag");
+  const mass = massParts(m.grams);
+  setNum($("mi-mass"), mass?.[0], mass?.[1]);
+  setNum($("mi-speed"), known(m.vInit) ? num(m.vInit, 1) : null, "km/s");
+  setNum($("mi-duration"), known(m.duration) ? num(m.duration, 2) : null, "s");
+  $("tip-bright").textContent = `Peak brightness as seen from ${HERE.name}. Lower numbers mean brighter: under dark skies the faintest stars you can see are about +6, and Sirius is −1.5.`;
+  showTipText(null);
+  setRows($("mi-rows"), [
+    ["Position at peak", `${Math.round(m.best.altitude)}° above the ${compass}ern horizon`],
+    ["Altitude", known(m.h1) && known(m.h2) ? `${num(m.h1)} → ${num(m.h2)} km` : "—"],
+    ["Path length", known(m.length) ? `${num(m.length)} km` : "—"],
+  ]);
+  const more = $("mi-more");
+  more.open = false;
+  const moreRows = setRows(more.querySelector("dl"), [
+    ["Average speed", known(m.vAvg) ? `${num(m.vAvg, 1)} km/s` : null],
+    ["Entry angle", known(m.entry) ? `${num(m.entry)}° below horizontal` : null],
+    ["Magnitude at 100 km", known(m.peakMag) ? signed(m.peakMag) : null],
+  ]);
+  more.querySelector(".hint").textContent = known(m.peakMag)
+    ? `The ${signed(m.best.mag)} brightness is as seen from ${HERE.name}. The ${signed(m.peakMag)} value puts the meteor 100 km straight overhead, so meteors can be compared fairly.` : "";
+  more.hidden = !moreRows;
+  const o = m.orbit, closed = known(o.ecc) && o.ecc < 1 && o.axis > 0, orbit = $("mi-orbit");
+  orbit.open = false;
+  const tj = o.tisserand;
+  orbit.hidden = !setRows(orbit.querySelector("dl"), [
+    ["Parent body", PARENTS[m.shower] ?? null],
+    ["Distance from the Sun", known(o.near) ? closed && known(o.far) ? `${num(o.near, 2)}–${num(o.far, 1)} AU` : `${num(o.near, 2)} AU at closest` : null],
+    ["Orbital period", closed ? `${num(o.axis ** 1.5, o.axis ** 1.5 < 10 ? 1 : 0)} years` : null],
+    ["Inclination", known(o.incl) ? `${num(o.incl)}°` : null],
+    ["Orbit type", known(tj) ? tj > 3 ? "Asteroid-like" : tj > 2 ? "Comet-like (short period)" : "Comet-like (long period)" : null],
+    ["Tisserand parameter (Jupiter)", known(tj) ? num(tj, 2) : null],
+  ]);
+  const chip = $("mi-shower");
+  chip.hidden = !m.shower;
+  showMeteorShower(false);
+  const places = [...new Set((m.stationIds || "").split(",").filter(Boolean).map((s) => s.slice(0, 2).toUpperCase()))]
+    .map((c) => THE[c] ?? country(c));
+  const where = places.length ? ` in ${places.length > 1 ? `${places.slice(0, -1).join(", ")} and ${places.at(-1)}` : places[0]}` : "";
+  $("mi-cams").textContent = known(m.cameras) ? `Recorded by ${m.cameras} camera${m.cameras === 1 ? "" : "s"}${where}` : "";
+  const canReplay = known(m.duration) && m.duration > 0 && known(m.t);
+  $("replay").disabled = !canReplay;
+  $("replay-note").hidden = canReplay;
+  $("replay-note").textContent = canReplay ? "" : "Replay isn't available: this meteor has no timing.";
+  showReplayButtons();
 }
+
+// ---------- Replay this meteor ----------
+// Zoom the sky onto the meteor, go back to just before it, play it at real speed, then wait.
+// The view from before is kept, once, so "Return to previous view" can put everything back.
+// Anything the person does with the sky or the clock hands control back to them.
+let replay = null;                                   // { m, snap, phase: framing|playing|done, endAt }
+let tween = 0, settleTimer = 0;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const LEAD = 1.5, TAIL = 1;                          // seconds before and after the meteor
+
+function cancelTimers() { cancelAnimationFrame(tween); clearTimeout(settleTimer); tween = settleTimer = 0; }
+function showReplayButtons() {
+  $("return").hidden = !(replay && replay.phase === "done");
+  $("details").classList.toggle("compact", !!replay && phone.matches);
+}
+// The person scrubbed, panned, zoomed or changed playback: stop steering, don't snap back.
+function userTook() {
+  if (!replay) return;
+  cancelTimers();
+  replay = null;
+  showReplayButtons();
+}
+function stopReplay() { cancelTimers(); replay = null; showReplayButtons(); }
+function returnFromReplay() {
+  if (!replay) return;
+  const { snap } = replay;
+  stopReplay();
+  zoom = snap.zoom; panX = snap.panX; panY = snap.panY; applyView();
+  jump(snap.now);
+  setSpeed(snap.speed);
+  setPlaying(snap.playing);
+}
+$("return").onclick = () => { const back = selected; returnFromReplay(); if (back) $("replay").focus(); };
+$("replay").onclick = () => startReplay(selected);
+
+// The part of the sky canvas a person can actually see: inside the window, not under the
+// buttons on the sky or a bottom sheet. In px from the canvas center.
+function openSkyBox() {
+  const box = canvas.getBoundingClientRect();
+  let top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
+  const left = Math.max(box.left, 0), right = Math.min(box.right, innerWidth);
+  const sheet = $("details").getBoundingClientRect();
+  if (getComputedStyle($("details")).position === "fixed" && !$("details").hidden) bottom = Math.min(bottom, sheet.top);
+  for (const id of ["tools", "zoom", "fs-bar", "sky-hint"]) {
+    const el = $(id);
+    if (!el || getComputedStyle(el).position !== "absolute" || el.offsetParent === null) continue;
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= top || r.top >= bottom || r.right <= left || r.left >= right) continue;
+    if (r.top - top < bottom - r.bottom) top = Math.max(top, r.bottom + 4); else bottom = Math.min(bottom, r.top - 4);
+  }
+  const cx = box.left + size / 2, cy = box.top + size / 2;
+  return { L: left - cx, R: right - cx, T: top - cy, B: bottom - cy };
+}
+
+// The zoom and pan that show the whole visible path, with room around it.
+function framing(m) {
+  const pts = m.path;
+  if (!pts.length) return { zoom: 1, panX: 0, panY: 0 };
+  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  const v = openSkyBox(), W = v.R - v.L, H = v.B - v.T;
+  if (W < 40 || H < 40) return { zoom: 1, panX: 0, panY: 0 };
+  const PAD = 0.17, w = Math.max(maxX - minX, 0.01), h = Math.max(maxY - minY, 0.01);
+  const fits = (z, px, py) => pts.every((p) => {
+    const x = p.x * baseR * z + px, y = p.y * baseR * z + py;
+    return x >= v.L + 0.06 * W && x <= v.R - 0.06 * W && y >= v.T + 0.06 * H && y <= v.B - 0.06 * H;
+  });
+  let z = Math.min(6, (1 - 2 * PAD) * W / (w * baseR), (1 - 2 * PAD) * H / (h * baseR));
+  for (; z > 1; z *= 0.92) {
+    const R2 = baseR * z, room = R2 - baseR;
+    const px = Math.max(-room, Math.min(room, (v.L + v.R) / 2 - (minX + maxX) / 2 * R2));
+    const py = Math.max(-room, Math.min(room, (v.T + v.B) / 2 - (minY + maxY) / 2 * R2));
+    if (fits(z, px, py)) return { zoom: z, panX: px, panY: py };
+  }
+  return { zoom: 1, panX: 0, panY: 0 };              // a long track: the whole sky shows it all
+}
+
+function startReplay(m) {
+  if (!m || !(m.duration > 0)) return;
+  cancelTimers();
+  const snap = replay?.snap ?? { now, playing, speed, zoom, panX, panY };
+  replay = { m, snap, phase: "framing" };
+  setPlaying(false);
+  showReplayButtons();
+  if (phone.matches || canvas.getBoundingClientRect().top < 0 || canvas.getBoundingClientRect().bottom > innerHeight) {
+    $("dome").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  }
+  const mine = replay;
+  // Wait for scrolling and the sheet to settle, then measure.
+  let lastTop = NaN, still = 0;
+  const settle = () => {
+    if (replay !== mine) return;
+    const top = canvas.getBoundingClientRect().top;
+    still = top === lastTop ? still + 1 : 0; lastTop = top;
+    if (still < 3 && performance.now() - began < 900) { settleTimer = setTimeout(settle, 30); return; }
+    moveCamera(framing(m), () => { if (replay === mine) play(); });
+  };
+  const began = performance.now();
+  settleTimer = setTimeout(settle, 30);
+  const play = () => {
+    jump(Math.max(DUSK, m.t - LEAD));
+    replay.endAt = Math.min(DAWN, m.t + m.duration + TAIL);
+    replay.phase = "playing";
+    setSpeed(1);
+    setPlaying(true);
+  };
+}
+
+function moveCamera(to, then) {
+  const from = { zoom, panX, panY }, ms = reduceMotion.matches ? 0 : 350, t0 = performance.now();
+  const ease = (x) => 1 - (1 - x) ** 3;
+  const step = () => {
+    const f = ms ? Math.min(1, (performance.now() - t0) / ms) : 1, e = ease(f);
+    zoom = Math.exp(Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * e);
+    panX = from.panX + (to.panX - from.panX) * e;
+    panY = from.panY + (to.panY - from.panY) * e;
+    applyView();
+    if (f < 1) tween = requestAnimationFrame(step); else { tween = 0; then(); }
+  };
+  step();
+}
+
+function replayDone() {
+  now = replay.endAt;
+  setPlaying(false);
+  replay.phase = "done";
+  showReplayButtons();
+  showText();
+}
+
 
 const watcher = new ResizeObserver(resize);
 watcher.observe(canvas);

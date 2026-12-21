@@ -6,7 +6,7 @@
 <title>Meteor Replay · Albuquerque, NM</title>
 <meta name="claude:search" content="An interactive replay of real recorded Geminid meteors over Albuquerque on the night of December 13, 2026. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
-<link rel="stylesheet" href="style.css?v=0.21.3">
+<link rel="stylesheet" href="style.css?v=0.22">
 </head>
 <body>
 <main>
@@ -77,12 +77,25 @@
       <ol id="recent"></ol>
     </details>
 
-    <section id="details" hidden>
-      <div id="details-head">
-        <h2>Selected meteor</h2>
-        <button id="close" type="button">Close</button>
+    <section id="details" aria-label="Meteor details" hidden>
+      <div id="mi-head"><h2 id="mi-title"></h2><button id="close" type="button" aria-label="Close meteor details">×</button></div>
+      <p id="mi-when"><b id="mi-time"></b> · <span id="mi-place"></span></p>
+      <div id="mi-stats">
+        <div><button class="tip" type="button" aria-expanded="false" aria-controls="tip-bright">Brightness <span aria-hidden="true">ⓘ</span></button><div class="num" id="mi-mag"></div></div>
+        <div><button class="tip" type="button" aria-expanded="false" aria-controls="tip-mass">Estimated mass <span aria-hidden="true">ⓘ</span></button><div class="num" id="mi-mass"></div></div>
+        <p class="explain" id="tip-bright" hidden></p>
+        <p class="explain" id="tip-mass" hidden>Estimated from the light the meteor gave off. Its real mass could be quite different.</p>
+        <div><p class="label">Speed</p><div class="num" id="mi-speed"></div></div>
+        <div><p class="label">Duration</p><div class="num" id="mi-duration"></div></div>
       </div>
-      <dl id="facts"></dl>
+      <dl id="mi-rows"></dl>
+      <button id="replay" type="button">↻&ensp;Replay this meteor</button>
+      <p id="replay-note" hidden></p>
+      <button id="return" type="button" hidden>Return to previous view</button>
+      <details id="mi-more"><summary>More measurements</summary><dl></dl><p class="hint"></p></details>
+      <details id="mi-orbit"><summary>Orbit &amp; origin</summary><dl></dl></details>
+      <footer id="mi-foot"><button id="mi-shower" class="chip" type="button" aria-expanded="false" aria-controls="mi-shower-info"></button><span id="mi-cams"></span></footer>
+      <div id="mi-shower-info" class="shower-box" role="region" aria-label="Shower details" hidden></div>
     </section>
 
     <button id="about-open" type="button">About this replay</button>
@@ -103,8 +116,8 @@
       <p>Position, timing and peak brightness are measured. The fade in and out is a curve fitted through each measured peak. Dimming near the horizon assumes clear air.</p>
       <p>Data: <a href="https://globalmeteornetwork.org/data/">Global Meteor Network</a>, CC BY 4.0, trimmed and reprojected. Stars and constellations: <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> by Olaf Frohn, BSD-3-Clause, star data from Hipparcos. Shower dates and speeds: the <a href="https://www.amsmeteors.org/">American Meteor Society</a>'s December 2026 activity outlooks.</p>
 </dialog>
-<script src="night.js?v=0.21.3"></script>
-<script src="stars.js?v=0.21.3"></script>
-<script src="sky.js?v=0.21.3"></script>
+<script src="night.js?v=0.22"></script>
+<script src="stars.js?v=0.22"></script>
+<script src="sky.js?v=0.22"></script>
 </body>
 </html>
