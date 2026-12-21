@@ -109,7 +109,7 @@ function setupCalendar(years, initialDates, read) {
   const format = key => months[Number(key.slice(5, 7)) - 1].slice(0, 3) + " " + Number(key.slice(8));
   const mark = type => type === "peak" ? "✦" : "☄";
   const eventLabel = ([name, type, magnitude, time]) => type === "fire"
-    ? "☄ Fireball · " + signed(magnitude) + " mag at " + time : "✦ " + name + " peak";
+    ? "☄ Fireball (" + signed(magnitude) + " mag) at " + time : "✦ " + name + " peak";
   const summaries = new Map();
   let selectedDate, monthKey, featured, revision = 0, pending;
   const go = key => {
