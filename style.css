@@ -157,12 +157,33 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 summary { cursor: pointer; min-height: 32px; }
 #about-open { justify-self: start; min-height: 32px; padding: 0; border: 0; font-size: 14px; font-weight: 400; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; opacity: .75; }
 #about-open:hover { opacity: 1; }
-#about { max-width: 640px; max-height: 85vh; padding: 20px 24px; border: 1px solid var(--line); border-radius: 10px; background: #0f1c20; color: var(--ink); }
+#about { width: min(560px, calc(100vw - 24px)); max-height: 85vh; padding: 20px 24px; border: 1px solid #293b40; border-radius: 12px; background: #0b1417; color: #edf4f1; }
 #about::backdrop { background: rgba(0,0,0,.6); }
 #about-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-#about-head h2 { font-size: 18px; color: var(--ink); }
-#about-close { min-height: 36px; }
-#about p { margin: 10px 0; font-size: 15px; color: var(--soft); }
+#about-head h2 { margin: 0; font: 400 28px/1.15 Georgia, serif; color: #edf4f1; }
+#about-close { min-width: 36px; min-height: 36px; padding: 0; border: 0; background: none; font-size: 24px; line-height: 1; color: #a6b9b9; }
+#about-close:hover, #about-close:focus-visible { color: #edf4f1; }
+#about h3 { margin: 18px 0 4px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #ff8b89; }
+#about .lead { color: #edf4f1; }
+#about .lead strong { font-weight: 600; }
+#about a { color: #ff8b89; }
+#about .actions { margin: 6px 0 0; }
+#about .actions div { display: grid; grid-template-columns: 9.5em 1fr; gap: 4px 16px; padding: 7px 0; border-top: 1px solid #293b40; font-size: 15px; }
+#about .actions dt { color: #edf4f1; }
+#about .actions dd { margin: 0; color: #a6b9b9; }
+#about details { margin-top: 14px; border-top: 1px solid #293b40; }
+#about details:last-of-type { border-bottom: 1px solid #293b40; }
+#about summary { padding: 11px 0; cursor: pointer; font-weight: 600; color: #edf4f1; }
+#about summary:focus-visible { outline: 2px solid #ff8b89; outline-offset: 2px; }
+#about details p { margin-top: 0; }
+@media (max-width: 480px) { #about { padding: 16px; } #about .actions div { grid-template-columns: 1fr; gap: 0; } }
+#menu .opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#menu .help { min-width: 32px; min-height: 32px; padding: 0; border: 0; background: none; font-size: 16px; color: #a6b9b9; }
+#menu .help[aria-expanded=true], #menu .help:hover { color: #ff8b89; }
+#menu .help-text { margin: 0 0 6px; font-size: 13px; line-height: 1.4; color: #a6b9b9; }
+#menu .help-text a { color: #ff8b89; }
+@media (pointer: coarse) { #menu .help { min-width: 44px; min-height: 44px; } }
+#about p { margin: 10px 0; font-size: 15px; color: #a6b9b9; }
 a { color: var(--ink); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 /* Phones and narrow windows, held upright: the sky first and as big as fits, everything else below. */

@@ -109,11 +109,11 @@ Checkboxes:
 - Long exposure trails: off. Keeps the last 30 minutes of streaks drawn.
 - Horizon glow: off.
 
-Under "Experimental":
-- Modeled trains: statistical lingering glows, not observed.
+Under "Experimental" (both off by default):
+- Modeled trains: simulated lingering glows, not recorded.
 - Vivid colors.
 
-The menu closes on a click outside it or on Esc.
+Each experimental option has an ⓘ button beside it. It shows or hides a short note, and works whether the option is on or off. The Modeled trains note cites Cordonnier et al., 2024, "Not So Fast", with a link. The menu closes on a click outside it or on Esc.
 
 ### Zoom and pan
 - Mouse wheel or trackpad pinch zooms toward the pointer. A two-finger pinch zooms on touch screens. The Zoom slider zooms toward the middle. The range is 1x to 8x.
@@ -127,7 +127,11 @@ The menu closes on a click outside it or on Esc.
 - Esc exits full screen when nothing is selected and the menu is closed.
 
 ### About
-"About this replay" at the bottom opens a dialog explaining the map, timing, brightness, colors, picking, zoom, trains and stars, plus credits. It closes with the Close button, a click outside it, or Esc.
+- The "About Meteor Replay" link at the bottom opens a dialog titled "About Meteor Replay".
+- It shows a bold first sentence, then "Reading the sky", "Playing back the night" and an "Exploring the sky" table: Inspect a meteor, Deselect, Zoom, Pan, Reset zoom. On narrow phones each table row stacks.
+- "How accurate is it?" and "Data & credits" are two separate collapsed sections. Each opens with a click, Enter or Space, and both are collapsed again every time the dialog opens.
+- Data & credits links to the Global Meteor Network, d3-celestial and the American Meteor Society.
+- It closes with the × button, a click outside it, or Esc. Focus then returns to the About link.
 
 ## Things you can check against numbers
 

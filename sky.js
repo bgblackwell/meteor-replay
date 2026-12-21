@@ -1048,7 +1048,13 @@ $("zoom-slider").oninput = (e) => userTook() || zoomAt(8 ** Number(e.target.valu
 $("zoom-slider").onpointerdown = (e) => e.stopPropagation();
 
 // About: tucked into a small link at the bottom; opens over the page.
-$("about-open").onclick = () => $("about").showModal();
+$("about-open").onclick = () => { for (const d of $("about").querySelectorAll("details")) d.open = false; $("about").showModal(); };
+$("about").addEventListener("close", () => $("about-open").focus());
+// The ⓘ notes beside the experimental Display options, usable whether the option is on or off.
+for (const b of document.querySelectorAll("#menu .help")) b.onclick = () => {
+  const open = b.getAttribute("aria-expanded") !== "true";
+  b.setAttribute("aria-expanded", open); $(b.getAttribute("aria-controls")).hidden = !open;
+};
 $("about-close").onclick = () => $("about").close();
 $("about").onclick = (e) => { if (e.target === $("about")) $("about").close(); };  // click outside the box
 $("close").onclick = () => select(null);
