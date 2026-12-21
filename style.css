@@ -294,6 +294,17 @@ body.full.display-open #details { visibility: hidden; }
 #track::before { content: ""; position: absolute; inset: -8px 0; }
 #tip { z-index: 2; bottom: calc(100% + 10px); }
 #grip, #zoom-reset { display: none; }
+/* Keep the clock and Exit in place while the desktop sky is idle. */
+#dome.full:not(.compact-bar).resting :is(#fs-play, #fs-speeds, #menu-button, #zoom) {
+  opacity: 0;
+  pointer-events: none;
+}
+#dome.full:not(.compact-bar).resting #fs-clock { color: var(--soft); }
+@media (prefers-reduced-motion: no-preference) {
+  #dome.full:not(.compact-bar) :is(#fs-play, #fs-speeds, #menu-button, #zoom) {
+    transition: opacity 180ms ease;
+  }
+}
 #dome.compact-bar.resting #fs-play, #dome.compact-bar.resting #menu-button,
 #dome.compact-bar.resting #fs-rate { display: none; }
 #dome.compact-bar.resting #tools { background: rgba(11,20,23,.65); box-shadow: none; }
@@ -412,15 +423,3 @@ body.full.display-open #details { visibility: hidden; }
 #app-links a, #app-links button { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
 #app-links a { text-decoration: none; color: var(--pink); gap: 4px; text-underline-offset: 3px; }
 #app-links a span:first-child { text-decoration: underline; }
-
-/* Keep the clock and Exit in place while the desktop sky is idle. */
-#dome.full:not(.compact-bar).resting :is(#fs-play, #fs-speeds, #menu-button, #zoom) {
-  opacity: 0;
-  pointer-events: none;
-}
-#dome.full:not(.compact-bar).resting #fs-clock { color: var(--soft); }
-@media (prefers-reduced-motion: no-preference) {
-  #dome.full:not(.compact-bar) :is(#fs-play, #fs-speeds, #menu-button, #zoom) {
-    transition: opacity 180ms ease;
-  }
-}
