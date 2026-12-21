@@ -12,7 +12,7 @@
 
 // ---------- 1. Where you stand ----------
 // Change these numbers and reload. The meteors stay put in space; only your view moves.
-const HERE = { name: "Albuquerque, NM", lat: 35.08, lon: -106.65, heightKm: 1.6, timeZone: "America/Denver" };
+const HERE = { name: "Albuquerque, NM", lat: 35.08, lon: -106.65, heightKm: 1.6, timeZone: NIGHT_ZONE };
 
 const START = Date.parse(NIGHT.start);      // ms; every meteor time counts seconds from here
 const HOUR = 3600;
@@ -135,7 +135,7 @@ for (const [id, t, shower, la1, lo1, h1, la2, lo2, h2, duration, peakMag, peakHt
   const best = path.reduce((p, q) => (q.mag < p.mag ? q : p));
   if (best.mag > FAINTEST) continue;                 // too faint to see from here
   const length = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);   // km
-  const [headColor, tailColor] = meteorColors(vInit, best.mag);
+  const [headColor, tailColor] = meteorColors(vInit ?? length / duration, best.mag);
   meteors.push({ headColor, tailColor,
     id, t, shower, duration, path, best, speed: length / duration, h1, h2, length, peakMag,
     vInit, vAvg, entry, grams, cameras, stationIds,
@@ -258,6 +258,7 @@ const TRAIN_MINUTES = [[1, 2, 119], [2, 5, 185], [5, 10, 139], [10, 15, 54], [15
 function trainChance(m) {
   if (m.h2 > TRAIN_ZONE) return { p: 0.01, why: "high" };
   if (TRAIN_RATE[m.shower] != null) return { p: TRAIN_RATE[m.shower], why: "shower" };
+  if (!Number.isFinite(m.orbit.tisserand)) return { p: 0, why: "unknown" };
   const [, p, kind] = TRAIN_BY_ORBIT.find(([top]) => m.orbit.tisserand <= top);
   return { p, why: "orbit", kind };
 }
@@ -580,7 +581,7 @@ function skyFlash() {
 
 function setColors() {
   const pick = $("vivid").checked ? vividColors : meteorColors;
-  for (const m of meteors) [m.headColor, m.tailColor] = pick(m.vInit, m.best.mag);
+  for (const m of meteors) [m.headColor, m.tailColor] = pick(m.vInit ?? m.speed, m.best.mag);
 }
 
 // ---------- Title card ----------
@@ -720,13 +721,13 @@ function showTitleCard() {
   $("night").replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
   $("place").textContent = HERE.name;
   document.title = `Meteor Replay · ${nightText(from, to, HERE.timeZone)} · ${HERE.name}`;
-  showerCounts = {};
+  showerCounts = Object.create(null);
   for (const m of meteors) showerCounts[m.shower] = (showerCounts[m.shower] || 0) + 1;
   nightShowers = observedShowers();
   showShower(null);
   if (!nightShowers.length) {
     $("showers").hidden = true;
-    if (!meteors.length) $("place").textContent += " · No meteors recorded for this night";
+    if (!meteors.length) $("count-total").textContent = " recorded";
     return;
   }
   const row = $("shower-row"), more = $("shower-more");
@@ -823,8 +824,15 @@ const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest"
 const clockOptions = { timeZone: HERE.timeZone, hour: "numeric", minute: "2-digit" };
 const minuteFormat = new Intl.DateTimeFormat("en-US", clockOptions);
 const secondFormat = new Intl.DateTimeFormat("en-US", { ...clockOptions, second: "2-digit" });
+// A clock change never changes elapsed seconds. Name the zone on nights
+// when two different instants can otherwise appear to be the same time.
+const changesZone = zoneAbbr(START + DUSK * 1000) !== zoneAbbr(START + DAWN * 1000);
+const zoneSuffix = t => changesZone ? " " + zoneAbbr(START + t * 1000) : "";
 const timeText = t => minuteFormat.format(START + t * 1000);
 const clockText = t => secondFormat.format(START + t * 1000).replace(/\s+/g, " ");
+const eventTime = t => clockText(t) + zoneSuffix(t);
+$("recent").classList.toggle("zone-times", changesZone);
+$("fs-clock").classList.toggle("zone-times", changesZone);
 const clockDigits = document.createTextNode(""), meridiem = document.createElement("small");
 $("clock").replaceChildren(clockDigits, meridiem);
 $("count-total").textContent = ` / ${meteors.length.toLocaleString()}`;
@@ -836,9 +844,10 @@ function setText(el, value) {
 function showText() {
   const clock = clockText(now);
   const [hms, ampm] = clock.split(" ");
-  if ($("clock").dataset.t !== clock) {
-    $("fs-clock").textContent = clock;
-    $("clock").dataset.t = clock;
+  const displayTime = clock + zoneSuffix(now);
+  if ($("clock").dataset.t !== displayTime) {
+    $("fs-clock").textContent = displayTime;
+    $("clock").dataset.t = displayTime;
     clockDigits.data = hms + " ";
     setText(meridiem, ampm || "");
   }
@@ -846,7 +855,7 @@ function showText() {
   setText($("count-now"), next.toLocaleString());
   const track = $("track");
   track.setAttribute("aria-valuenow", Math.round(now));
-  track.setAttribute("aria-valuetext", clock);
+  track.setAttribute("aria-valuetext", displayTime);
   $("playhead").style.left = `${100 * (now - DUSK) / (DAWN - DUSK)}%`;
   const done = Math.ceil((now - DUSK) / 600);
   if (done !== priorBin) {
@@ -939,7 +948,7 @@ const feedRows = Array.from({ length: 5 }, () => {
     if (!m) return;
     const mag = Number.isFinite(m.best.mag) ? signed(m.best.mag) + " mag" : "—";
     const metric = feedMode === "long" ? m.duration.toFixed(2) + " s" : mag;
-    const time = clockText(m.t);
+    const time = eventTime(m.t);
     const values = [time, m.shower === "" ? "Sporadic" : showerName(m),
       `${Math.round(m.best.altitude)}° ${COMPASS_SHORT[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`,
       `${Math.round(m.speed)} km/s`, metric, "›"];
@@ -955,11 +964,11 @@ function showRecent(force = false) {
   if (renderedFeed === key) return;
   renderedFeed = key;
   emptyRow.hidden = ranked ? ranked.length > 0 : next > 0;
-  if (!emptyRow.hidden) emptyRow.textContent = ranked ? "No measurements available." : "None yet tonight.";
+  if (!emptyRow.hidden) emptyRow.textContent = !meteors.length ? "No recorded meteors met the visibility criteria" : ranked ? "No measurements available." : "None yet tonight.";
   feedRows.forEach((row, i) => row.render(ranked ? ranked[i] : meteors[next - 1 - i]));
 }
-const showerName = (m) => SHOWERS[m.shower] ?? m.shower + " shower";
-const showerPlural = code => NIGHT.showers[code] ?? `${code} shower`;
+const showerName = (m) => Object.hasOwn(SHOWERS, m.shower) ? SHOWERS[m.shower] : m.shower + " shower";
+const showerPlural = code => Object.hasOwn(NIGHT.showers, code) ? NIGHT.showers[code] : `${code} shower`;
 const whereInSky = ({ best }) =>
   `${Math.round(best.altitude)}° up in the ${COMPASS[Math.round((best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`;
 
@@ -1044,7 +1053,7 @@ const timeAtX = (x) => {
 };
 function showTip(x) {
   const t = timeAtX(x), box = track.getBoundingClientRect();
-  $("tip").textContent = timeText(t);
+  $("tip").textContent = timeText(t) + zoneSuffix(t);
   $("tip").style.left = `${100 * (t - DUSK) / (DAWN - DUSK)}%`;
   $("tip").hidden = false;
   $("hoverline").style.left = $("tip").style.left;
@@ -1490,7 +1499,7 @@ $("mi-shower").onclick = () => showMeteorShower($("mi-shower-info").hidden);
 function showDetails(m) {
   const compass = COMPASS[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8];
   $("mi-title").textContent = m.shower === "" ? "Sporadic meteor" : SHOWERS[m.shower] ? `${SHOWERS[m.shower]} meteor` : "Meteor";
-  $("mi-time").textContent = clockText(m.t);
+  $("mi-time").textContent = eventTime(m.t);
   $("mi-place").textContent = HERE.name;
   setNum($("mi-mag"), known(m.best.mag) ? signed(m.best.mag) : null, "mag");
   const mass = massParts(m.grams);

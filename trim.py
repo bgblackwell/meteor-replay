@@ -8,6 +8,7 @@ import math
 from math import radians, degrees, sin, cos, tan, acos
 from pathlib import Path
 import shutil
+import re
 from urllib.request import urlopen
 from zoneinfo import ZoneInfo
 
@@ -84,7 +85,7 @@ def names(path):
     result = {}
     with path.open(encoding="utf-8", errors="replace") as f:
         for fields in csv.reader((line for line in f if line.startswith('"')), delimiter="|"):
-            if len(fields) > 6:
+            if len(fields) > 6 and fields[3].strip() and fields[6].strip():
                 result.setdefault(fields[3].strip(), fields[6].strip())
     if result.get("GEM") != "Geminids":
         raise ValueError("Unexpected IAU catalog")
@@ -93,36 +94,68 @@ def names(path):
 
 def source_time(path):
     with path.open() as f:
-        return datetime.fromisoformat(f.readline().split("generated on ")[1].split(" UTC")[0])
+        _, sep, stamp = f.readline().partition("generated on ")
+        if not sep or " UTC" not in stamp:
+            raise ValueError("Missing GMN generation time in " + str(path))
+        instant = datetime.fromisoformat(stamp.split(" UTC")[0])
+        return instant if instant.tzinfo else instant.replace(tzinfo=UTC)
 
 
 def records(paths, day, fixed=False):
     noon, start, end = bounds(day, fixed)
-    prefixes = tuple(d.isoformat() for d in (day, day + timedelta(days=1)))
+    # Each GMN month is in UTC. Both ends can be on the following UTC day.
+    prefixes = tuple(d.isoformat() for d in (start.date(), end.date()))
     rows = {}
     skipped = 0
-    for path in sorted(paths, key=source_time):
+    if not paths:
+        raise ValueError("No source files")
+    ordered = sorted(paths, key=source_time)
+    if source_time(ordered[-1]) < end:
+        raise ValueError("Latest summary predates sunrise for " + str(day))
+    for path in ordered:
+        header = False
         with path.open(errors="replace") as f:
             for line in f:
+                if line.startswith("#") and "Unique trajectory" in line:
+                    columns = [c.strip() for c in line.split(";")]
+                    header = (len(columns) == 86 and columns[LAT1] == "LatBeg"
+                              and columns[DURATION] == "Duration" and columns[PEAK_MAG] == "Peak")
+                    if not header:
+                        raise ValueError("Unexpected GMN schema in " + str(path))
                 if line.startswith("#") or not line.strip():
                     continue
-                if not line.split(";", 3)[TIME].strip().startswith(prefixes):
+                parts = line.split(";", 3)
+                if len(parts) < 4:
+                    skipped += 1
                     continue
-                col = [s.strip() for s in line.split(";")]
-                if len(col) != 86:
-                    raise ValueError("Unexpected GMN schema in " + str(path))
-                when = datetime.fromisoformat(col[2]).replace(tzinfo=UTC)
-                if not start <= when < end:
+                stamp = parts[TIME].strip()
+                if not stamp.startswith(prefixes):
                     continue
                 try:
+                    when = datetime.fromisoformat(stamp)
+                    if when.tzinfo is None:
+                        when = when.replace(tzinfo=UTC)
+                    if not start <= when < end:
+                        continue
+                    col = [c.strip() for c in line.split(";")]
+                    if len(col) != 86 or not col[ID]:
+                        raise ValueError("Malformed trajectory")
                     row = trim(col, when, noon)
-                    if row[9] <= 0:
-                        raise ValueError("Invalid duration")
+                    if (row[9] <= 0 or abs(row[3]) > 90 or abs(row[6]) > 90
+                            or abs(row[4]) > 180 or abs(row[7]) > 180
+                            or row[5] < 0 or row[8] < 0):
+                        raise ValueError("Invalid timing or position")
+                    # Rounding to centiseconds must not place a row at sunrise.
+                    row[1] = min(row[1], (end - noon).total_seconds() - 0.01)
                     json.dumps(row, allow_nan=False)
                 except (ValueError, OverflowError):
                     skipped += 1
                     continue
                 rows[row[0]] = row
+        if not header:
+            raise ValueError("Missing GMN header in " + str(path))
+    if not rows:
+        raise ValueError("No valid source observations for " + str(day))
     events = sorted((r for r in rows.values() if above(r)), key=lambda r: r[1])
     print(day, start.astimezone(ZONE).strftime("%H:%M"), end.astimezone(ZONE).strftime("%H:%M"),
           len(rows), "global,", len(events), "above horizon,", skipped, "invalid")
@@ -146,7 +179,8 @@ MASS_KG, STATIONS, STATION_IDS = 79, 84, 85   # mass is kept in grams
 def maybe(text, places):
     """A number, or None if the file left it empty. Extras never cost a meteor its place."""
     try:
-        return round(float(text), places)
+        value = float(text)
+        return round(value, places) if math.isfinite(value) else None
     except ValueError:
         return None
 
@@ -154,19 +188,22 @@ def maybe(text, places):
 def grams(text):
     """Mass in grams, to 3 significant figures: the measurement is not finer than that."""
     kg = maybe(text, 12)
-    return None if kg is None else float(f"{kg * 1000:.3g}")
+    return None if kg is None or kg < 0 else float(f"{kg * 1000:.3g}")
 
 def trim(col, when, noon):
     num = lambda i, places: round(float(col[i]), places)
+    code = "" if col[SHOWER] == "..." else col[SHOWER]
+    if not re.fullmatch(r"[A-Za-z0-9]{0,12}", code):
+        raise ValueError("Invalid shower code")
     return [
         col[ID],
         round((when - noon).total_seconds(), 2),
-        "" if col[SHOWER] == "..." else col[SHOWER],   # "" = sporadic
+        code,
         num(LAT1, 4), num(LON1, 4), num(HT1, 2),
         num(LAT2, 4), num(LON2, 4), num(HT2, 2),
         num(DURATION, 2), num(PEAK_MAG, 2), num(PEAK_HT, 2),
         maybe(col[V_INIT], 2), maybe(col[V_AVG], 2), maybe(col[ELEV], 2),
-        grams(col[MASS_KG]), int(col[STATIONS]), col[STATION_IDS],
+        grams(col[MASS_KG]), int(col[STATIONS]) if col[STATIONS].isdigit() else None, col[STATION_IDS],
         maybe(col[RA_GEO], 3), maybe(col[DEC_GEO], 3),
         maybe(col[A], 4), maybe(col[E], 4), maybe(col[INCL], 3), maybe(col[Q_NEAR], 4),
         maybe(col[Q_FAR], 4), maybe(col[PERI], 3), maybe(col[NODE], 3), maybe(col[TISSERAND], 3),
@@ -184,7 +221,11 @@ def main():
     parser.add_argument("--beta1-fixture", type=Path, metavar="FILE",
                         help="Write the original fixed-window test JSON from the beta-1 git tag, then exit")
     parser.add_argument("--output", type=Path, default=ROOT / "nights")
+    parser.add_argument("--include-test-nights", action="store_true",
+                        help="Add leap day, New Year and DST cases to a separate QA output folder")
     args = parser.parse_args()
+    if args.include_test_nights and args.output.resolve() == (ROOT / "nights").resolve():
+        parser.error("Use --output with a separate QA folder for test nights")
     if args.beta1_fixture:
         import subprocess
         original = subprocess.check_output(["git", "show", "beta-1:night.js"], cwd=ROOT, text=True)
@@ -197,13 +238,14 @@ def main():
         return
     catalog = names(fetch(args.cache, MDC))
     years = {}
-    for key in DATES:
+    dates = DATES
+    if args.include_test_nights:
+        dates += ("2024-02-29", "2025-12-31", "2026-03-07", "2026-10-31")
+    for key in sorted(dates):
         day = date.fromisoformat(key)
         _, start, end = bounds(day)
         sources = {GMN + dt.strftime("traj_summary_monthly_%Y%m.txt") for dt in (start, end)}
         data = records([fetch(args.cache, url) for url in sorted(sources)], day)
-        if not data["meteors"]:
-            raise ValueError("No candidates for prototype night " + key)
         codes = sorted({row[2] for row in data["meteors"] if row[2]})
         data["showers"] = {c: catalog[c] for c in codes if c in catalog}
         print("Missing shower codes:", set(codes) - catalog.keys())
@@ -211,6 +253,7 @@ def main():
         years.setdefault(day.year, []).append(key)
     for year, dates in years.items():
         write(args.output / (str(year) + ".json"), dates)
+    write(args.output / "years.json", sorted(map(str, years)))
 
 
 if __name__ == "__main__":
