@@ -12,7 +12,7 @@
 
 // ---------- 1. Where you stand ----------
 // Change these numbers and reload. The meteors stay put in space; only your view moves.
-const HERE = { name: "Albuquerque, NM", lat: 35.08, lon: -106.65, heightKm: 1.6, utcOffset: -7 };
+const HERE = { name: "Albuquerque, NM", lat: 35.08, lon: -106.65, heightKm: 1.6, timeZone: "America/Denver" };
 
 const START = Date.parse(NIGHT.start);      // ms; every meteor time counts seconds from here
 const HOUR = 3600;
@@ -568,10 +568,26 @@ function setColors() {
 }
 
 // ---------- Title card ----------
-// Filled in from the data, so another night or place only needs new data and settings.
-// A shower is listed as active if it has 20 or more meteors tonight, biggest first, shown as tags.
+// Filled in from the data and settings, so another night or place only needs new data.
+
+// The observing night as dates in the place's own time zone: "December 13–14, 2026",
+// "January 31–February 1, 2026", "December 31, 2026–January 1, 2027", or one date.
+function nightText(fromMs, toMs, timeZone) {
+  const parts = (ms) => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "long", day: "numeric" })
+    .formatToParts(ms).map((p) => [p.type, p.value]));
+  const a = parts(fromMs), b = parts(toMs);
+  if (a.year !== b.year) return `${a.month} ${a.day}, ${a.year}–${b.month} ${b.day}, ${b.year}`;
+  if (a.month !== b.month) return `${a.month} ${a.day}–${b.month} ${b.day}, ${b.year}`;
+  if (a.day !== b.day) return `${a.month} ${a.day}–${b.day}, ${b.year}`;
+  return `${a.month} ${a.day}, ${a.year}`;
+}
+// "MST" or "MDT", from the moment itself, so daylight saving changes are handled.
+const zoneAbbr = (ms) => new Intl.DateTimeFormat("en-US", { timeZone: HERE.timeZone, timeZoneName: "short" })
+  .formatToParts(ms).find((p) => p.type === "timeZoneName")?.value ?? "";
+
 // Shower facts, from the American Meteor Society's December 2026 activity outlooks:
-// active dates and maximum (month-day), entry speed, and a short note.
+// active dates and date of maximum (month-day), entry speed, and a short note. Order is the
+// catalog's priority. A shower missing here is unknown, never assumed inactive.
 const SHOWER_INFO = {
   GEM: { from: "12-01", to: "12-24", peak: "12-14", speed: 34,
     note: "One of the year's strongest showers. Its slow, often bright meteors are crumbs of the rocky asteroid 3200 Phaethon." },
@@ -584,60 +600,96 @@ const SHOWER_INFO = {
 };
 const monthDay = (md) => { const [m, d] = md.split("-").map(Number);
   return `${new Date(Date.UTC(2000, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })} ${d}`; };
-let showerCounts = {};
-function showTitleCard() {
-  const local = (t) => new Date(START + t * 1000 + HERE.utcOffset * HOUR * 1000);
-  const evening = local(DUSK), morning = local(DAWN);
-  const month = (d) => d.toLocaleDateString("en-US", { timeZone: "UTC", month: "short" });
-  const night = month(evening) === month(morning)
-    ? `${month(evening)} ${evening.getUTCDate()}–${morning.getUTCDate()}, ${morning.getUTCFullYear()}`
-    : `${month(evening)} ${evening.getUTCDate()} – ${month(morning)} ${morning.getUTCDate()}, ${morning.getUTCFullYear()}`;
-  $("place").textContent = HERE.name;
-  $("night").textContent = `Night of ${night}`;
-  $("recorded").textContent = `${meteors.length.toLocaleString()} recorded`;
-  document.title = `Meteor Replay · ${HERE.name}`;
-  const counts = showerCounts = {};
-  for (const m of meteors) if (m.shower && SHOWERS[m.shower]) counts[m.shower] = (counts[m.shower] || 0) + 1;
-  const active = Object.entries(counts).filter(([, n]) => n >= 20).sort((a, b) => b[1] - a[1]).map(([code]) => code);
-  const list = $("shower-tags");
-  list.replaceChildren(...active.map((code) => {
-    const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button"; b.className = "tag"; b.dataset.shower = code;
-    b.textContent = `${showerName({ shower: code })}s`;
-    b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "shower-pop");
-    b.onclick = () => showShower(b.getAttribute("aria-expanded") === "true" ? null : b);
-    li.append(b); return li;
-  }));
-  $("showers").hidden = active.length === 0;
+// A month-day as a UTC interval in the year that puts it nearest the night.
+function dayRange(md, nearMs) {
+  const [m, d] = md.split("-").map(Number), y = new Date(nearMs).getUTCFullYear();
+  const pick = [y - 1, y, y + 1].map((yy) => Date.UTC(yy, m - 1, d)).sort((p, q) => Math.abs(p - nearMs) - Math.abs(q - nearMs))[0];
+  return [pick, pick + 86400000];
+}
+// Active: its activity period overlaps the night (an end exactly at the start doesn't count).
+// At peak: its date of maximum (a UTC day) overlaps the night. Never guessed from counts.
+function activeShowers(fromMs, toMs, info = SHOWER_INFO) {
+  const out = [];
+  Object.entries(info).forEach(([code, s], priority) => {
+    const start = dayRange(s.from, fromMs)[0];
+    let end = dayRange(s.to, fromMs)[1];
+    if (end <= start) end += 365 * 86400000;
+    if (!(start < toMs && end > fromMs)) return;
+    const [p0, p1] = dayRange(s.peak, fromMs);
+    out.push({ code, priority, peak: p0 < toMs && p1 > fromMs, name: `${showerName({ shower: code })}s` });
+  });
+  return out.sort((a, b) => (b.peak - a.peak) || (a.priority - b.priority) || a.name.localeCompare(b.name));
 }
 
-// The little card that opens under a shower tag.
-function showShower(tag) {
-  const pop = $("shower-pop");
-  for (const b of document.querySelectorAll(".tag")) b.setAttribute("aria-expanded", String(b === tag));
-  if (!tag) { pop.hidden = true; return; }
-  const code = tag.dataset.shower, info = SHOWER_INFO[code];
-  const rows = info ? [["Active", `${monthDay(info.from)} – ${monthDay(info.to)}`], ["Peak", monthDay(info.peak)],
-    ["Speed", `${info.speed} km/s`]] : [];
-  rows.push(["Tonight", `${showerCounts[code].toLocaleString()} recorded`]);
-  pop.replaceChildren();
-  const h = document.createElement("h3"); h.textContent = `${showerName({ shower: code })}s`; pop.append(h);
-  const dl = document.createElement("dl");
-  for (const [k, v] of rows) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
-  pop.append(dl);
-  if (info) { const p = document.createElement("p"); p.textContent = info.note; pop.append(p); }
-  pop.hidden = false;
-  const box = $("showers").getBoundingClientRect(), t = tag.getBoundingClientRect();
-  pop.style.top = `${t.bottom - box.top + 6}px`;
-  pop.style.left = `${Math.max(0, Math.min(t.left - box.left, box.width - pop.offsetWidth))}px`;
+let showerCounts = {}, nightShowers = [];
+const SPARK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 0 L7.2 4.8 L12 6 L7.2 7.2 L6 12 L4.8 7.2 L0 6 L4.8 4.8 Z"/></svg>';
+function showerTag(s) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = s.peak ? "tag peak" : "tag"; b.dataset.shower = s.code;
+  b.innerHTML = s.peak ? SPARK : "";
+  b.append(s.peak ? `${s.name} · at peak` : s.name);
+  b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "shower-info");
+  b.onclick = () => showShower(b.getAttribute("aria-expanded") === "true" ? null : b);
+  return b;
 }
-addEventListener("pointerdown", (e) => { if (!$("shower-pop").hidden && !e.target.closest("#shower-pop, .tag")) showShower(null); });
+function showTitleCard() {
+  const from = START + DUSK * 1000, to = START + DAWN * 1000;
+  $("night").textContent = nightText(from, to, HERE.timeZone);
+  $("place").textContent = HERE.name;
+  document.title = `Meteor Replay · ${HERE.name}`;
+  showerCounts = {};
+  for (const m of meteors) showerCounts[m.shower] = (showerCounts[m.shower] || 0) + 1;
+  nightShowers = activeShowers(from, to);
+  showShower(null);
+  if (!Object.keys(SHOWER_INFO).length) { $("showers").hidden = true; return; }  // no catalog: unknown, so say nothing
+  const row = $("shower-row"), more = $("shower-more");
+  more.hidden = true; more.replaceChildren(); row.replaceChildren();
+  if (!nightShowers.length) {
+    const q = document.createElement("span"); q.className = "tag quiet";
+    q.textContent = showerCounts[""] ? "Sporadic meteors" : "No active showers";
+    row.append(q);
+  } else {
+    row.append(showerTag(nightShowers[0]));
+    const rest = nightShowers.slice(1);
+    if (rest.length) {
+      more.append(...rest.map(showerTag));
+      const t = document.createElement("button");
+      t.type = "button"; t.className = "tag more"; t.setAttribute("aria-controls", "shower-more"); t.setAttribute("aria-expanded", "false");
+      const label = () => t.textContent = more.hidden ? `+ ${rest.length} other shower${rest.length > 1 ? "s" : ""}` : "Show fewer";
+      t.onclick = () => {
+        const closing = !more.hidden, hadFocus = more.contains(document.activeElement);
+        if (closing && document.querySelector('#shower-more .tag[aria-expanded="true"]')) showShower(null);
+        more.hidden = closing; t.setAttribute("aria-expanded", String(!closing)); label();
+        if (hadFocus) t.focus();
+      };
+      label(); row.append(t);
+    }
+  }
+  $("showers").hidden = false;
+}
+
+// The details for one shower, shown under the tags.
+function showShower(tag) {
+  const box = $("shower-info");
+  for (const b of document.querySelectorAll(".tag[data-shower]")) b.setAttribute("aria-expanded", String(b === tag));
+  if (!tag) { box.hidden = true; return; }
+  const s = nightShowers.find((x) => x.code === tag.dataset.shower), info = SHOWER_INFO[s.code];
+  const h = document.createElement("h3"); h.textContent = s.name;
+  const status = document.createElement("p"); status.className = "status"; status.textContent = s.peak ? "At peak tonight" : "Active tonight";
+  const dl = document.createElement("dl");
+  for (const [k, v] of [["Active", `${monthDay(info.from)} – ${monthDay(info.to)}`], ["Peak", monthDay(info.peak)],
+    ["Speed", `${info.speed} km/s`], ["Tonight", `${(showerCounts[s.code] || 0).toLocaleString()} recorded`]]) {
+    const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd);
+  }
+  const p = document.createElement("p"); p.textContent = info.note;
+  box.replaceChildren(h, ...(s.peak ? [status] : []), dl, p);
+  box.hidden = false;
+}
 addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || $("shower-pop").hidden) return;
-  const open = document.querySelector('.tag[aria-expanded="true"]');
+  if (e.key !== "Escape" || $("shower-info").hidden) return;
+  const open = document.querySelector('.tag[data-shower][aria-expanded="true"]');
   showShower(null); if (open) open.focus(); e.stopImmediatePropagation();
 }, true);
-addEventListener("resize", () => showShower(null));
 
 // ---------- 7. Clock and controls ----------
 let now = 10 * HOUR;                                 // 10 PM, in seconds after noon
@@ -656,13 +708,21 @@ function jump(t) {
 const SHOWERS = { GEM: "Geminid", HYD: "Sigma Hydrid", MON: "Monocerotid", COM: "Comae Berenicid", "": "Not part of a known shower" };
 const COMPASS_SHORT = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
-const timeText = (t, parts) => new Date(START + t * 1000 + HERE.utcOffset * HOUR * 1000)
-  .toLocaleTimeString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit", ...parts });
+const timeText = (t, parts) => new Date(START + t * 1000)
+  .toLocaleTimeString("en-US", { timeZone: HERE.timeZone, hour: "numeric", minute: "2-digit", ...parts });
 const clockText = (t) => timeText(t, { second: "2-digit" });
 
 function showText() {
-  $("clock").textContent = $("fs-clock").textContent = clockText(now);
-  $("count").textContent = `${next.toLocaleString()} of ${meteors.length.toLocaleString()} so far`;
+  const clock = clockText(now);
+  $("fs-clock").textContent = clock;
+  const [hms, ampm] = clock.split(" ");
+  if ($("clock").dataset.t !== clock) {
+    $("clock").dataset.t = clock;
+    $("clock").replaceChildren(hms, Object.assign(document.createElement("small"), { textContent: ampm || "" }));
+  }
+  $("tz").textContent = zoneAbbr(START + now * 1000);
+  $("count-now").textContent = next.toLocaleString();
+  $("count-total").textContent = ` / ${meteors.length.toLocaleString()}`;
   const track = $("track");
   track.setAttribute("aria-valuenow", Math.round(now));
   track.setAttribute("aria-valuetext", clockText(now));
@@ -1017,8 +1077,7 @@ function trainWords(m) {
 }
 
 function showDetails(m) {
-  const time = new Date(START + m.t * 1000 + HERE.utcOffset * HOUR * 1000)
-    .toLocaleTimeString("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit", second: "2-digit" });
+  const time = clockText(m.t);
   const mg = m.grams < 1;
   const places = [...new Set(m.stationIds.split(",").map((s) => country(s.slice(0, 2))))];
   const rows = [

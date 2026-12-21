@@ -5,9 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Meteor Replay · Albuquerque, NM</title>
 <meta name="claude:search" content="An interactive replay of real recorded Geminid meteors over Albuquerque on the night of December 13, 2026. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Overpass:wght@400;600;800&display=swap">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
-<link rel="stylesheet" href="style.css?v=0.19">
+<link rel="stylesheet" href="style.css?v=0.20">
 </head>
 <body>
 <main>
@@ -27,6 +26,7 @@
         <label><input id="vivid" type="checkbox"> Vivid colors</label>
       </div>
     </div>
+    <p id="sky-hint">Click a streak to explore it.</p>
     <label id="zoom"><span>Zoom</span><input id="zoom-slider" type="range" min="0" max="1" step="0.01" value="0"></label>
     <div id="fs-bar">
       <button id="fs-play" type="button">Pause</button>
@@ -37,16 +37,25 @@
 
   <section id="panel">
     <header>
-      <h1 id="app-name"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="20" cy="4" r="1.6"/><path d="M20 4 L2 9 M20 4 L4 15 M20 4 L8 20 M20 4 L14 22 M20 4 L19 21"/></svg>Meteor Replay</h1>
-      <p id="night-line"><span id="night">Night of Dec 13–14, 2026</span>&ensp;·&ensp;<span id="recorded"></span></p>
-      <p id="place-line"><span id="place">Albuquerque, NM</span></p>
-      <div id="showers" hidden><span id="showers-label">Active showers</span><ul id="shower-tags"></ul><div id="shower-pop" role="dialog" aria-label="Shower details" hidden></div></div>
-      <p id="intro">Every streak is a real meteor recorded by cameras, reconstructed as you'd have seen it from the ground. Click one to explore it.</p>
+      <p id="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="20" cy="4" r="1.6"/><path d="M20 4 L2 9 M20 4 L4 15 M20 4 L8 20 M20 4 L14 22 M20 4 L19 21"/></svg><span>Meteor Replay</span></p>
+      <h1 id="night">December 13–14, 2026</h1>
+      <p id="place">Albuquerque, NM</p>
+      <div id="showers" hidden>
+        <div id="shower-row"></div>
+        <div id="shower-more" hidden></div>
+        <div id="shower-info" role="region" aria-label="Shower details" hidden></div>
+      </div>
     </header>
 
     <div id="now">
-      <div id="clock">10:00 PM</div>
-      <div id="count"></div>
+      <div>
+        <p class="label">Local time<span id="tz"></span></p>
+        <div id="clock"></div>
+      </div>
+      <div id="so-far">
+        <p class="label">Meteors so far</p>
+        <div id="count"><b id="count-now"></b><span id="count-total"></span></div>
+      </div>
     </div>
 
     <div id="timeline">
@@ -85,6 +94,7 @@
     <h2 id="about-title">About this replay</h2>
     <button id="about-close" type="button">Close</button>
   </div>
+      <p>Every streak is a real meteor recorded by cameras, reconstructed as you'd have seen it from the ground.</p>
       <p>The center is straight up and the rim is the horizon. East is on the left because you are looking up, not down at a map.</p>
       <p>The clock can run fast, but each streak always crosses at the speed it really had. How long a streak lingers afterwards depends on how bright it was: faint ones are gone in about half a second, bright ones hang whole for a moment and then shrink back, and fireballs glow for a few seconds, as in video of real meteors.</p>
       <p>Each meteor's position, timing and peak brightness are measured. Its look is modeled: a white-hot head drawn like a star of the same brightness, slow meteors a little warmer and bright ones a little greener near the head, and a narrowing orange-leaning wake. No screen can be as bright as a fireball, so the brightest are shown by a bigger point and, past magnitude −6, a faint brightening of the whole sky. "Vivid colors" (experimental, in the Display menu) pushes those tints much further, toward the strong orange, yellow and green that cameras sometimes catch in bright meteors; faint meteors stay paler.</p>
@@ -94,8 +104,8 @@
       <p>Position, timing and peak brightness are measured. The fade in and out is a curve fitted through each measured peak. Dimming near the horizon assumes clear air.</p>
       <p>Data: <a href="https://globalmeteornetwork.org/data/">Global Meteor Network</a>, CC BY 4.0, trimmed and reprojected. Stars and constellations: <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> by Olaf Frohn, BSD-3-Clause, star data from Hipparcos. Shower dates and speeds: the <a href="https://www.amsmeteors.org/">American Meteor Society</a>'s December 2026 activity outlooks.</p>
 </dialog>
-<script src="night.js?v=0.19"></script>
-<script src="stars.js?v=0.19"></script>
-<script src="sky.js?v=0.19"></script>
+<script src="night.js?v=0.20"></script>
+<script src="stars.js?v=0.20"></script>
+<script src="sky.js?v=0.20"></script>
 </body>
 </html>
