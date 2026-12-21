@@ -729,9 +729,9 @@ const clockText = (t) => timeText(t, { second: "2-digit" });
 
 function showText() {
   const clock = clockText(now);
-  $("fs-clock").textContent = clock;
   const [hms, ampm] = clock.split(" ");
   if ($("clock").dataset.t !== clock) {
+    $("fs-clock").textContent = clock;
     $("clock").dataset.t = clock;
     $("clock").replaceChildren(`${hms} `, Object.assign(document.createElement("small"), { textContent: ampm || "" }));
   }
@@ -828,12 +828,14 @@ function frame(ms) {
 
 function setSpeed(value) {
   speed = value;
+  $("fs-rate").value = String(value);
   for (const b of document.querySelectorAll(".speeds button")) b.setAttribute("aria-pressed", b.dataset.speed === String(value));
 }
 function setPlaying(on) {
   if (on && now >= DAWN) jump(DUSK);
   if (!on) showText();
   playing = on;
+  $("fs-play").classList.toggle("running", on);
   $("play").textContent = $("sky-play").textContent = $("fs-play").textContent = on ? "Pause" : "Play";
 }
 
@@ -886,10 +888,12 @@ $("play").onclick = $("sky-play").onclick = $("fs-play").onclick = () => { userT
 // The Display menu: opens under its button, closes on a click elsewhere or Esc.
 function openMenu(open) {
   $("menu").hidden = !open;
+  document.body.classList.toggle("display-open", open);
+  if (open) $("menu").scrollTop = 0;
   $("menu-button").setAttribute("aria-expanded", open);
 }
 $("menu-button").onclick = () => openMenu($("menu").hidden);
-addEventListener("pointerdown", (e) => { if (!$("tools").contains(e.target)) openMenu(false); });
+addEventListener("pointerdown", (e) => { if (!$("menu").hidden && !$("menu").contains(e.target) && !$("menu-button").contains(e.target)) openMenu(false); });
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("menu").hidden) { openMenu(false); $("menu-button").focus(); e.stopImmediatePropagation(); } });
 $("vivid").onchange = setColors;
 
@@ -899,12 +903,30 @@ $("vivid").onchange = setColors;
 const dome = $("dome"), page = document.documentElement;
 const fullscreenOn = () => dome.classList.contains("full");
 const browserFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+// Keep Exit above the phone inspector. Move existing controls so state and
+// keyboard navigation stay in sync as the device rotates or exits full screen.
+const smallScreen = matchMedia("(max-width: 960px), (pointer: coarse)");
+function syncToolbar() {
+  const compact = fullscreenOn() && smallScreen.matches;
+  dome.classList.toggle("compact-bar", compact);
+  if (compact) {
+    $("tools").prepend($("fs-bar"));
+    $("menu").prepend($("zoom"));
+  } else {
+    dome.append($("fs-bar"));
+    $("sky-controls").append($("zoom"));
+  }
+  $("fullscreen").textContent = compact ? "Exit" : fullscreenOn() ? "Exit full screen" : "Full screen";
+  $("fullscreen").setAttribute("aria-label", fullscreenOn() ? "Exit full screen" : "Full screen");
+}
+smallScreen.addEventListener("change", () => { if (fullscreenOn()) syncToolbar(); });
+$("fs-rate").onchange = (e) => { userTook(); setSpeed(Number(e.target.value)); };
 function setFull(on) {
+  openMenu(false);
   dome.classList.toggle("full", on);
   document.body.classList.toggle("full", on);
-  $("fullscreen").textContent = on ? "Exit full screen" : "Full screen";
+  syncToolbar();
   resize();
-  zoomAt(1, 0, 0);
   if (on && !browserFull()) (page.requestFullscreen || page.webkitRequestFullscreen)?.call(page)?.catch?.(() => {});
   if (!on && browserFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
 }
@@ -1016,6 +1038,7 @@ function select(m) {
   selected = m;
   $("details").hidden = !m;
   if (!m) return;
+  openMenu(false);
   showDetails(m);                                    // the show keeps going; the meteor stays lit in pink
   if (!fullscreenOn() && !phone.matches) $("details").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }

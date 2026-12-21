@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.25.0">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.25.1">
 <title>Meteor Replay · Albuquerque, NM</title>
 <meta name="claude:search" content="An interactive replay of real recorded Geminid meteors over Albuquerque on the night of December 13, 2026. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
-<link rel="stylesheet" href="style.css?v=0.25.0">
+<link rel="stylesheet" href="style.css?v=0.25.1">
 </head>
 <body>
 <main>
   <div id="dome">
     <canvas id="sky" role="img" aria-label="Map of the whole sky with meteors crossing it"></canvas>
     <div id="tools">
-      <button id="menu-button" type="button" aria-expanded="false" aria-controls="menu">Display</button>
+      <button id="menu-button" type="button" aria-expanded="false" aria-controls="menu" aria-label="Display"><span>Display</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.3"/><circle cx="14" cy="17" r="2.3"/></svg></button>
       <button id="fullscreen" type="button">Full screen</button>
       <div id="menu" hidden>
         <label><input id="stars" type="checkbox" checked> Stars</label>
@@ -38,6 +38,11 @@
       <button id="fs-play" type="button">Pause</button>
       <div id="fs-speeds" class="speeds" role="group" aria-label="Clock speed"></div>
       <span id="fs-clock"></span>
+      <select id="fs-rate" aria-label="Playback speed">
+        <option value="1">1×</option>
+        <option value="60" selected>60×</option>
+        <option value="300">300×</option>
+      </select>
     </div>
   </div>
 
@@ -138,8 +143,8 @@
     <p>Shower dates and speeds from the <a href="https://www.amsmeteors.org/">American Meteor Society</a>’s December 2026 activity outlooks.</p>
   </details>
 </dialog>
-<script src="night.js?v=0.25.0"></script>
-<script src="stars.js?v=0.25.0"></script>
-<script src="sky.js?v=0.25.0"></script>
+<script src="night.js?v=0.25.1"></script>
+<script src="stars.js?v=0.25.1"></script>
+<script src="sky.js?v=0.25.1"></script>
 </body>
 </html>

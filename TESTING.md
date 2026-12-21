@@ -123,7 +123,8 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 ### Full screen
 - The "Full screen" button makes the sky fill the whole window as a rectangle. It also asks the browser for real full screen where allowed; iPhones don't allow it, so there it fills the window only.
 - At zoom 1 the whole round sky is centered. Zooming in fills the window edge to edge.
-- Corner controls: Play/Pause, speeds and clock in one corner; Display, Exit full screen and the Zoom slider in others.
+- Touch devices and windows up to 960px wide have a single top toolbar with Play/Pause, time, speed selector, Display (sliders icon) and Exit. Zoom is inside Display. Pinch remains available. With a meteor selected, verify Exit still works on the first tap. Closing Display should reveal the same selection.
+- On wider desktops, corner controls: Play/Pause, speeds and clock in one corner; Display, Exit full screen and the Zoom slider in others.
 - Esc exits full screen when nothing is selected and the menu is closed.
 
 ### About
