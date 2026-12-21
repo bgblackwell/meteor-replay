@@ -630,6 +630,16 @@ const SHOWER_INFO = {
 // Describe the stream, never an individual detection. A shower's namesake
 // marks a reference point, and its radiant can drift over the season.
 const STREAM_NOTES = {
+  DOU: "These fast December meteors take their name from a star in Ursa Major, the Great Bear that contains the Big Dipper.",
+  SCC: "The southern delta-Cancrids are a winter shower named for a star in Cancer, the crab. They have a northern counterpart.",
+  SSX: "These swift meteors take their name from 6 Sextantis, a star in the faint constellation of the sextant.",
+  ALY: "This winter shower is named for the brightest star in Lynx, a faint line of stars between the Great Bear and Auriga.",
+  CMI: "This shower is named for Canis Minor, the little dog. Its two main stars form a short line near Orion.",
+  DKD: "The December kappa-Draconids take their name from a star in Draco, the dragon that curls around the Little Dipper.",
+  EVE: "These meteors are named for a star in Vela, the sails of the ship once known as Argo Navis.",
+  PTS: "These relatively slow meteors take their name from a star in Taurus, the bull that faces Orion in the winter sky.",
+  OER: "This slow shower is named for a star in Eridanus, the celestial river that begins near Orion’s foot.",
+  PSU: "These fast meteors take their name from Psi Ursae Majoris, a star in the Great Bear just south of the Big Dipper.",
   AIC: "This late-summer shower takes its name from Iota Ceti, a star in the tail of Cetus, the whale.",
   AOA: "These meteors trace back to Aquarius, the water bearer. Several showers share this stretch of sky in August.",
   AUD: "These slow meteors fan out from the northern sky near Draco, the dragon that winds between the two Bears.",
@@ -666,6 +676,10 @@ const STREAM_NOTES = {
 // from WMPL's gmn_shower_table_20230518.txt. First and last solar longitude
 // samples converted to calendar dates. These are not peak predictions.
 const STREAM_WINDOWS = {
+  DOU: ["12-13","12-30",56], SCC: ["12-13","01-28",27], SSX: ["12-12","12-27",66],
+  ALY: ["12-07","01-04",50], CMI: ["11-14","01-01",38], DKD: ["12-01","12-11",44],
+  EVE: ["11-23","12-15",42], PTS: ["11-23","12-12",25], OER: ["10-16","12-12",28],
+  PSU: ["11-29","12-11",61],
   AIC: ["08-10","09-12",38], AOA: ["08-06","08-31",37], AUD: ["08-03","09-07",21],
   EQA: ["08-01","08-17",20], ETR: ["08-07","08-12",65], FTC: ["08-08","08-25",52],
   KAP: ["07-12","08-23",66], NDA: ["07-31","09-16",38], PAU: ["07-26","08-14",44],

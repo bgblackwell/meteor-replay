@@ -41,7 +41,11 @@ Stage A is local only. Use the local server and check the evening date in Albuqu
 | --- | --- | --- | --- |
 | ?night=2026-01-22 | 5:24 PM – 7:11 AM MST | 83 | 63 |
 | ?night=2026-08-12 | 8:00 PM – 6:24 AM MDT | 63 | 534 |
+| ?night=2026-12-09 | 4:55 PM – 7:04 AM MST | 85 | 1,093 |
 | ?night=2026-12-13 | 4:56 PM – 7:07 AM MST | 86 | 5,449 |
+| ?night=2026-12-15 | 4:56 PM – 7:08 AM MST | 86 | 783 |
+
+Under Brightest, replay the first meteor on both added nights. Expect 10:56:44 PM on December 9 (−5.0 mag, estimated 584 g, 3.36 s) and 2:02:03 AM on December 16 (−6.4 mag, 0.77 s). The latter is part of the December 15 evening. Verify Return restores the previous view.
 
 Check Back and Forward, replay and Return on each date. Verify that 2026-02-30 is invalid, 2026-01-21 is outside this preview and a future night is pending. A failed JSON request should show a connection message without silently substituting another night.
 
@@ -172,7 +176,7 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 
 ## Known limits
 
-- Three nights in Albuquerque. No calendar yet.
+- Five nights in Albuquerque. No calendar yet.
 - Brightness, mass and orbit come from the network's measurements and estimates. Mass in particular is a rough estimate from the light given off.
 - Detailed shower facts are limited to four December showers.
 - Modeled trains are statistical, not observed.

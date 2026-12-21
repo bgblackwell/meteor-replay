@@ -6,13 +6,15 @@ Explore recorded meteors from Albuquerque, New Mexico. The default replay opens 
 
 To preview: double-click start.command (the first time, right-click it and choose Open if macOS warns), or run python3 serve.py in Terminal. It opens http://localhost:8000. Save any file and the page reloads by itself; untick Auto to refresh manually. Press Ctrl+C or close the Terminal window to stop.
 
-## Stage A · Three observing nights
+## Stage A · Five observing nights
 
 Use the local server, not file URLs. Append one of these queries to the preview address.
 
 - `?night=2026-01-22` — quiet winter night
 - `?night=2026-08-12` — Perseids
+- `?night=2026-12-09` — 10:56:44 PM fireball
 - `?night=2026-12-13` — Geminids (default)
+- `?night=2026-12-15` — 2:02:03 AM fireball on December 16
 
 Each key is the Albuquerque evening date. The timeline covers approximate sunset to sunrise. The public counts reflect local visibility and camera coverage.
 

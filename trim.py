@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent
 ZONE = ZoneInfo("America/Denver")
 UTC = timezone.utc
 LAT, LON = 35.08, -106.65
-DATES = ("2026-01-22", "2026-08-12", "2026-12-13")
+DATES = ("2026-01-22", "2026-08-12", "2026-12-09", "2026-12-13", "2026-12-15")
 GMN = "https://globalmeteornetwork.org/data/traj_summary_data/monthly/"
 MDC = "https://iaumdc.astro.sk/downloads/lists_shw_data/streamfulldata.txt"
 
