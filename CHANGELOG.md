@@ -1,0 +1,50 @@
+# Changelog
+
+One line per published release, newest first. Versions follow RELEASING.md. Before v0.25.0 the numbers were two-part (v0.24 = 0.24.0).
+
+- **0.27.1** (2026-12-21): Mark the beta and link to public GitHub feedback
+- **0.27.0** (2026-12-21): Rank the five longest meteors by recorded duration
+- **0.26.2** (2026-12-21): Stabilize Recent during scrolling and isolate the landscape sky
+- **0.26.1** (2026-12-21): Anchor centered icons to the sky and fill the landscape pane
+- **0.26.0** (2026-12-21): Add nightly highlights, mobile sky layout, draggable inspector and immersive playback
+- **0.25.2** (2026-12-21): Activate buttons on completed touch without waiting for a compatibility click
+- **0.25.1** (2026-12-20): Keep Exit reachable in one compact mobile sky toolbar
+- **0.25.0** (2026-12-20): Improve touch navigation, mobile playback and replay framing
+- **0.24.2** (2026-12-20): About opens without a focus ring on the close button; tight ring when tabbed to
+- **0.24.1** (2026-12-20): Smaller, quieter close button in About
+- **0.24** (2026-12-20): About Meteor Replay rewrite; notes beside the experimental Display options
+- **0.23.1** (2026-12-20): Zooming stays in the box; full screen fills the window as a rectangle. Add TESTING.md for testers.
+- **0.23** (2026-12-20): Zooming in lets the sky fill the window; zooming back out returns it to its box
+- **0.22** (2026-12-20): New meteor panel and Replay this meteor (zooms in, replays it at real speed, returns to the previous view)
+- **0.21.3** (2026-12-20): Date heading uses proportional digits and a spaced range dash
+- **0.21.2** (2026-12-20): Date heading in the system font like the clock; revert this commit to go back to Georgia
+- **0.21.1** (2026-12-20): Sky labels use the system font too
+- **0.21** (2026-12-20): Radiant wordmark logo in the header
+- **0.20.1** (2026-12-20): Match the header design reference (tag wording, disclosure, details box, sporadic state, time row spacing)
+- **0.20** (2026-12-20): Date-led header from the design brief (Georgia wordmark, shower tags with at-peak and a disclosure, local time and meteors-so-far row, America/Denver time zone)
+- **0.19** (2026-12-20): Active showers as tags; clicking one shows its dates, peak, speed and a short note
+- **0.18.3** (2026-12-20): The place on its own bold line, without "Meteors over"
+- **0.18.2** (2026-12-20): Meteor Replay is the big title; the night, then the place, as small lines under it
+- **0.18.1** (2026-12-20): Name it Meteor Replay, star-atlas lettering and a radiant mark on the title
+- **0.18** (2026-12-20): Title card built from the data (place, night, count, active showers) and the new intro
+- **0.17.2** (2026-12-20): Remove the timeline caption
+- **0.17.1** (2026-12-20): Fix the sky freezing (a faint meteor head got a negative size); keep the sky radius positive during layout changes
+- **0.17** (2026-12-20): Streaks linger by brightness (bright ones hang whole, then shrink back); picking a meteor no longer pauses
+- **0.16.1** (2026-12-20): Version-stamp file links so browsers never mix old and new files after a release
+- **0.16** (2026-12-20): Zoom slider; phone layout (sky first, bigger tap targets, details slide up from the bottom, full screen fits a phone)
+- **0.15** (2026-12-20): Zoom and drag the sky, speed buttons in full screen, Horizon glow toggle (off by default), clearer Recent meteors header, About tucked into a link
+- **0.14** (2026-12-20): Meteor heads drawn like stars of the same brightness, tail width by brightness, sky flash only for fireballs
+- **0.13** (2026-12-20): Display menu with an Experimental section (modeled trains, vivid colors) and full screen
+- **0.12** (2026-12-20): Remove the Milky Way; Recent meteors lower, collapsible, even rows; clock with seconds; timeline shows the time on hover
+- **0.11** (2026-12-20): Milky Way behind the stars
+- **0.10** (2026-12-20): Remove the Show choice (one-person and city views)
+- **0.9** (2026-12-20): Persistent train odds and modeled trains toggle
+- **0.8** (2026-12-20): Easier meteor picking (recent meteors list, pick on press, bigger target, 1.5 s grace), see-through labels and a Grid toggle
+- **0.7** (2026-12-20): Meteors look like footage (bright head, tapering colored tail, fireball glow and sky flash) and a what-one-person-would-notice view
+- **0.6** (2026-12-20): Bright stars get a soft fading glow instead of a hard-edged disc
+- **0.5** (2026-12-20): Streaks fade from the tail end first
+- **0.4** (2026-12-19): Click a meteor to explore its details
+- **0.3** (2026-12-19): Real star field and constellations with toggles
+- **0.2** (2026-12-19): Long exposure trails draw in with the meteor instead of appearing whole
+- **0.1** (2026-12-19): Center the dome on Retina displays and keep it in view in small windows
+- **0** (2026-12-19): Geminid night replay over Albuquerque
