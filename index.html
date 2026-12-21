@@ -7,7 +7,7 @@
 <meta name="claude:search" content="An interactive replay of real recorded Geminid meteors over Albuquerque on the night of December 13, 2026. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
-<link rel="stylesheet" href="style.css?v=0.17.1">
+<link rel="stylesheet" href="style.css?v=0.17.2">
 </head>
 <body>
 <main>
@@ -54,7 +54,6 @@
         <div id="tip" aria-hidden="true" hidden></div>
       </div>
       <div id="hours" aria-hidden="true"></div>
-      <p>Recorded meteors bright enough to see, per 10 minutes. Hover to see a time, click or drag to go there.</p>
     </div>
 
     <div id="controls">
@@ -92,8 +91,8 @@
       <p>Position, timing and peak brightness are measured. The fade in and out is a curve fitted through each measured peak. Dimming near the horizon assumes clear air.</p>
       <p>Data: <a href="https://globalmeteornetwork.org/data/">Global Meteor Network</a>, CC BY 4.0, trimmed and reprojected. Stars and constellations: <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> by Olaf Frohn, BSD-3-Clause, star data from Hipparcos.</p>
 </dialog>
-<script src="night.js?v=0.17.1"></script>
-<script src="stars.js?v=0.17.1"></script>
-<script src="sky.js?v=0.17.1"></script>
+<script src="night.js?v=0.17.2"></script>
+<script src="stars.js?v=0.17.2"></script>
+<script src="sky.js?v=0.17.2"></script>
 </body>
 </html>
