@@ -76,19 +76,22 @@ Data sources:
 
 - On mobile the sliders and expand icons sit on opposite upper corners of the sky. On desktop both are in the sky’s upper right corner. Check that toggling full screen switches to inward corners and keeps a centered 44px target.
 
-### Recent and Brightest meteors
+### Recent, Brightest and Longest meteors
 - Recent shows up to five events through the current playhead. Each row includes time, shower, direction, elevation, speed and local peak magnitude. Narrow layouts use two lines.
 - Brightest ranks the entire night by ascending apparent magnitude even if playback has not reached the event yet. On this night expect −4.4, −4.3, −3.8, −3.5 and −3.3 mag. First is the 5:19:28 AM Geminid. Test on desktop and mobile, including selecting, replaying twice and returning to the previous time. Check collapse and expand.
-- At 5 PM Recent is empty. Brightest still shows all five. Switching lists must not change time or pause playback.
+- Longest ranks the whole night by recorded duration. Expect 4.11, 3.48, 3.22, 2.76 and 2.60 seconds. Check that switching back to Brightest restores magnitude units.
+- Select the fourth Longest row (7:21:29 PM). Only that row should have a coral border. Switch to Brightest and back, then close details. Check that the highlight clears. In Recent, the selection should follow its meteor until it leaves the list.
+- With the keyboard, open a row with Enter. Focus should move to Close. Escape returns to the matching row or the active list tab if the meteor has left the list.
+- At 5 PM Recent is empty. Brightest and Longest still show all five. Switching lists must not change time or pause playback.
 
 ### Meteor panel
-Opens when a meteor is picked from the sky, a trail or Recent meteors. On phones it slides up from the bottom. In full screen on a computer it floats over the sky on the right.
+Opens when a meteor is picked from the sky, a trail or any of the three lists. On phones it slides up from the bottom. In full screen on a computer it floats over the sky on the right.
 - Title: "Geminid meteor" (or "Sporadic meteor", or "Meteor" when the shower isn't known), with a × close button. Below it, the meteor's own time with seconds, then "Albuquerque, NM".
-- Four values: Brightness (signed magnitude as seen from Albuquerque, for example "+3.3 mag"), Estimated mass (µg, mg, g or kg), Speed (km/s at entry), Duration (s).
+- Four values: Brightness (signed magnitude as seen from Albuquerque, for example "+3.3 mag"), Estimated mass (µg, mg, g or kg), Entry speed (km/s), Duration (s).
 - Brightness and Estimated mass each have an ⓘ button. Only one explanation is open at a time.
-- Rows: Position at peak ("41° above the southeastern horizon"), Altitude ("102 → 99 km"), Path length (km).
+- Rows: Entry angle ("68° below horizontal"), Altitude (start → end, "96 km → 87 km"), Path length (km).
 - "↻ Replay this meteor" (see below).
-- "More measurements" (collapsed): average speed, entry angle, magnitude at 100 km.
+- "More measurements" (collapsed): average speed, position at peak, magnitude at 100 km.
 - "Orbit & origin" (collapsed): parent body (only "3200 Phaethon" for Geminids), distance from the Sun, orbital period, inclination, orbit type, Tisserand parameter.
 - Footer: a shower tag that opens the same card as the header's, and "Recorded by N camera(s) in …".
 - Missing values show "—" or the row is left out. A meteor with no timing shows the Replay button disabled with an explanation.
@@ -125,6 +128,7 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 - In landscape the canvas fills the available sky pane. The horizon stays circular. At approximately 750 × 402 the canvas should be about 390 × 390 with a 342px horizon diameter. Check with Safari toolbars both visible and hidden.
 
 ### Full screen
+- With full keyboard navigation enabled, Tab and Shift+Tab must skip controls behind the sky. The floating inspector should remain accessible. Exit full screen and check that the timeline and list are reachable again.
 - The outward corners icon (Full screen) makes the sky fill the whole window as a rectangle. It also asks the browser for real full screen where allowed; iPhones don't allow it, so there it fills the window only.
 - At zoom 1 the whole round sky is centered. Zooming in fills the window edge to edge.
 - Touch devices and windows up to 960px wide have a single top toolbar with Play/Pause, time, speed selector, Display (sliders icon) and Exit. Zoom is inside Display. Pinch remains available. With a meteor selected, verify Exit still works on the first tap. Closing Display should reveal the same selection.
