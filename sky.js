@@ -627,6 +627,41 @@ const SHOWER_INFO = {
   COM: { from: "12-05", to: "02-04", peak: "12-19", speed: 63,
     note: "A faint, long-lasting shower of swift meteors that keeps going into early February." },
 };
+// Describe the stream, never an individual detection. A shower's namesake
+// marks a reference point, and its radiant can drift over the season.
+const STREAM_NOTES = {
+  AIC: "This late-summer shower takes its name from Iota Ceti, a star in the tail of Cetus, the whale.",
+  AOA: "These meteors trace back to Aquarius, the water bearer. Several showers share this stretch of sky in August.",
+  AUD: "These slow meteors fan out from the northern sky near Draco, the dragon that winds between the two Bears.",
+  EQA: "Named for Epsilon Aquarii, this is one of the slower showers to cross the summer sky.",
+  ETR: "These swift meteors take their name from Triangulum, a small triangle of stars between Andromeda and Aries.",
+  FTC: "These meteors fan out from Cassiopeia, easy to spot by the W formed by its five brightest stars.",
+  KAP: "The kappa-Perseids share a constellation with the better-known August Perseids, but their meteors come from a different stream.",
+  NDA: "The northern and southern delta-Aquariids appear to fan out from two different parts of the sky around Aquarius.",
+  PAU: "This shower takes its name from Piscis Austrinus, the southern fish. Its brightest star is Fomalhaut.",
+  SIA: "These meteors belong to the southern branch of the iota-Aquariids, one of several summer showers named for Aquarius.",
+  CVD: "These January meteors trace back toward Canes Venatici, the hunting dogs beneath the handle of the Big Dipper.",
+  JBC: "These fast meteors are named for a star in Crater, a faint constellation shaped like a cup on the back of Hydra.",
+  LBO: "This winter shower is named for Lambda Boötis, a star in the kite-shaped constellation of the herdsman.",
+  NCC: "These relatively slow meteors trace back to Cancer, the faint constellation between Gemini and Leo.",
+  OHY: "The omicron-Hydrids are one of several fast showers named for stars along the winding body of Hydra, the water snake.",
+  ACA: "Trace these streaks backward and they lead toward Sirius, the brightest star in the night sky.",
+  DAD: "This December shower is named for Thuban, a star in Draco that once marked the north celestial pole.",
+  DRV: "These meteors are among the fastest of the December showers. Their paths trace back toward Virgo.",
+  DSA: "This slow December shower takes its name from Delta Arietis, a star in Aries, the ram.",
+  DZT: "This shower is named for Zeta Tauri, the star at the tip of one of the bull’s horns in Taurus.",
+  GCM: "These meteors take their name from Gamma Canis Majoris, a star in the constellation of the Great Dog.",
+  JLL: "Despite their January name, the lambda-Leonids can appear as early as late November. Their namesake is a star in Leo.",
+  MVE: "From Albuquerque, the mu-Velids appear to stream from low in the south, toward Vela, the sails.",
+  OLE: "The omicron-Leonids are a long-lasting stream named for a star in Leo. They overlap the Geminids in December.",
+  ORN: "The northern chi-Orionids appear near Orion’s raised club. They move more slowly than the Geminids that share the December sky.",
+  ORS: "This slower shower takes its name from the chi stars near Orion’s raised club. It has a northern counterpart.",
+  PIH: "The pi-Hydrids are exceptionally fast. Their namesake star lies near the tail of Hydra, the water snake.",
+  THA: "The November theta-Aurigids linger into December. They’re named for a star in Auriga, the charioteer.",
+  THY: "The 33 in this shower’s name refers to a star in Hydra, the longest constellation in the sky.",
+  TPY: "These fast meteors trace back toward Pyxis, a small southern constellation that represents a mariner’s compass.",
+  M25Y1: "First identified in December 2025, this candidate shower appears to fan out from the far northern sky."
+};
 // Approximate 2026 activity windows and median geocentric speeds (km/s)
 // from WMPL's gmn_shower_table_20230518.txt. First and last solar longitude
 // samples converted to calendar dates. These are not peak predictions.
@@ -724,8 +759,6 @@ function showerInfoNodes(code) {
   const thisYear = NIGHT.date.startsWith("2026-");
   const info = thisYear && SHOWER_INFO[code];
   const [from, to, speed] = (thisYear && STREAM_WINDOWS[code]) || [];
-  const events = meteors.filter(m => m.shower === code);
-  const best = events.reduce((a, m) => !a || m.best.mag < a.best.mag ? m : a, null);
   const h = document.createElement("h3");
   h.textContent = showerPlural(code);
   const status = document.createElement("p");
@@ -735,18 +768,15 @@ function showerInfoNodes(code) {
   const rows = [
     ["Active", info ? range(info.from, info.to) : from ? "≈ " + range(from, to) : "Not listed"],
     ["Peak", info?.peak ? monthDay(info.peak) : "Not listed"],
-    ["Speed", info ? `${info.speed} km/s` : speed ? `≈ ${speed} km/s` :
-      known(best?.vInit) ? `${num(best.vInit, 1)} km/s at entry` : "Not listed"],
-    ["Tonight", `${events.length.toLocaleString()} recorded`]
+    ["Speed", info ? `${info.speed} km/s` : speed ? `≈ ${speed} km/s` : "Not listed"],
+    ["Tonight", `${showerCounts[code].toLocaleString()} recorded`]
   ];
   const dl = document.createElement("dl");
   for (const [k, v] of rows) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
+  const note = SHOWER_INFO[code]?.note ?? STREAM_NOTES[code];
+  if (!note) return [h, status, dl];
   const p = document.createElement("p");
-  if (info?.note) p.textContent = info.note;
-  else if (best) {
-    const subject = events.length === 1 ? "This meteor" : "The brightest meteor from this shower";
-    p.textContent = `${subject} appeared at ${clockText(best.t)} and was brightest ${whereInSky(best)}.`;
-  }
+  p.textContent = note;
   return [h, status, dl, p];
 }
 addEventListener("keydown", (e) => {
