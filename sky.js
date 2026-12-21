@@ -308,7 +308,8 @@ const trainsNow = () => trains.filter((m) => m.t <= now && now < m.t + m.train.l
 // ---------- 6. Draw ----------
 const $ = (id) => document.getElementById(id);
 const canvas = $("sky"), ctx = canvas.getContext("2d");
-let size = 0, R = 0;                                 // canvas width and dome radius, in px
+let sizeW = 0, sizeH = 0, R = 0;                     // canvas width, height and dome radius, in px
+let autoFull = false;                                // the sky filled the window because you zoomed in
 let dpr = 1, baseR = 0;                              // pixel density; dome radius when not zoomed
 let zoom = 1, panX = 0, panY = 0;                    // zoom (1 to 8) and how far the dome is shifted, px
 // How long a streak lingers, by how bright the meteor got. A faint one is a quick scratch that
@@ -345,9 +346,9 @@ function lightAt(m, s, age) {
 
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1);
-  size = canvas.clientWidth;
-  baseR = Math.max(1, size / 2 - 24);                 // never zero or less, even mid-layout
-  canvas.width = canvas.height = size * dpr;
+  sizeW = canvas.clientWidth; sizeH = canvas.clientHeight || sizeW;
+  baseR = Math.max(1, Math.min(sizeW, sizeH) / 2 - 24);  // never zero or less, even mid-layout
+  canvas.width = sizeW * dpr; canvas.height = sizeH * dpr;
   applyView();
 }
 
@@ -360,17 +361,28 @@ function applyView() {
   panX = Math.max(-room, Math.min(room, panX));
   panY = Math.max(-room, Math.min(room, panY));
   // Put the dome's center at 0,0. The shift is in physical pixels, so it needs the dpr too.
-  ctx.setTransform(dpr, 0, 0, dpr, dpr * (size / 2 + panX), dpr * (size / 2 + panY));
+  ctx.setTransform(dpr, 0, 0, dpr, dpr * (sizeW / 2 + panX), dpr * (sizeH / 2 + panY));
   $("zoom-slider").value = Math.log(zoom) / Math.log(8);  // the slider is even in steps of doubling
   $("zoom-slider").setAttribute("aria-valuetext", `${zoom.toFixed(1)} times`);
 }
 // Zoom by a factor, keeping the sky under the point (x, y) in place (px from the canvas center).
+// Zooming in from the boxed sky lets it fill the window, keeping the spot under the pointer put;
+// zooming back out to the whole sky puts it back in its box.
 function zoomAt(factor, x, y) {
+  if (!fullscreenOn() && zoom * factor > 1.001) {
+    const box = canvas.getBoundingClientRect();
+    const cx = box.left + sizeW / 2 + x, cy = box.top + sizeH / 2 + y, u = (x - panX) / R, v = (y - panY) / R;
+    setFull(true, true);
+    const nb = canvas.getBoundingClientRect();
+    x = cx - nb.left - sizeW / 2; y = cy - nb.top - sizeH / 2;
+    panX = x - u * R; panY = y - v * R;
+  }
   const before = zoom;
   zoom = Math.max(1, Math.min(8, zoom * factor));
   panX = x - (x - panX) * zoom / before;
   panY = y - (y - panY) * zoom / before;
   applyView();
+  if (autoFull && zoom <= 1.001 && fullscreenOn()) setFull(false);
 }
 
 function drawDome() {
@@ -875,13 +887,15 @@ $("vivid").onchange = setColors;
 const dome = $("dome"), page = document.documentElement;
 const fullscreenOn = () => dome.classList.contains("full");
 const browserFull = () => document.fullscreenElement || document.webkitFullscreenElement;
-function setFull(on) {
+function setFull(on, auto = false) {
+  autoFull = on && auto;
+  if (!on) { zoom = 1; panX = panY = 0; }          // the boxed sky always shows the whole sky
   dome.classList.toggle("full", on);
   document.body.classList.toggle("full", on);
   $("fullscreen").textContent = on ? "Exit full screen" : "Full screen";
   resize();
-  zoomAt(1, 0, 0);
-  if (on && !browserFull()) (page.requestFullscreen || page.webkitRequestFullscreen)?.call(page)?.catch?.(() => {});
+  if (on) applyView(); else zoomAt(1, 0, 0);
+  if (on && !auto && !browserFull()) (page.requestFullscreen || page.webkitRequestFullscreen)?.call(page)?.catch?.(() => {});
   if (!on && browserFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
 }
 $("fullscreen").onclick = () => setFull(!fullscreenOn());
@@ -951,7 +965,7 @@ function distanceTo(m, age, px, py) {
 
 function streakAt(event) {
   const box = canvas.getBoundingClientRect();
-  const px = event.clientX - box.left - size / 2 - panX, py = event.clientY - box.top - size / 2 - panY;
+  const px = event.clientX - box.left - sizeW / 2 - panX, py = event.clientY - box.top - sizeH / 2 - panY;
   const moving = new Set([...live.map((x) => x.m), ...gone.map((g) => g.m)]);
   let found = null, nearest = Infinity;
   for (const [m, age] of onScreen()) {
@@ -999,7 +1013,7 @@ function select(m) {
 // Zoomed: a press and release picks, a drag looks around instead. Two fingers pinch to zoom.
 const pointers = new Map();
 let dragged = false, pickOnRelease = false, pinchGap = 0;
-const fromCenter = (e) => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left - size / 2, e.clientY - box.top - size / 2]; };
+const fromCenter = (e) => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left - sizeW / 2, e.clientY - box.top - sizeH / 2]; };
 canvas.onpointerdown = (e) => {
   try { canvas.setPointerCapture(e.pointerId); } catch {}  // keeps a drag going if it leaves the sky
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
@@ -1017,7 +1031,7 @@ canvas.onpointermove = (e) => {
     const [a, b] = pointers.values(), gap = Math.hypot(a.x - b.x, a.y - b.y);
     const box = canvas.getBoundingClientRect();
     userTook();
-    if (pinchGap) zoomAt(gap / pinchGap, (a.x + b.x) / 2 - box.left - size / 2, (a.y + b.y) / 2 - box.top - size / 2);
+    if (pinchGap) zoomAt(gap / pinchGap, (a.x + b.x) / 2 - box.left - sizeW / 2, (a.y + b.y) / 2 - box.top - sizeH / 2);
     panX += dx / 2; panY += dy / 2; applyView();
     pinchGap = gap;
     return;
@@ -1042,7 +1056,7 @@ canvas.addEventListener("wheel", (e) => {
   const [x, y] = fromCenter(e);
   zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), x, y);  // ctrlKey = trackpad pinch
 }, { passive: false });
-canvas.ondblclick = () => { userTook(); zoom = 1; panX = panY = 0; applyView(); };
+canvas.ondblclick = () => { userTook(); zoom = 1; panX = panY = 0; applyView(); if (autoFull) setFull(false); };
 $("zoom-slider").oninput = (e) => userTook() || zoomAt(8 ** Number(e.target.value) / zoom, 0, 0);  // toward the middle of the view
 $("zoom-slider").onpointerdown = (e) => e.stopPropagation();
 
@@ -1182,7 +1196,8 @@ function returnFromReplay() {
   if (!replay) return;
   const { snap } = replay;
   stopReplay();
-  zoom = snap.zoom; panX = snap.panX; panY = snap.panY; applyView();
+  if (!snap.full) { if (fullscreenOn()) setFull(false); }
+  else { autoFull = snap.auto; zoom = snap.zoom; panX = snap.panX; panY = snap.panY; applyView(); }
   jump(snap.now);
   setSpeed(snap.speed);
   setPlaying(snap.playing);
@@ -1195,9 +1210,11 @@ $("replay").onclick = () => startReplay(selected);
 function openSkyBox() {
   const box = canvas.getBoundingClientRect();
   let top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
-  const left = Math.max(box.left, 0), right = Math.min(box.right, innerWidth);
+  const left = Math.max(box.left, 0); let right = Math.min(box.right, innerWidth);
   const sheet = $("details").getBoundingClientRect();
-  if (getComputedStyle($("details")).position === "fixed" && !$("details").hidden) bottom = Math.min(bottom, sheet.top);
+  if (getComputedStyle($("details")).position === "fixed" && !$("details").hidden) {
+    if (sheet.width > innerWidth * 0.8) bottom = Math.min(bottom, sheet.top); else right = Math.min(right, sheet.left - 8);
+  }
   for (const id of ["tools", "zoom", "fs-bar", "sky-hint"]) {
     const el = $(id);
     if (!el || getComputedStyle(el).position !== "absolute" || el.offsetParent === null) continue;
@@ -1205,7 +1222,7 @@ function openSkyBox() {
     if (r.bottom <= top || r.top >= bottom || r.right <= left || r.left >= right) continue;
     if (r.top - top < bottom - r.bottom) top = Math.max(top, r.bottom + 4); else bottom = Math.min(bottom, r.top - 4);
   }
-  const cx = box.left + size / 2, cy = box.top + size / 2;
+  const cx = box.left + sizeW / 2, cy = box.top + sizeH / 2;
   return { L: left - cx, R: right - cx, T: top - cy, B: bottom - cy };
 }
 
@@ -1235,10 +1252,11 @@ function framing(m) {
 function startReplay(m) {
   if (!m || !(m.duration > 0)) return;
   cancelTimers();
-  const snap = replay?.snap ?? { now, playing, speed, zoom, panX, panY };
+  const snap = replay?.snap ?? { now, playing, speed, zoom, panX, panY, full: fullscreenOn(), auto: autoFull };
   replay = { m, snap, phase: "framing" };
   setPlaying(false);
   showReplayButtons();
+  if (!fullscreenOn()) setFull(true, true);
   if (phone.matches || canvas.getBoundingClientRect().top < 0 || canvas.getBoundingClientRect().bottom > innerHeight) {
     $("dome").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
   }
