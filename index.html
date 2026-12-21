@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.26.2">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.27.0">
 <title>Meteor Replay · Albuquerque, NM</title>
 <meta name="claude:search" content="An interactive replay of real recorded Geminid meteors over Albuquerque on the night of December 13, 2026. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
-<link rel="stylesheet" href="style.css?v=0.26.2">
+<link rel="stylesheet" href="style.css?v=0.27.0">
 </head>
 <body>
 <main>
@@ -91,6 +91,7 @@
     <div id="feed" role="group" aria-label="Meteor list">
       <button id="recent-mode" aria-pressed="true">Recent</button>
       <button id="bright-mode" aria-pressed="false">Brightest</button>
+      <button id="long-mode" aria-pressed="false">Longest</button>
       <button id="fold" aria-label="Collapse meteor list" aria-expanded="true" aria-controls="latest">⌃</button>
     </div>
     <section id="latest" aria-label="Recent meteors">
@@ -135,7 +136,7 @@
   <p>Speed up time to watch an entire night unfold in minutes. Even at faster playback speeds, each meteor crosses the sky at its original speed.</p>
   <h3>Exploring the sky</h3>
   <dl class="actions">
-    <div><dt>Inspect a meteor</dt><dd>Select a streak, trail or an entry in Recent or Brightest</dd></div>
+    <div><dt>Inspect a meteor</dt><dd>Select a streak, trail or an entry in Recent, Brightest or Longest</dd></div>
     <div><dt>Deselect</dt><dd>Select empty sky or press Esc</dd></div>
     <div><dt>Zoom</dt><dd>Scroll, pinch or use the zoom slider in Display on mobile</dd></div>
     <div><dt>Pan</dt><dd>Drag the sky</dd></div>
@@ -153,8 +154,8 @@
     <p>Shower dates and speeds from the <a href="https://www.amsmeteors.org/">American Meteor Society</a>’s December 2026 activity outlooks.</p>
   </details>
 </dialog>
-<script src="night.js?v=0.26.2"></script>
-<script src="stars.js?v=0.26.2"></script>
-<script src="sky.js?v=0.26.2"></script>
+<script src="night.js?v=0.27.0"></script>
+<script src="stars.js?v=0.27.0"></script>
+<script src="sky.js?v=0.27.0"></script>
 </body>
 </html>

@@ -771,7 +771,9 @@ function showText() {
 // Rank once, by local peak magnitude. Never reorder the chronological data.
 const highlights = meteors.filter(m => Number.isFinite(m.best.mag))
   .sort((a,b) => a.best.mag - b.best.mag || a.t - b.t).slice(0, 5);
-let brightest = false, renderedFeed = null;
+const longest = meteors.filter(m => Number.isFinite(m.duration) && m.duration > 0)
+  .sort((a,b) => b.duration - a.duration || a.t - b.t).slice(0, 5);
+let feedMode = "recent", renderedFeed = null;
 let scrolling = false, scrollTimer, rowTouch;
 // A scroll, including its momentum, holds only the list. The sky and clock keep running.
 function holdRows() {
@@ -781,12 +783,14 @@ function holdRows() {
 }
 window.addEventListener("scroll", holdRows, { passive: true });
 $("panel").addEventListener("scroll", holdRows, { passive: true });
-function showFeed(ranked) {
-  brightest = ranked;
-  $("recent-mode").setAttribute("aria-pressed", !ranked);
-  $("bright-mode").setAttribute("aria-pressed", ranked);
-  $("latest").setAttribute("aria-label", ranked ? "Brightest meteors" : "Recent meteors");
-  $("rank-note").hidden = !ranked;
+function showFeed(mode) {
+  feedMode = mode;
+  for (const id of ["recent", "bright", "long"])
+    $(id + "-mode").setAttribute("aria-pressed", id === mode);
+  $("latest").setAttribute("aria-label", $(mode + "-mode").textContent + " meteors");
+  $("rank-note").hidden = mode === "recent";
+  $("rank-note").textContent = mode === "long" ? "Longest by recorded duration across the whole night."
+    : "Brightest all night · Lower magnitudes are brighter.";
   foldFeed(false);
 }
 function foldFeed(folded) {
@@ -795,8 +799,9 @@ function foldFeed(folded) {
   $("fold").setAttribute("aria-expanded", !folded);
   $("fold").setAttribute("aria-label", (folded ? "Expand" : "Collapse") + " meteor list");
 }
-$("recent-mode").onclick = () => showFeed(false);
-$("bright-mode").onclick = () => showFeed(true);
+$("recent-mode").onclick = () => showFeed("recent");
+$("bright-mode").onclick = () => showFeed("bright");
+$("long-mode").onclick = () => showFeed("long");
 $("fold").onclick = () => foldFeed(!$("latest").hidden);
 // Reuse five physical rows. Never detach the element under a finger or keyboard focus.
 const emptyRow = document.createElement("li");
@@ -812,7 +817,7 @@ const feedRows = Array.from({ length: 5 }, () => {
   });
   li.append(b);
   $("recent").append(li);
-  let event;
+  let event, lastMode;
   b.onpointerdown = e => {
     if (e.pointerType !== "touch") return select(event);
     rowTouch = { id: e.pointerId, x: e.clientX, y: e.clientY, meteor: event };
@@ -827,25 +832,29 @@ const feedRows = Array.from({ length: 5 }, () => {
   b.onclick = e => { if (e.detail === 0) select(event); };
   return m => {
     li.hidden = !m;
-    if (event === m) return;
+    if (event === m && lastMode === feedMode) return;
+    lastMode = feedMode;
     event = m;
     if (!m) return;
     const mag = Number.isFinite(m.best.mag) ? signed(m.best.mag) + " mag" : "—";
+    const metric = feedMode === "long" ? m.duration.toFixed(2) + " s" : mag;
     const time = clockText(m.t);
     const values = [time, m.shower === "" ? "Sporadic" : showerName(m),
       `${Math.round(m.best.altitude)}° ${COMPASS_SHORT[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`,
-      `${Math.round(m.speed)} km/s`, mag, "›"];
+      `${Math.round(m.speed)} km/s`, metric, "›"];
     values.forEach((value, i) => setText(cells[i], value));
-    b.setAttribute("aria-label", `${time}, ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s, ${mag}. Explore`);
+    b.setAttribute("aria-label", `${time}, ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s, ${metric}. Explore`);
   };
 });
 function showRecent(force = false) {
   if ($("latest").hidden || rowTouch || (scrolling && !force)) return;
-  const key = brightest ? "brightest" : next;
+  const ranked = feedMode === "long" ? longest : feedMode === "bright" ? highlights : null;
+  const key = ranked ? feedMode : next;
   if (renderedFeed === key) return;
   renderedFeed = key;
-  emptyRow.hidden = brightest || next > 0;
-  feedRows.forEach((render, i) => render(brightest ? highlights[i] : meteors[next - 1 - i]));
+  emptyRow.hidden = ranked ? ranked.length > 0 : next > 0;
+  if (!emptyRow.hidden) emptyRow.textContent = ranked ? "No measurements available." : "None yet tonight.";
+  feedRows.forEach((render, i) => render(ranked ? ranked[i] : meteors[next - 1 - i]));
 }
 const showerName = (m) => SHOWERS[m.shower] ?? m.shower + " shower";
 const showerPlural = (code) => SHOWERS[code] ? `${SHOWERS[code]}s` : `${code} shower`;
