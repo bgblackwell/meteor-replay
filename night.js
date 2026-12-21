@@ -158,6 +158,35 @@ function setupCalendar(years, initialDates, read) {
     monthKey = sorted[Math.floor(i / 12)] + "-" + String(i % 12 + 1).padStart(2, "0");
     render();
   }
+  function monthSummary(dates) {
+    pending?.abort();
+    selectedDate = null;
+    for (const b of grid.querySelectorAll("[data-key]")) b.setAttribute("aria-pressed", "false");
+    const keys = dates.filter(key => key.startsWith(monthKey + "-")).sort();
+    const peaks = [...new Set(Object.entries(calendarEvents)
+      .filter(([key, event]) => key.startsWith(monthKey + "-") && event[1] === "peak")
+      .map(([, event]) => event[0]))];
+    const title = document.createElement("h3"), info = document.createElement("p");
+    title.textContent = month.textContent + " " + year.textContent;
+    info.textContent = keys.length ? keys.length + (keys.length === 1 ? " replay available" : " replays available")
+      : "No replays available this month";
+    list.replaceChildren(title, info);
+    if (peaks.length) {
+      const line = document.createElement("div");
+      line.className = "night-highlight";
+      line.textContent = (peaks.length === 1 ? "✦ Shower peak · " : "✦ Shower peaks · ") + peaks.join(" & ");
+      list.append(line);
+    }
+    const action = document.createElement("button");
+    action.id = "month-preview";
+    const first = keys.find(key => key !== current) || keys[0];
+    action.textContent = first ? "Preview " + format(first) : "Browse featured nights";
+    action.onclick = () => {
+      if (first) preview(first, true);
+      else { featured = true; render(); }
+    };
+    list.append(action);
+  }
   function preview(key, playable) {
     pending?.abort();
     selectedDate = key;
@@ -258,7 +287,7 @@ function setupCalendar(years, initialDates, read) {
           b.dataset.key = key;
           b.classList.toggle("playable", playable);
           b.onclick = () => {
-            if (playable && selectedDate === key) go(key);
+            if (selectedDate === key) monthSummary(dates);
             else preview(key, playable);
           };
         }
@@ -272,8 +301,7 @@ function setupCalendar(years, initialDates, read) {
         grid.append(b);
       }
       if (selectedDate?.startsWith(prefix)) preview(selectedDate, available.has(selectedDate));
-      else list.textContent = dates.some(key => key.startsWith(prefix)) ? "Choose a night to preview" :
-        "No replays available for " + month.textContent + " " + yr;
+      else monthSummary(dates);
       return;
     }
     for (const [key, event] of Object.entries(calendarEvents)) {
