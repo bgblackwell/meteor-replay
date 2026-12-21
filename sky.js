@@ -885,6 +885,39 @@ for (const label of ["5 PM", "8:30", "Midnight", "3:30", "7 AM"]) {
 }
 $("play").onclick = $("sky-play").onclick = $("fs-play").onclick = () => { userTook(); setPlaying(!playing); };
 
+// A button can light up on touchstart without the browser sending a click.
+// Handle a completed one-finger tap at release, while user activation is still
+// available for fullscreen. Cancel the compatibility click, not scrolling.
+// Recent rows have their own capture logic because they change under the finger.
+let buttonTap = null;
+document.addEventListener("touchstart", (e) => {
+  buttonTap = null;
+  const button = e.target.closest("button");
+  if (!button || button.disabled || button.closest("#recent") || e.touches.length !== 1) return;
+  const { identifier, clientX, clientY } = e.touches[0];
+  buttonTap = { button, identifier, clientX, clientY };
+}, { passive: true });
+function stillTapping(touch) {
+  return buttonTap && touch && touch.identifier === buttonTap.identifier &&
+    Math.hypot(touch.clientX - buttonTap.clientX, touch.clientY - buttonTap.clientY) <= 16;
+}
+document.addEventListener("touchmove", (e) => {
+  if (!stillTapping(e.touches[0])) buttonTap = null;
+}, { passive: true });
+for (const type of ["touchcancel", "contextmenu", "pointercancel"]) {
+  document.addEventListener(type, () => { buttonTap = null; }, { passive: true });
+}
+document.addEventListener("touchend", (e) => {
+  const touch = e.changedTouches[0];
+  const button = stillTapping(touch) && buttonTap.button;
+  buttonTap = null;
+  if (!button || button.disabled || e.touches.length || !e.cancelable || e.defaultPrevented) return;
+  const hit = document.elementFromPoint(touch.clientX, touch.clientY);
+  if (!button.contains(hit)) return;
+  e.preventDefault();
+  button.click();
+}, { passive: false });
+
 // The Display menu: opens under its button, closes on a click elsewhere or Esc.
 function openMenu(open) {
   $("menu").hidden = !open;

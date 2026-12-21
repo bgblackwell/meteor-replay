@@ -156,6 +156,8 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 8. In landscape full screen at 844 × 390, replay the 12:17:24 AM Geminid. The whole streak should appear to the left of the inspector. Rotate during replay, repeat, and check Return to previous view.
 9. At 740 × 360 in full screen, expand both Display help notes. Scroll within the menu and tap Vivid colors. When paused, Display toggles should still redraw the sky.
 
+10. In iPhone Safari during playback, tap Full screen and Exit repeatedly in portrait and landscape. Each tap should toggle once. Repeat with Display and Play/Pause. Test taps on the sliders icon itself. Drag off a button, scroll, or pinch and check there is no accidental action. Verify keyboard activation and VoiceOver double-tap separately.
+
 ## Known limits
 
 - One night and one place only for now. The date and place heading is built so it can change later.
