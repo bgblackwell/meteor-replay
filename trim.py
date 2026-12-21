@@ -282,35 +282,68 @@ def summary(data):
     return night
 
 
-# Peak evenings in Albuquerque: each source's North American morning of maximum,
-# moved to the evening before. Where a source gives two mornings, both are marked.
-# 2025: https://skyandtelescope.org/astronomy-news/the-best-meteor-showers-in-2025/
-#       (Geminids: S&T gives the morning of Dec 13; the IMO peak is the next morning.)
-# 2026: https://skyandtelescope.org/astronomy-news/the-best-meteor-showers-in-2026/
-#       Perseids from the IMO 2026 calendar (Aug 13 UTC).
-PEAKS = {
-    "2025-01-02": "Quadrantids", "2025-01-03": "Quadrantids", "2025-04-21": "Lyrids",
-    "2025-05-03": "Eta Aquariids", "2025-08-11": "Perseids", "2025-10-21": "Orionids",
-    "2025-10-22": "Orionids", "2025-11-16": "Leonids", "2025-12-12": "Geminids",
-    "2025-12-13": "Geminids", "2025-12-21": "Ursids",
-    "2026-01-03": "Quadrantids", "2026-04-21": "Lyrids", "2026-05-03": "Eta Aquariids",
-    "2026-08-12": "Perseids", "2026-10-20": "Orionids", "2026-10-21": "Orionids",
-    "2026-11-16": "Leonids", "2026-11-17": "Leonids", "2026-12-13": "Geminids",
-    "2026-12-21": "Ursids",
-}
+# Shower peaks, worked out for any year. Each shower peaks when the Sun reaches the same
+# solar longitude (J2000) every year. Values from the IMO Working List of Visual Meteor
+# Showers (https://www.imo.net/resources/calendar/). The peak is shown on the evening
+# before the sunrise closest to it, like a "morning of maximum" in observing guides.
+SHOWER_PEAKS = (
+    ("Quadrantids", 283.15), ("Lyrids", 32.32), ("Eta Aquariids", 45.5),
+    ("Southern Delta Aquariids", 127.0), ("Perseids", 140.0), ("Draconids", 195.4),
+    ("Orionids", 208.0), ("Leonids", 235.27), ("Geminids", 262.2), ("Ursids", 270.7),
+)
+
+
+def solar_longitude(t):
+    """Apparent solar longitude in degrees, referred to J2000 (Meeus, ch. 25; ~0.01 deg)."""
+    T = (t.timestamp() / 86400 + 2440587.5 - 2451545) / 36525
+    M = radians(357.52911 + 35999.05029*T - 0.0001537*T*T)
+    C = ((1.914602 - 0.004817*T - 0.000014*T*T) * sin(M) + (0.019993 - 0.000101*T) * sin(2*M)
+         + 0.000289 * sin(3*M))
+    true = 280.46646 + 36000.76983*T + 0.0003032*T*T + C
+    apparent = true - 0.00569 - 0.00478 * sin(radians(125.04 - 1934.136*T))
+    return (apparent - 1.397*T) % 360          # precession back to J2000
+
+
+def peak_instant(year, longitude):
+    ahead = lambda t: (solar_longitude(t) - longitude + 180) % 360 - 180 < 0
+    t = datetime(year, 1, 1, tzinfo=UTC)
+    while not (ahead(t) and not ahead(t + timedelta(days=1))):
+        t += timedelta(days=1)
+    lo, hi = t, t + timedelta(days=1)
+    while hi - lo > timedelta(seconds=30):
+        mid = lo + (hi - lo) / 2
+        lo, hi = (mid, hi) if ahead(mid) else (lo, mid)
+    return lo
+
+
+def peak_evening(instant):
+    day = night_of(instant)
+    return min((day - timedelta(days=1), day, day + timedelta(days=1)),
+               key=lambda d: abs(bounds(d)[2] - instant))
+
+
+def peaks(year):
+    found = {}
+    for name, longitude in SHOWER_PEAKS:
+        evening = peak_evening(peak_instant(year, longitude))
+        if evening.year == year:
+            found[str(evening)] = name
+    return dict(sorted(found.items()))
+
 
 # Hand-picked for the Featured tab. Short labels; every date must be built.
+# {meteors} and {brightest} are filled in from the data at each build.
 FEATURED = [
-    ("2026-12-13", "Geminids peak · 5,449 meteors"),
-    ("2026-12-15", "Brightest fireball · −6.4"),
-    ("2026-12-17", "Fireball · −5.8"),
-    ("2026-11-09", "Predawn fireball · −5.6"),
-    ("2026-12-09", "Fireball near Gallup · −5.0"),
-    ("2025-12-13", "Geminids peak · 3,760 meteors"),
-    ("2025-08-11", "Perseids peak · 863 Perseids"),
-    ("2025-01-02", "Quadrantids · 774 in one night"),
-    ("2025-04-21", "Lyrids · 447 Lyrids"),
-    ("2025-05-04", "2025’s brightest · −4.9"),
+    ("2026-12-13", "Geminids peak · {meteors} meteors"),
+    ("2026-12-15", "Brightest fireball · {brightest}"),
+    ("2026-12-17", "Fireball · {brightest}"),
+    ("2026-11-09", "Predawn fireball · {brightest}"),
+    ("2026-12-09", "Fireball near Gallup · {brightest}"),
+    ("2025-12-13", "Geminids peak · {meteors} meteors"),
+    ("2025-08-11", "Perseids peak · {meteors} meteors"),
+    ("2025-01-02", "Quadrantids · {meteors} meteors"),
+    ("2025-04-21", "Lyrids · {meteors} meteors"),
+    ("2025-05-04", "2025’s brightest · {brightest}"),
 ]
 
 # Column numbers in the raw file, counting from 0.
@@ -392,11 +425,13 @@ def write_indexes(folder):
         data = json.loads(path.read_text())
         years.setdefault(path.stem[:4], {})[path.stem] = summary(data)
     for year, nights in years.items():
-        peaks = {k: v for k, v in sorted(PEAKS.items()) if k.startswith(year + "-")}
-        write(folder / (year + ".json"), dict(nights=nights, peaks=peaks))
+        write(folder / (year + ".json"), dict(nights=nights, peaks=peaks(int(year))))
     write(folder / "years.json", sorted(years))
     built = {k for nights in years.values() for k in nights}
-    picks = [[k, label] for k, label in FEATURED if k in built]
+    every = {k: n for nights in years.values() for k, n in nights.items()}
+    picks = [[k, label.format(meteors=f"{every[k]['meteors']:,}",
+                              brightest=f"{every[k]['brightest']:+.1f}".replace("-", "−"))]
+             for k, label in FEATURED if k in built]
     if folder.resolve() == (ROOT / "nights").resolve() and len(picks) != len(FEATURED):
         raise ValueError("Featured night not built: " + str({k for k, _ in FEATURED} - built))
     write(folder / "featured.json", picks)
@@ -410,7 +445,8 @@ def main():
                         help="Write the original fixed-window test JSON from the beta-1 git tag, then exit")
     parser.add_argument("--output", type=Path, default=ROOT / "nights")
     parser.add_argument("--year", type=int, action="append", default=[],
-                        help="Also build every complete evening of this year (repeatable)")
+                        help="Build every complete evening of this year (repeatable). "
+                             "Default: every year already built, plus the current year")
     parser.add_argument("--allow-drops", action="store_true",
                         help="Replace a night even if the new source has under half its meteors")
     parser.add_argument("--include-test-nights", action="store_true",
@@ -433,7 +469,10 @@ def main():
     if args.include_test_nights:
         days |= {date.fromisoformat(k) for k in ("2024-02-29", "2025-12-31", "2026-03-07", "2026-10-31")}
     now = datetime.now(UTC)
-    for year in args.year:
+    # With no --year, refresh every year already built plus the current one.
+    listed = args.output / "years.json"
+    built = set(map(int, json.loads(listed.read_text()))) if listed.exists() else set()
+    for year in args.year or sorted(built | {now.astimezone(ZONE).year}):
         days |= set(evenings(year, now))
     # One calendar month of evenings at a time, from the one or two GMN months it needs.
     batches = {}

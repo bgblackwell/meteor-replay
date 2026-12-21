@@ -96,6 +96,19 @@ class Nights(unittest.TestCase):
             with self.assertRaises(ValueError):
                 trim.check_header(path)
 
+    def test_shower_peaks(self):
+        from datetime import datetime, timezone
+        # Published 2025 predictions (IMO, quoted by Sky & Telescope): Lyrids near
+        # 13h UT on April 22, Quadrantids about 15h UT on January 3.
+        for longitude, expected in [(32.32, datetime(2025, 4, 22, 13, tzinfo=timezone.utc)),
+                                    (283.15, datetime(2025, 1, 3, 15, tzinfo=timezone.utc))]:
+            got = trim.peak_instant(2025, longitude)
+            self.assertLess(abs((got - expected).total_seconds()), 3600, longitude)
+        for year, key, name in [(2025, "2025-08-11", "Perseids"), (2025, "2025-12-13", "Geminids"),
+                                (2026, "2026-12-13", "Geminids"), (2026, "2026-08-12", "Perseids"),
+                                (2027, "2027-12-13", "Geminids")]:
+            self.assertEqual(trim.peaks(year).get(key), name)
+
 
 if __name__ == "__main__":
     unittest.main()
