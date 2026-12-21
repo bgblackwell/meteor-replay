@@ -698,11 +698,13 @@ const monthDay = (md) => { const [m, d] = md.split("-").map(Number);
 // Albuquerque evening dates with a sourced peak. Never infer a peak from counts.
 // IMO 2026 calendar p. 11: Aug 13 02–04 UTC = Aug 12 20–22 MDT.
 const peakNights = { PER: "2026-08-12", GEM: "2026-12-13" };
-function observedShowers() {
-  return Object.keys(showerCounts).filter(Boolean).map(code => ({
+function headerShowers() {
+  // Limit only the header. Keep every visible meteor and its shower in the inspector.
+  const minimum = Math.max(5, Math.ceil(meteors.length / 50)); // at least 2%
+  return Object.keys(showerCounts).filter(code => code && showerCounts[code] >= minimum).map(code => ({
     code, name: showerPlural(code), count: showerCounts[code],
     peak: peakNights[code] === NIGHT.date
-  })).sort((a, b) => b.peak - a.peak || b.count - a.count || a.name.localeCompare(b.name));
+  })).sort((a, b) => b.peak - a.peak || b.count - a.count || a.name.localeCompare(b.name)).slice(0, 4);
 }
 
 let showerCounts = {}, nightShowers = [];
@@ -723,32 +725,29 @@ function showTitleCard() {
   document.title = `Meteor Replay · ${nightText(from, to, HERE.timeZone)} · ${HERE.name}`;
   showerCounts = Object.create(null);
   for (const m of meteors) showerCounts[m.shower] = (showerCounts[m.shower] || 0) + 1;
-  nightShowers = observedShowers();
+  nightShowers = headerShowers();
   showShower(null);
-  if (!nightShowers.length) {
-    $("showers").hidden = true;
-    if (!meteors.length) $("count-total").textContent = " recorded";
-    return;
-  }
   const row = $("shower-row"), more = $("shower-more");
   more.hidden = true; more.replaceChildren(); row.replaceChildren();
-  // A tie among single detections should not make one shower the headline.
-  const lead = nightShowers[0];
-  const quietNight = lead.count === 1 && showerCounts[""] > meteors.length / 2;
-  if (quietNight) {
-    const quiet = document.createElement("strong");
-    quiet.className = "quiet";
-    quiet.textContent = "Mostly sporadic";
-    row.append(quiet);
-  } else {
-    row.append(showerTag(lead));
+  if (!nightShowers.length) {
+    if (!meteors.length) $("count-total").textContent = " recorded";
+    const mostlySporadic = showerCounts[""] > meteors.length / 2;
+    $("showers").hidden = !mostlySporadic;
+    if (mostlySporadic) {
+      const quiet = document.createElement("strong");
+      quiet.className = "quiet";
+      quiet.textContent = "Mostly sporadic";
+      row.append(quiet);
+    }
+    return;
   }
-  const rest = quietNight ? nightShowers : nightShowers.slice(1);
+  const [lead, ...rest] = nightShowers;
+  row.append(showerTag(lead));
   if (rest.length) {
     more.append(...rest.map((s) => showerTag(s)));
     const t = document.createElement("button");
     t.type = "button"; t.className = "tag more"; t.setAttribute("aria-controls", "shower-more"); t.setAttribute("aria-expanded", "false");
-    const label = () => t.textContent = more.hidden ? `+ ${rest.length} ${quietNight ? "" : "other "}shower${rest.length > 1 ? "s" : ""} ⌄` : "Show fewer ⌃";
+    const label = () => t.textContent = more.hidden ? `+ ${rest.length} other shower${rest.length > 1 ? "s" : ""} ⌄` : "Show fewer ⌃";
     t.onclick = () => {
       const closing = !more.hidden, hadFocus = more.contains(document.activeElement);
       if (closing && document.querySelector('#shower-more .tag[aria-expanded="true"]')) showShower(null);
