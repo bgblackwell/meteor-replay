@@ -833,11 +833,17 @@ const feedRows = Array.from({ length: 5 }, () => {
     showRecent();
   };
   b.onclick = e => { if (e.detail === 0) select(event); };
-  return m => {
+  // Match the displayed meteor even while scrolling holds the list in place.
+  function syncSelection() {
+    if (event && event === selected) b.setAttribute("aria-current", "true");
+    else b.removeAttribute("aria-current");
+  }
+  function render(m) {
     li.hidden = !m;
     if (event === m && lastMode === feedMode) return;
     lastMode = feedMode;
     event = m;
+    syncSelection();
     if (!m) return;
     const mag = Number.isFinite(m.best.mag) ? signed(m.best.mag) + " mag" : "—";
     const metric = feedMode === "long" ? m.duration.toFixed(2) + " s" : mag;
@@ -847,7 +853,8 @@ const feedRows = Array.from({ length: 5 }, () => {
       `${Math.round(m.speed)} km/s`, metric, "›"];
     values.forEach((value, i) => setText(cells[i], value));
     b.setAttribute("aria-label", `${time}, ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s, ${metric}. Explore`);
-  };
+  }
+  return { render, syncSelection };
 });
 function showRecent(force = false) {
   if ($("latest").hidden || rowTouch || (scrolling && !force)) return;
@@ -857,7 +864,7 @@ function showRecent(force = false) {
   renderedFeed = key;
   emptyRow.hidden = ranked ? ranked.length > 0 : next > 0;
   if (!emptyRow.hidden) emptyRow.textContent = ranked ? "No measurements available." : "None yet tonight.";
-  feedRows.forEach((render, i) => render(ranked ? ranked[i] : meteors[next - 1 - i]));
+  feedRows.forEach((row, i) => row.render(ranked ? ranked[i] : meteors[next - 1 - i]));
 }
 const showerName = (m) => SHOWERS[m.shower] ?? m.shower + " shower";
 const showerPlural = (code) => SHOWERS[code] ? `${SHOWERS[code]}s` : `${code} shower`;
@@ -1208,6 +1215,7 @@ function select(m) {
   if (replay) m ? stopReplay() : returnFromReplay();  // a new meteor stops a replay; closing goes back
   redraw = true;
   selected = m;
+  feedRows.forEach(row => row.syncSelection());
   $("details").hidden = !m;
   if (!m) return;
   openMenu(false);
