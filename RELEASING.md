@@ -11,6 +11,19 @@ The version lives in `VERSION`. `release.py` copies it into index.html, so never
 
 Every published release gets an annotated git tag `vX.Y.Z` and a line in CHANGELOG.md. Never reuse or move a tag that has been pushed. If a release is wrong, publish the next patch.
 
+## Handoffs from the other AI
+
+The other AI doesn't commit, push, tag or change version stamps. It writes each batch of work to `handoff/YYYY-MM-DD-topic/`. A batch holds full copies of the changed and new files, in the project's layout, plus a NOTES.md giving the version the work was based on, what changed and why, what to test, a suggested patch or minor, and anything unfinished. `handoff/` is in .gitignore, so batches never reach the public site.
+
+Claude takes each batch through these steps:
+
+1. Review the files against NOTES.md and against main. If main has moved since the batch's base version, merge with care.
+2. Apply the batch in a copy, test it on port 8001, then copy it into the main folder and commit it with a plain message.
+3. Version it with release.py, re-test, push, and verify the live site (steps 3 to 6 below).
+4. Move the batch to `handoff/done/`, then tell Ben what was published.
+
+Ben's standing decision (2026-12-21): a handoff batch that passes review and tests is published without asking first. If a batch fails review or tests, it stays unpublished and Ben hears why. Any other work is still pushed only when Ben says publish.
+
 ## Steps
 
 1. Build and test the change in a copy on port 8001. Copy it into the main folder only once it loads cleanly; the preview on port 8000 reloads by itself.
@@ -23,7 +36,7 @@ Every published release gets an annotated git tag `vX.Y.Z` and a line in CHANGEL
 
    This sets VERSION, updates every `?v=` stamp and the version in the feedback link, adds the CHANGELOG line, commits "v0.27.2: …" with Ben's GitHub no-reply address and creates the tag. It pushes nothing.
 4. Check the page on port 8000 again and run the "Regressions to re-test every release" list in TESTING.md.
-5. Only when Ben says publish, run the push command the script printed:
+5. Once the release is cleared to publish (see Handoffs above), run the push command the script printed:
 
    ```
    git push origin main v0.27.2
