@@ -11,13 +11,22 @@ The version lives in `VERSION`. `release.py` copies it into index.html, so never
 
 Every published release gets an annotated git tag `vX.Y.Z` and a line in CHANGELOG.md. Never reuse or move a tag that has been pushed. If a release is wrong, publish the next patch.
 
+## Branches: Beta 1 and next
+
+Beta 1 is v0.28.1 (tag `beta-1`), shared with family and friends on 2026-12-21. From then on:
+
+- `main` is what the live site serves: Beta 1 plus bug fixes only, released as 0.28.2, 0.28.3 and so on.
+- `next` holds the next release (any-night replay and other enhancements). Astra bases feature handoff branches on `next`, and every handoff note names its target branch. Claude merges new work into `next`, never into main.
+- Every fix released on main is merged into `next` straight away.
+- When `next` is ready it is merged into main and released as 0.29.0 (Beta 2).
+
 ## Handoffs from the other AI
 
 The other AI doesn't push, tag, merge into main or change version stamps. It commits each batch of work to its own local branch, `handoff/<topic>`, and writes a note to `handoffs/YYYY-MM-DD-topic.md` giving the base commit, what changed and why, what it tested, and anything unfinished. `handoffs/` (and `handoff/`) are in .gitignore, so notes never reach the public site.
 
 Claude takes each batch through these steps:
 
-1. Review the branch diff against the note and against main. Merge batches in the order their base commits imply.
+1. Review the branch diff against the note and against its target branch (`main` for a Beta 1 fix, `next` for new work). Merge batches in the order their base commits imply.
 2. Merge the branch in a separate worktree (never switch the branch of Ben's main folder) and test it on port 8001.
 3. Version it with release.py, re-test, push, and verify the live site (steps 3 to 6 below).
 4. Tell Ben what was published. Merged handoff branches can be deleted once they are on GitHub.
