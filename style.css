@@ -299,8 +299,9 @@ body.full.display-open #details { visibility: hidden; }
   opacity: 0;
   pointer-events: none;
 }
-#dome.full:not(.compact-bar).resting #fs-clock { color: var(--soft); }
+#dome.full:not(.compact-bar).resting #fs-clock { color: var(--soft); transform: translateX(var(--idle-x, 0px)); }
 @media (prefers-reduced-motion: no-preference) {
+  #dome.full:not(.compact-bar) #fs-clock { transition: transform 180ms ease; }
   #dome.full:not(.compact-bar) :is(#fs-play, #fs-speeds, #menu-button, #zoom) {
     transition: opacity 180ms ease;
   }

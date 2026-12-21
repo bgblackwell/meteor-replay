@@ -1098,6 +1098,10 @@ function revealControls() {
     } else if (keyboardActivity && dome.querySelector("#tools :focus, #fs-bar :focus, #zoom :focus")) return;
     if (dome.querySelector("#tools :active, #fs-bar :active, #zoom :active")) return;
     if (fullscreenOn() && $("menu").hidden) {
+      if (!dome.classList.contains("compact-bar")) {
+        const clock = $("fs-clock");
+        clock.style.setProperty("--idle-x", `-${clock.offsetLeft}px`);
+      }
       dome.classList.add("resting");
     }
   }, 3000);
