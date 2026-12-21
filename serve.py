@@ -6,7 +6,7 @@ Stop:  Ctrl+C in the Terminal window
 What it does:
 - Serves this folder to your browser, like a tiny web host on your own Mac.
 - Tells the browser never to cache, so a reload always gets your latest files.
-- Adds a small "Reload" button to every page, and reloads the page by itself
+- Adds a small "Auto" checkbox to every page, and, when checked, reloads it
   a moment after you save any file in this folder.
 
 The live reload only exists while you use this server. The app files
@@ -24,29 +24,28 @@ SKIP = {".git", "raw", "__pycache__"}  # folders whose changes don't matter
 
 # Injected before </body> of every HTML page this server sends.
 SNIPPET = b"""
-<div id="__dev" style="position:fixed;right:12px;bottom:12px;z-index:9999;display:flex;gap:8px;align-items:center;font:12px system-ui;color:#9ab;background:#0b1020cc;border:1px solid #334;border-radius:8px;padding:6px 8px">
-  <span id="__devdot" title="Live reload" style="width:8px;height:8px;border-radius:50%;background:#4c8"></span>
-  <label><input id="__devauto" type="checkbox" checked> Auto</label>
-  <button onclick="location.reload()" style="font:inherit;cursor:pointer">Reload</button>
-</div>
+<style>
+  #__dev { position:fixed; top:calc(6px + env(safe-area-inset-top)); right:calc(8px + env(safe-area-inset-right));
+    z-index:9999; display:flex; gap:4px; align-items:center; padding:5px; cursor:pointer;
+    color:#b6c7ca; background:#0b1417ed; border-radius:5px; font:12px system-ui; }
+  #__devauto { appearance:auto; margin:0; width:14px; height:14px; accent-color:#ff8b89; }
+  body.full #__dev { display:none; }
+  @media (max-width:350px) { #brand { padding-right:54px; } }
+</style>
+<label id="__dev"><input id="__devauto" type="checkbox" checked>Auto</label>
 <script>
 (() => {
   // Ask the server every second for the newest file time. If it changed, reload.
   let seen = null;
   const auto = document.getElementById("__devauto");
-  const dot = document.getElementById("__devdot");
   auto.checked = localStorage.__devauto !== "off";
   auto.onchange = () => (localStorage.__devauto = auto.checked ? "on" : "off");
   setInterval(async () => {
     try {
       const { stamp } = await (await fetch("/__changes")).json();
-      dot.style.background = "#4c8";
-      if (seen !== null && stamp !== seen) {
-        if (auto.checked) location.reload();
-        else dot.style.background = "#fc4";  // yellow: new version waiting
-      }
+      if (seen !== null && stamp !== seen && auto.checked) location.reload();
       seen = stamp;
-    } catch { dot.style.background = "#e55"; }  // red: server stopped
+    } catch { /* Retry when the preview server is back. */ }
   }, 1000);
 })();
 </script>
