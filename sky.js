@@ -728,7 +728,7 @@ function showTitleCard() {
   const from = START + DUSK * 1000, to = START + DAWN * 1000;
   // The range dash gets its own span so it can have a little room on each side.
   const [a, b] = nightText(from, to, HERE.timeZone).split("–");
-  $("night").replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
+  $("night-label").replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
   $("place").textContent = HERE.name;
   document.title = `Meteor Replay · ${nightText(from, to, HERE.timeZone)} · ${HERE.name}`;
   showerCounts = Object.create(null);
@@ -802,7 +802,7 @@ function showerInfoNodes(code) {
   return [h, status, dl, p];
 }
 addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || $("shower-info").hidden) return;
+  if ($("archive").open || e.key !== "Escape" || $("shower-info").hidden) return;
   const open = document.querySelector('.tag[data-shower][aria-expanded="true"]');
   showShower(null); if (open) open.focus(); e.stopImmediatePropagation();
 }, true);

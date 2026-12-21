@@ -438,3 +438,67 @@ main[hidden] { display: none; }
 @media (max-width: 360px) {
   #dome.compact-bar #fs-clock.zone-times { font-size: 11px; }
 }
+
+#choose-night { display: flex; align-items: center; text-align: left; padding: 0; border: none; font: inherit; letter-spacing: inherit; gap: 9px; }
+#choose-night svg { flex: none; color: var(--pink); }
+#choose-night:hover { color: var(--pink); }
+#archive { width: min(440px, calc(100vw - 16px)); max-height: 94dvh; overflow: auto; overscroll-behavior: contain; padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: #0f1c20; color: var(--ink); }
+#archive::backdrop { background: #03090cb8; }
+body:has(#archive[open]) { overflow: hidden; }
+.archive-line, .archive-switch, .archive-key { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+#archive h2 { margin: 0; font: 600 26px Georgia,serif; }
+#archive button { padding: 0; }
+#archive-close, .date-fields button { width: 42px; border: 0; color: var(--soft); font-size: 25px; }
+#archive button:enabled:hover { background: #23373c; color: var(--ink); }
+.archive-switch { margin: 9px 0; background: #091316; border-radius: 10px; padding: 3px; }
+.archive-switch button { flex: 1; font-size: 14px; border: 0; color: var(--soft); }
+.archive-switch [aria-pressed=true] { background: #25383c; color: var(--ink); }
+.date-fields select { height: 44px; flex: 1; border: 1px solid var(--line); border-radius: 8px; background: #101f23; padding: 0 4px; color: var(--ink); font: 500 16px system-ui; }
+#choose-day { flex: .8; }
+#month-grid { display: grid; grid-template-columns: repeat(7,1fr); text-align: center; margin: 10px 0; }
+#month-grid span { font-size: 12px; color: var(--soft); padding: 3px 0; }
+#month-grid button { position: relative; border: 0; border-radius: 10px; padding-bottom: 6px; font-size: 15px; font-variant-numeric: tabular-nums; }
+#month-grid button:enabled { background: #203439; }
+#month-grid button[aria-current] { background: var(--pink); color: var(--bg); }
+#archive button:disabled { color: #819596; cursor: default; font-weight: 400; }
+#month-grid i { position: absolute; bottom: 2px; left: 0; width: 100%; font: normal 13px/13px system-ui; color: var(--pink); }
+
+#month-grid [aria-current] i { color: inherit; }
+.archive-key, #archive-note, #night-list p { font-size: 12px; color: var(--soft); }
+.archive-key { justify-content: space-evenly; flex-wrap: wrap; }
+#night-list { margin-top: 12px; }
+#archive .archive-event { display: grid; grid-template-columns: 54px 1fr auto; gap: 6px; align-items: center; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); border-radius: 0; min-height: 44px; font-size: 14px; font-weight: 500; padding: 6px 0; }
+.archive-event span:first-child, .archive-event span:last-child { font-size: 12px; color: var(--soft); }
+#archive button.archive-event span:last-child { color: var(--pink); }
+#archive-note { margin: 12px 0 2px; text-align: center; }
+@media(max-width: 390px) {
+  #archive { padding: 10px 7px; }
+  .date-fields { gap: 2px; }
+  .date-fields button { width: 32px; }
+  .date-fields select { padding: 0; }
+}
+.picker-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#archive .archive-key span:first-child::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 3px; background: #203439; border: 1px solid #779294; vertical-align: -1px; }
+#archive .archive-event span:nth-child(2) { display: flex; gap: 6px; align-items: center; }
+#archive .archive-event i { color: var(--pink); font-style: normal; }
+#archive .archive-event span:last-child { white-space: nowrap; }
+#archive button.archive-event:not(.viewing) span:last-child { font-size: 20px; }
+@media(max-width: 390px) {
+  #archive { width: calc(100vw - 12px); padding-inline: 9px; }
+  #archive h2 { font-size: 23px; }
+}
+@media(max-height: 500px) and (min-width: 680px) {
+  #archive { width: min(790px, 98vw); padding: 8px 14px; }
+  #archive:has(#calendar-pane:not([hidden])) { grid-template-columns: 1.3fr 1fr; column-gap: 16px; }
+  #archive[open]:has(#calendar-pane:not([hidden])) { display: grid; }
+  #archive .archive-switch { margin: 0; }
+  #archive #archive-note { grid-column: 1/-1; }
+  #archive #month-grid { margin: 2px 0; }
+  #archive #month-grid button { min-height: 38px; }
+}
+/* The initial announcement target is a static heading. */
+#archive-title:focus { outline: none; }
+@media(max-height: 500px) and (min-width: 680px) {
+  #archive #archive-note { margin: 2px 0 0; }
+  #archive .archive-key { margin-top: -3px; }
+}
