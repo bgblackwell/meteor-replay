@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.26.0">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.26.1">
 <title>Meteor Replay · Albuquerque, NM</title>
 <meta name="claude:search" content="An interactive replay of real recorded Geminid meteors over Albuquerque on the night of December 13, 2026. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
-<link rel="stylesheet" href="style.css?v=0.26.0">
+<link rel="stylesheet" href="style.css?v=0.26.1">
 </head>
 <body>
 <main>
@@ -15,8 +15,13 @@
     <canvas id="sky" role="img" aria-label="Map of the whole sky with meteors crossing it"></canvas>
     <button id="zoom-reset" type="button" hidden aria-label="Reset zoom"></button>
     <div id="tools">
-      <button id="menu-button" type="button" aria-expanded="false" aria-controls="menu" aria-label="Display"><span>Display</span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.3"/><circle cx="14" cy="17" r="2.3"/></svg></button>
-      <button id="fullscreen" type="button">Full screen</button>
+      <button id="menu-button" type="button" aria-expanded="false" aria-controls="menu" aria-label="Display settings" title="Display settings"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2.3"/><circle cx="14" cy="17" r="2.3"/></svg></button>
+      <button id="fullscreen" type="button" aria-label="Full screen" title="Full screen">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path class="expand" d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/>
+          <path class="contract" d="M3 9H9V3 M15 3V9H21 M21 15H15V21 M9 21V15H3"/>
+        </svg>
+      </button>
       <div id="menu" hidden>
         <label><input id="stars" type="checkbox" checked> Stars</label>
         <label><input id="constellations" type="checkbox"> Constellations</label>
@@ -148,8 +153,8 @@
     <p>Shower dates and speeds from the <a href="https://www.amsmeteors.org/">American Meteor Society</a>’s December 2026 activity outlooks.</p>
   </details>
 </dialog>
-<script src="night.js?v=0.26.0"></script>
-<script src="stars.js?v=0.26.0"></script>
-<script src="sky.js?v=0.26.0"></script>
+<script src="night.js?v=0.26.1"></script>
+<script src="stars.js?v=0.26.1"></script>
+<script src="sky.js?v=0.26.1"></script>
 </body>
 </html>

@@ -74,6 +74,8 @@ Data sources:
 - Clicking empty sky closes the selection. Picking a meteor does not pause playback. The picked meteor is outlined in coral until you close it.
 - "Click a streak to explore it." appears in the sky’s top-left corner where space permits. Touch devices say “Tap a streak to explore it.”
 
+- On mobile the sliders and expand icons sit on opposite upper corners of the sky. On desktop both are in the sky’s upper right corner. Check that toggling full screen switches to inward corners and keeps a centered 44px target.
+
 ### Recent and Brightest meteors
 - Recent shows up to five events through the current playhead. Each row includes time, shower, direction, elevation, speed and local peak magnitude. Narrow layouts use two lines.
 - Brightest ranks the entire night by ascending apparent magnitude even if playback has not reached the event yet. On this night expect −4.4, −4.3, −3.8, −3.5 and −3.3 mag. First is the 5:19:28 AM Geminid. Test on desktop and mobile, including selecting, replaying twice and returning to the previous time. Check collapse and expand.
@@ -120,10 +122,10 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 ### Zoom and pan
 - Mouse wheel or trackpad pinch zooms toward the pointer. A two-finger pinch zooms on touch screens. The Zoom slider zooms toward the middle. The range is 1x to 8x.
 - When zoomed in, dragging pans and a click without dragging picks a meteor. Double-click resets the zoom.
-- In the normal page the sky stays in its square box at every zoom.
+- In landscape the canvas fills the available sky pane. The horizon stays circular. At approximately 750 × 402 the canvas should be about 390 × 390 with a 342px horizon diameter. Check with Safari toolbars both visible and hidden.
 
 ### Full screen
-- The "Full screen" button makes the sky fill the whole window as a rectangle. It also asks the browser for real full screen where allowed; iPhones don't allow it, so there it fills the window only.
+- The outward corners icon (Full screen) makes the sky fill the whole window as a rectangle. It also asks the browser for real full screen where allowed; iPhones don't allow it, so there it fills the window only.
 - At zoom 1 the whole round sky is centered. Zooming in fills the window edge to edge.
 - Touch devices and windows up to 960px wide have a single top toolbar with Play/Pause, time, speed selector, Display (sliders icon) and Exit. Zoom is inside Display. Pinch remains available. With a meteor selected, verify Exit still works on the first tap. Closing Display should reveal the same selection.
 - On wider desktops, corner controls: Play/Pause, speeds and clock in one corner; Display, Exit full screen and the Zoom slider in others.

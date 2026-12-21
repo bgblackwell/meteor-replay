@@ -345,7 +345,7 @@ function lightAt(m, s, age) {
 
 function resize() {
   dpr = Math.min(2, devicePixelRatio || 1);
-  // In its box the sky is square; full screen fills the whole window, whatever its shape.
+  // The dome stays circular even when the canvas fills a rectangular pane.
   sizeW = canvas.clientWidth; sizeH = canvas.clientHeight || sizeW;
   baseR = Math.max(1, Math.min(sizeW, sizeH) / 2 - 24);  // never zero or less, even mid-layout
   canvas.width = sizeW * dpr; canvas.height = sizeH * dpr;
@@ -995,12 +995,10 @@ const browserFull = () => document.fullscreenElement || document.webkitFullscree
 // Keep Exit above the phone inspector. Move existing controls so state and
 // keyboard navigation stay in sync as the device rotates or exits full screen.
 const smallScreen = matchMedia("(max-width: 960px), (pointer: coarse)");
-const shortScreen = matchMedia("(min-width: 561px) and (max-height: 500px)");
+const shortScreen = matchMedia("(min-width: 561px) and (max-height: 500px), (min-width: 561px) and (max-width: 820px) and (orientation: landscape)");
 function syncToolbar() {
   const compact = fullscreenOn() && smallScreen.matches;
   const portrait = phone.matches && !fullscreenOn();
-  const parent = portrait ? document.querySelector("header") : dome;
-  if ($("tools").parentElement !== parent) parent.append($("tools"));
   dome.classList.toggle("compact-bar", compact);
   if (compact) {
     $("tools").prepend($("fs-bar"));
@@ -1010,8 +1008,8 @@ function syncToolbar() {
     if (portrait || shortScreen.matches) $("menu").prepend($("zoom"));
     else $("sky-controls").append($("zoom"));
   }
-  $("fullscreen").textContent = compact ? "Exit" : fullscreenOn() ? "Exit full screen" : "Full screen";
-  $("fullscreen").setAttribute("aria-label", fullscreenOn() ? "Exit full screen" : "Full screen");
+  $("fullscreen").title = fullscreenOn() ? "Exit full screen" : "Full screen";
+  $("fullscreen").setAttribute("aria-label", $("fullscreen").title);
   revealControls();
 }
 let idleTimer;
@@ -1140,7 +1138,7 @@ function drawSelected(m) {
   ctx.lineCap = "butt";
 }
 
-const phone = matchMedia("(max-width: 820px) and (min-height: 501px), (max-width: 560px)");     // on phones the details slide up from the bottom
+const phone = matchMedia("(max-width: 820px) and (orientation: portrait), (max-width: 560px)");     // on phones the details slide up from the bottom
 function select(m) {
   if (m === selected) return;
   if (replay) m ? stopReplay() : returnFromReplay();  // a new meteor stops a replay; closing goes back
