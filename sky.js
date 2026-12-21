@@ -632,7 +632,9 @@ function showerTag(s, lead) {
 }
 function showTitleCard() {
   const from = START + DUSK * 1000, to = START + DAWN * 1000;
-  $("night").textContent = nightText(from, to, HERE.timeZone);
+  // The range dash gets its own span so it can have a little room on each side.
+  const [a, b] = nightText(from, to, HERE.timeZone).split("–");
+  $("night").replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
   $("place").textContent = HERE.name;
   document.title = `Meteor Replay · ${HERE.name}`;
   showerCounts = {};

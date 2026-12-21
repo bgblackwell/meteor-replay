@@ -33,7 +33,8 @@ p { margin: 0; }
 header p, details p { color: var(--soft); }
 #brand { margin: 0; line-height: 0; }
 #brand svg { display: block; width: min(235px, 94%); height: auto; }
-#night { margin: 17px 0 5px; font: 600 clamp(26px, 7.8vw, 35px)/1.2 system-ui, sans-serif; letter-spacing: -.035em; font-variant-numeric: tabular-nums; color: #edf4f1; overflow-wrap: anywhere; text-wrap: balance; }
+#night { margin: 17px 0 5px; font: 600 clamp(26px, 7.8vw, 35px)/1.2 system-ui, sans-serif; letter-spacing: -.02em; font-variant-numeric: proportional-nums; color: #edf4f1; overflow-wrap: anywhere; text-wrap: balance; }
+#night .dash { margin: 0 .08em; font-weight: 500; }
 #place { margin: 0; font-size: 15px; color: #a6b9b9; }
 #showers { margin-top: 12px; }
 #showers[hidden], #shower-more[hidden], #shower-info[hidden] { display: none; }
