@@ -569,9 +569,22 @@ function setColors() {
 
 // ---------- Title card ----------
 // Filled in from the data, so another night or place only needs new data and settings.
-// A shower is listed as active if it has 20 or more meteors tonight, biggest first, and marked
-// "(peak)" within a day of its usual maximum (month-day, from the IMO shower calendar).
-const PEAKS = { GEM: "12-14", MON: "12-09", HYD: "12-09" };
+// A shower is listed as active if it has 20 or more meteors tonight, biggest first, shown as tags.
+// Shower facts, from the American Meteor Society's December 2026 activity outlooks:
+// active dates and maximum (month-day), entry speed, and a short note.
+const SHOWER_INFO = {
+  GEM: { from: "12-01", to: "12-24", peak: "12-14", speed: 34,
+    note: "One of the year's strongest showers. Its slow, often bright meteors are crumbs of the rocky asteroid 3200 Phaethon." },
+  MON: { from: "11-23", to: "12-24", peak: "12-10", speed: 41,
+    note: "A weak shower of a few meteors an hour, streaming from Monoceros, the Unicorn, beside Orion." },
+  HYD: { from: "11-22", to: "12-31", peak: "12-07", speed: 58,
+    note: "A minor shower of fast meteors, streaming from near the head of Hydra, the water snake." },
+  COM: { from: "12-05", to: "02-04", peak: "12-19", speed: 63,
+    note: "A faint, long-lasting shower of swift meteors that keeps going into early February." },
+};
+const monthDay = (md) => { const [m, d] = md.split("-").map(Number);
+  return `${new Date(Date.UTC(2000, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })} ${d}`; };
+let showerCounts = {};
 function showTitleCard() {
   const local = (t) => new Date(START + t * 1000 + HERE.utcOffset * HOUR * 1000);
   const evening = local(DUSK), morning = local(DAWN);
@@ -583,19 +596,48 @@ function showTitleCard() {
   $("night").textContent = `Night of ${night}`;
   $("recorded").textContent = `${meteors.length.toLocaleString()} recorded`;
   document.title = `Meteor Replay · ${HERE.name}`;
-  const counts = {};
+  const counts = showerCounts = {};
   for (const m of meteors) if (m.shower && SHOWERS[m.shower]) counts[m.shower] = (counts[m.shower] || 0) + 1;
-  const nearPeak = (code) => {
-    if (!PEAKS[code]) return false;
-    const [mo, day] = PEAKS[code].split("-").map(Number);
-    const peak = Date.UTC(morning.getUTCFullYear(), mo - 1, day, 12);
-    return Math.abs(peak - morning.getTime()) <= 1.5 * 86400000;
-  };
-  const active = Object.entries(counts).filter(([, n]) => n >= 20).sort((a, b) => b[1] - a[1])
-    .map(([code]) => `${showerName({ shower: code })}s${nearPeak(code) ? " (peak)" : ""}`);
-  $("showers").textContent = `Active showers: ${active.join("\u2002·\u2002")}`;
+  const active = Object.entries(counts).filter(([, n]) => n >= 20).sort((a, b) => b[1] - a[1]).map(([code]) => code);
+  const list = $("shower-tags");
+  list.replaceChildren(...active.map((code) => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.className = "tag"; b.dataset.shower = code;
+    b.textContent = `${showerName({ shower: code })}s`;
+    b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "shower-pop");
+    b.onclick = () => showShower(b.getAttribute("aria-expanded") === "true" ? null : b);
+    li.append(b); return li;
+  }));
   $("showers").hidden = active.length === 0;
 }
+
+// The little card that opens under a shower tag.
+function showShower(tag) {
+  const pop = $("shower-pop");
+  for (const b of document.querySelectorAll(".tag")) b.setAttribute("aria-expanded", String(b === tag));
+  if (!tag) { pop.hidden = true; return; }
+  const code = tag.dataset.shower, info = SHOWER_INFO[code];
+  const rows = info ? [["Active", `${monthDay(info.from)} – ${monthDay(info.to)}`], ["Peak", monthDay(info.peak)],
+    ["Speed", `${info.speed} km/s`]] : [];
+  rows.push(["Tonight", `${showerCounts[code].toLocaleString()} recorded`]);
+  pop.replaceChildren();
+  const h = document.createElement("h3"); h.textContent = `${showerName({ shower: code })}s`; pop.append(h);
+  const dl = document.createElement("dl");
+  for (const [k, v] of rows) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
+  pop.append(dl);
+  if (info) { const p = document.createElement("p"); p.textContent = info.note; pop.append(p); }
+  pop.hidden = false;
+  const box = $("showers").getBoundingClientRect(), t = tag.getBoundingClientRect();
+  pop.style.top = `${t.bottom - box.top + 6}px`;
+  pop.style.left = `${Math.max(0, Math.min(t.left - box.left, box.width - pop.offsetWidth))}px`;
+}
+addEventListener("pointerdown", (e) => { if (!$("shower-pop").hidden && !e.target.closest("#shower-pop, .tag")) showShower(null); });
+addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("shower-pop").hidden) return;
+  const open = document.querySelector('.tag[aria-expanded="true"]');
+  showShower(null); if (open) open.focus(); e.stopImmediatePropagation();
+}, true);
+addEventListener("resize", () => showShower(null));
 
 // ---------- 7. Clock and controls ----------
 let now = 10 * HOUR;                                 // 10 PM, in seconds after noon
