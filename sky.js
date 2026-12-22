@@ -137,6 +137,14 @@ function visiblePath([, , , la1, lo1, h1, la2, lo2, h2, , peakMag, peakHt], visi
   if (best.mag > FAINTEST) return null;                 // too faint to see from here
   return {a, b, path, best};
 }
+// Match trim.py sky_span using the first and last above-horizon directions.
+function skyArc(path) {
+  const start = path[0], end = path[path.length - 1];
+  const a = rad(start.altitude), b = rad(end.altitude);
+  const cosine = Math.sin(a) * Math.sin(b) + Math.cos(a) * Math.cos(b) * Math.cos(end.azimuth - start.azimuth);
+  return Math.acos(Math.max(-1, Math.min(1, cosine))) * 180 / Math.PI;
+}
+const arcLabel = degrees => degrees < 0.05 ? "<0.1°" : degrees.toFixed(1) + "°";
 const meteors = [];
 for (const row of NIGHT.meteors) {
   const [id, t, shower, , , h1, , , h2, duration, peakMag, ,
@@ -148,7 +156,7 @@ for (const row of NIGHT.meteors) {
   const {a, b, path, best} = projected;
   const length = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);   // km
   const palette = meteorPalette(id, vInit ?? length / duration);
-  meteors.push({ palette,
+  meteors.push({ palette, arc: skyArc(path),
     id, t, shower, duration, path, best, speed: length / duration, h1, h2, length, peakMag,
     vInit, vAvg, entry, grams, cameras, stationIds,
     orbit: { axis, ecc, incl, near, far, tisserand },
@@ -960,6 +968,11 @@ const highlights = meteors.filter(m => Number.isFinite(m.best.mag))
   .sort((a,b) => a.best.mag - b.best.mag || a.t - b.t).slice(0, 5);
 const longest = meteors.filter(m => Number.isFinite(m.duration) && m.duration > 0)
   .sort((a,b) => b.duration - a.duration || a.t - b.t).slice(0, 5);
+const rankings = {
+  bright: highlights,
+  long: longest,
+  arc: meteors.filter(m => Number.isFinite(m.arc)).sort((a,b) => b.arc - a.arc || a.t - b.t).slice(0, 5)
+};
 let feedMode = "recent", renderedFeed = null;
 let scrolling = false, scrollTimer, rowTouch;
 // A scroll, including its momentum, holds only the list. The sky and clock keep running.
@@ -973,13 +986,14 @@ $("panel").addEventListener("scroll", holdRows, { passive: true });
 const feedNotes = {
   recent: $("rank-note").textContent,
   bright: "Brightest by apparent magnitude across the whole night",
-  long: "Longest by recorded duration across the whole night"
+  long: "Longest by recorded duration across the whole night",
+  arc: "Farthest across the sky by angular distance"
 };
 function showFeed(mode) {
   feedMode = mode;
-  for (const id of ["recent", "bright", "long"])
+  for (const id of Object.keys(feedNotes))
     $(id + "-mode").setAttribute("aria-pressed", id === mode);
-  $("latest").setAttribute("aria-label", $(mode + "-mode").textContent + " meteors");
+  $("latest").setAttribute("aria-label", mode === "arc" ? "Meteors traveling farthest across the sky" : $(mode + "-mode").textContent + " meteors");
   $("rank-note").textContent = feedNotes[mode];
   foldFeed(false);
 }
@@ -991,6 +1005,7 @@ function foldFeed(folded) {
 }
 $("recent-mode").onclick = () => showFeed("recent");
 $("bright-mode").onclick = () => showFeed("bright");
+$("arc-mode").onclick = () => showFeed("arc");
 $("long-mode").onclick = () => showFeed("long");
 $("fold").onclick = () => foldFeed(!$("latest").hidden);
 // Reuse five physical rows. Never detach the element under a finger or keyboard focus.
@@ -1037,7 +1052,7 @@ const feedRows = Array.from({ length: 5 }, () => {
     syncSelection();
     if (!m) return;
     const mag = Number.isFinite(m.best.mag) ? signed(m.best.mag) + " mag" : "—";
-    const metric = feedMode === "long" ? m.duration.toFixed(2) + " s" : mag;
+    const metric = feedMode === "arc" ? arcLabel(m.arc) : feedMode === "long" ? m.duration.toFixed(2) + " s" : mag;
     const time = eventTime(m.t);
     const values = [time, m.shower === "" ? "Sporadic" : showerName(m),
       `${Math.round(m.best.altitude)}° ${COMPASS_SHORT[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`,
@@ -1049,7 +1064,7 @@ const feedRows = Array.from({ length: 5 }, () => {
 });
 function showRecent(force = false) {
   if ($("latest").hidden || rowTouch || (scrolling && !force)) return;
-  const ranked = feedMode === "long" ? longest : feedMode === "bright" ? highlights : null;
+  const ranked = rankings[feedMode];
   const key = ranked ? feedMode : next;
   if (renderedFeed === key) return;
   renderedFeed = key;
@@ -1618,6 +1633,7 @@ function showDetails(m) {
   setRows($("mi-rows"), [
     ["Entry angle", known(m.entry) ? `${num(m.entry)}° below horizontal` : null],
     ["Altitude (start → end)", known(m.h1) && known(m.h2) ? `${num(m.h1)} km → ${num(m.h2)} km` : "—"],
+    ["Angular distance", arcLabel(m.arc)],
     ["Path length", known(m.length) ? `${num(m.length)} km` : "—"],
   ]);
   const more = $("mi-more");

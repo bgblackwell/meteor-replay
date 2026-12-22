@@ -279,8 +279,8 @@ body.full.display-open #details { visibility: hidden; }
 }
 
 /* Night navigation */
-#feed { display: flex; align-items: center; border-bottom: 1px solid var(--line); gap: 18px; }
-#feed button { border: none; border-radius: 0; padding: 0 2px; color: var(--soft); }
+#feed { display: flex; align-items: center; border-bottom: 1px solid var(--line); gap: 10px; }
+#feed button { white-space: nowrap; border: none; border-radius: 0; padding: 0 2px; color: var(--soft); }
 #feed button[aria-pressed=true] { box-shadow: inset 0 -2px var(--pink); color: var(--ink); }
 #fold { margin-left: auto; width: 44px; }
 #fold[aria-expanded=false] { transform: rotate(180deg); }
@@ -430,9 +430,9 @@ body.full:has(#dome.resting:not(.compact-bar)) :is(#dome, #details) * { cursor: 
   #dome:not(.full) #menu { left: 50%; transform: translateX(-50%); width: min(320px, calc(100vw - 24px)); }
 }
 @media (max-width: 900px), (max-height: 500px) {
-  #feed { gap: 6px; }
+  #feed { gap: 2px; justify-content: space-between; }
   #feed button { font-size: 14px; min-height: 44px; }
-  #fold { flex: 0 0 44px; }
+  #fold { flex: 0 0 44px; margin-left: 0; }
 }
 
 #brand { display: flex; align-items: center; gap: 10px; }
