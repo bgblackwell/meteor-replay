@@ -86,11 +86,14 @@
     </div>
 
     <div id="controls">
-      <button id="play">Pause</button>
+      <div class="transport">
+        <button id="play">Pause</button>
+        <button type="button" id="skip-meteor" aria-label="Skip to next meteor" title="Skip to next meteor" disabled>
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M5 4.8Q5 3.7 6 4.4L16 11.3Q17 12 16 12.7L6 19.6Q5 20.3 5 19.2Z M17.5 4H20.5V20H17.5Z"/></svg>
+        </button>
+      </div>
       <div id="speeds" class="speeds" role="group" aria-label="Clock speed"></div>
     </div>
-
-    <button type="button" id="skip-meteor" hidden>Jump to next meteor</button>
 
     <div id="feed" role="group" aria-label="Meteor list">
       <button id="recent-mode" aria-pressed="true">Recent</button>
@@ -159,6 +162,7 @@
   <p>The stars are positioned as they were that night. Counts depend on camera coverage and observing conditions. They don’t tell us the true meteor rate.</p>
   <h3>Playing back the night</h3>
   <p>The timeline runs from local sunset to sunrise. The replay does not model twilight. Speed up time to watch the night unfold in minutes. Even at faster playback speeds, each meteor crosses the sky at its original speed.</p>
+  <p>Skip to next meteor moves the clock just before the next streak, plays it in real time, then resumes your chosen speed.</p>
   <h3>Exploring the sky</h3>
   <dl class="actions">
     <div><dt>Inspect a meteor</dt><dd>Select a streak, trail or an entry in Recent, Brightest or Longest</dd></div>

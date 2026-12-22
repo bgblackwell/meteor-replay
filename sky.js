@@ -881,6 +881,7 @@ let live = [];                                       // meteors crossing right n
 const firstAfter = (t) => { const i = meteors.findIndex((m) => m.t > t); return i < 0 ? meteors.length : i; };
 
 function jump(t) {
+  if (skip) setSpeed(speed);
   redraw = true;
   now = t; next = firstAfter(t); latest = meteors[next - 1] || null; live = [];
   showText();
@@ -913,18 +914,24 @@ function setText(el, value) {
 }
 
 const skipMeteor = $("skip-meteor");
-const sparse = meteors.length > 0 && meteors.length <= 5;
+// Skip changes only the clock. Keep the chosen rate separate from the
+// temporary 1× interval so rapid taps, pause and resume preserve it.
+let skip = null;
+function nextSkipIndex() {
+  return skip ? Math.max(next, skip.index + 1) : next;
+}
 skipMeteor.onclick = () => {
-  const target = meteors[next] || meteors[0];
-  select(target);
-  startReplay(target);
+  const index = nextSkipIndex(), target = meteors[index];
+  if (!target || replay) return;
+  const start = Math.max(now, target.t - 0.5);
+  if (start > now) jump(start);
+  skip = { index, until: Math.min(DAWN, target.t + Math.max(2, target.duration)) };
+  showSpeed(1);
+  setPlaying(true);
+  showText();
 };
 function showText() {
-  if (sparse) {
-    skipMeteor.hidden = !!replay;
-    setText(skipMeteor, meteors.length === 1 ? "Watch the only meteor" :
-      next === 0 ? "Jump to first meteor" : next === meteors.length ? "Replay first meteor" : "Jump to next meteor");
-  }
+  skipMeteor.disabled = !!replay || nextSkipIndex() >= meteors.length;
   const clock = clockText(now);
   const [hms, ampm] = clock.split(" ");
   const displayTime = clock + zoneSuffix(now);
@@ -1074,17 +1081,19 @@ function frame(ms) {
     // Stop before admitting any events beyond the replay boundary.
     const replaying = replay?.phase === "playing";
     const step = replaying ? Math.min(dt, replay.endAt - now) : dt;
-    now += step * speed;
+    const rate = skip ? 1 : speed;
+    now += step * rate;
     for (const x of live) x.age += step;               // ...each streak runs in real time
     while (next < meteors.length && meteors[next].t <= now) {
       const m = meteors[next++];
       latest = m;
       // Only the fraction of this frame since ignition, in real seconds.
-      live.push({ m, age: Math.min(step, (now - m.t) / speed) });
+      live.push({ m, age: Math.min(step, (now - m.t) / rate) });
     }
     if (gone.length && gone[0].until <= ms) gone = gone.filter(g => g.until > ms);
     for (const x of live) if (x.age >= x.m.out) gone.push({ m: x.m, until: performance.now() + GRACE_MS });
     live = live.filter((x) => x.age < x.m.out);
+    if (skip && now >= skip.until) setSpeed(speed);
     if (replaying && now >= replay.endAt) replayDone();
     if (now >= DAWN) { now = DAWN; setPlaying(false); }
     if (playing && ms - textAt > 120) { showText(); textAt = ms; }
@@ -1111,7 +1120,11 @@ function drawSky() {
 }
 
 function setSpeed(value) {
+  skip = null;
   speed = value;
+  showSpeed(value);
+}
+function showSpeed(value) {
   $("fs-rate").value = String(value);
   for (const b of document.querySelectorAll(".speeds button")) b.setAttribute("aria-pressed", b.dataset.speed === String(value));
 }
@@ -1653,7 +1666,7 @@ const LEAD = 1.5;  // seconds before the meteor
 
 function cancelTimers() { cancelAnimationFrame(tween); clearTimeout(settleTimer); tween = settleTimer = 0; }
 function showReplayButtons() {
-  if (sparse) skipMeteor.hidden = !!replay;
+  skipMeteor.disabled = !!replay || nextSkipIndex() >= meteors.length;
   redraw = true;
   $("zoom-reset").hidden = zoom <= 1.001 || !!replay;
   revealZoom();
@@ -1724,6 +1737,7 @@ function framing(m) {
 function startReplay(m) {
   if (!m || !(m.duration > 0)) return;
   cancelTimers();
+  if (skip) setSpeed(speed);
   const snap = replay?.snap ?? { now, playing, speed, zoom, panX, panY };
   replay = { m, snap, phase: "framing" };
   setPlaying(false);

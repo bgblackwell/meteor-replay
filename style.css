@@ -568,8 +568,17 @@ body:has(#archive[open]) { overflow: hidden; }
   font-variant-numeric: tabular-nums; color: var(--soft);
 }
 #night-list h3.featured-group:first-child { margin-top: 0; }
-#skip-meteor { color: var(--pink); font-size: 14px; padding: 0 14px; }
-#skip-meteor[hidden] { display: none; }
+#controls .transport { display: flex; gap: 3px; align-items: center; }
+#controls #play, #skip-meteor { width: 46px; height: 46px; }
+#skip-meteor {
+  display: grid; place-items: center; border: 0; padding: 0; border-radius: 50%;
+  background: #203237; color: var(--ink);
+}
+#skip-meteor:disabled { opacity: 0.4; cursor: default; }
+@media (max-width: 350px) {
+  #controls { gap: 5px; }
+  #controls #play, #skip-meteor { width: 44px; height: 44px; }
+}
 #archive .archive-event {
   display: grid; grid-template-columns: 22px minmax(0,1fr) auto; gap: 2px 6px;
   align-items: center; width: 100%; padding: 9px 0; text-align: left;
