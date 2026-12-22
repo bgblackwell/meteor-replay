@@ -129,9 +129,11 @@
     </footer>
   </section>
 </main>
-<dialog id="archive" aria-labelledby="archive-title">
-  <div class="archive-line"><h2 id="archive-title" tabindex="-1" autofocus>Choose a night</h2><button id="archive-close" aria-label="Close calendar">×</button></div>
-  <div class="archive-switch"><button id="calendar-mode" aria-pressed="true">Calendar</button><button id="featured-mode" aria-pressed="false">Featured nights</button></div>
+<dialog id="archive" aria-label="Choose a night" autofocus>
+  <div class="archive-line archive-top">
+    <div class="archive-switch"><button id="calendar-mode" aria-pressed="true">Calendar</button><button id="featured-mode" aria-pressed="false">Featured nights</button></div>
+    <button id="archive-close" aria-label="Close calendar">×</button>
+  </div>
   <section id="calendar-pane">
     <div class="archive-line date-fields">
       <button id="month-back" aria-label="Previous month">‹</button>

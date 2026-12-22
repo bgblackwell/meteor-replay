@@ -461,11 +461,12 @@ main[hidden] { display: none; }
 #archive::backdrop { background: #03090cb8; }
 body:has(#archive[open]) { overflow: hidden; }
 .archive-line, .archive-switch, .archive-key { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
-#archive h2 { margin: 0; font: 600 26px Georgia,serif; }
+.archive-top { margin-bottom: 9px; grid-column: 1 / -1; }
+#archive-close { flex: 0 0 44px; }
 #archive button { padding: 0; }
 #archive-close, .date-fields button { width: 42px; border: 0; color: var(--soft); font-size: 25px; }
 #archive button:enabled:hover { background: #23373c; color: var(--ink); }
-.archive-switch { margin: 9px 0; background: #091316; border-radius: 10px; padding: 3px; }
+.archive-switch { flex: 1; background: #091316; border-radius: 10px; padding: 3px; }
 .archive-switch button { flex: 1; font-size: 14px; border: 0; color: var(--soft); }
 .archive-switch [aria-pressed=true] { background: #25383c; color: var(--ink); }
 #month-grid { display: grid; grid-template-columns: repeat(7,1fr); text-align: center; margin: 10px 0; }
@@ -489,18 +490,16 @@ body:has(#archive[open]) { overflow: hidden; }
 .picker-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media(max-width: 390px) {
   #archive { width: calc(100vw - 12px); padding-inline: 9px; }
-  #archive h2 { font-size: 23px; }
+  .archive-switch button { font-size: 13px; }
 }
 @media(max-height: 500px) and (min-width: 680px) {
   #archive { width: min(790px, 98vw); padding: 8px 14px; }
   #archive:has(#calendar-pane:not([hidden])) { grid-template-columns: 1.3fr 1fr; column-gap: 16px; }
   #archive[open]:has(#calendar-pane:not([hidden])) { display: grid; }
-  #archive .archive-switch { margin: 0; }
+  .archive-top { margin-bottom: 0; }
   #archive #month-grid { margin: 2px 0; }
-  #archive #month-grid button { min-height: 38px; }
+  #archive #month-grid button { min-height: 35px; }
 }
-/* The initial announcement target is a static heading. */
-#archive-title:focus { outline: none; }
 @media(max-height: 500px) and (min-width: 680px) {
   #archive .archive-key { margin-top: -3px; }
 }
@@ -533,7 +532,7 @@ body:has(#archive[open]) { overflow: hidden; }
 
 /* Keep the arrows under the pointer through short months, loading and previews. */
 #archive:has(#calendar-pane:not([hidden])) {
-  height: min(676px, 94dvh); scrollbar-gutter: stable both-edges; overflow-anchor: none;
+  height: min(623px, 94dvh); scrollbar-gutter: stable both-edges; overflow-anchor: none;
 }
 #archive .date-fields { position: sticky; top: 0; z-index: 1; background: #0f1c20; }
 #archive .date-fields button { touch-action: manipulation; }
@@ -542,7 +541,7 @@ body:has(#archive[open]) { overflow: hidden; }
 #date-options { min-height: 304px; align-content: start; }
 @media(max-height:500px) and (min-width:680px) {
   #archive:has(#calendar-pane:not([hidden])) { grid-template-rows: 50px auto; align-content: start; }
-  #archive #month-grid { grid-template-rows: 24px repeat(6, 38px); }
+  #archive #month-grid { grid-template-rows: 24px repeat(6, 35px); }
   #date-options { min-height: 245px; }
 }
 @media (max-width: 560px) and (orientation: portrait) and (max-height: 700px) {
@@ -553,7 +552,7 @@ body:has(#archive[open]) { overflow: hidden; }
   grid-template-rows: 24px repeat(5, 1fr); height: 288px;
 }
 @media(max-height:500px) and (min-width:680px) {
-  #archive #month-grid:not(:has(> :nth-child(43))) { height: 252px; }
+  #archive #month-grid:not(:has(> :nth-child(43))) { height: 234px; }
 }
 
 #night-list h3.featured-group {
