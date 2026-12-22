@@ -524,27 +524,32 @@ function drawTrains() {
 function drawMeteor(m, age, strength = 1, fade = true) {
   const head = age / m.duration;
   const enhanced = $("enhanced").checked;
+  const bright = unit((2 - m.best.mag) / 7);
   const moving = fade && age !== Infinity;          // a streak in flight, not a long exposure trail
   for (let i = 1; i < m.path.length; i++) {
     const p = m.path[i - 1], q = m.path[i];
     if (p.s > head) break;                           // not there yet
-    const left = moving ? lightAt(m, q.s, age) : 1;  // 1 just behind the head, 0 when gone
+    // The bright leading edge quickly settles into a thinner, dimmer wake.
+    // Keep the original brightness-dependent hold and retraction underneath.
+    const lag = moving ? Math.max(0, age - q.s * m.duration) : 0;
+    const left = moving ? lightAt(m, q.s, age) *
+      (0.21 + 0.28 * bright + (0.79 - 0.28 * bright) * Math.exp(-lag / 0.075)) : 1;
     const light = q.glow * strength * left;
     if (light < 0.01) continue;
     const part = Math.min(1, (head - p.s) / (q.s - p.s));  // smooth motion between points
     // Long exposures reuse the instantaneous color without a delayed wake.
     const color = moving
-      ? meteorTint(m, q.s, q.mag, Math.max(0, age - q.s * m.duration), enhanced)
+      ? meteorTint(m, q.s, q.mag, lag, enhanced)
       : enhanced ? (q.enhancedTint ??= meteorTint(m, q.s, q.mag, 0, true))
                  : (q.naturalTint ??= meteorTint(m, q.s, q.mag, 0, false));
-    const taper = moving ? 0.35 + 0.65 * left : 1;   // the tail narrows behind the head
+    const taper = moving ? 0.20 + 0.42 * left + 0.38 * Math.exp(-lag / 0.065) : 1;   // the tail narrows behind the head
     ctx.beginPath();
     ctx.moveTo(p.x * R, p.y * R);
     ctx.lineTo((p.x + (q.x - p.x) * part) * R, (p.y + (q.y - p.y) * part) * R);
     const width = Math.max(0.7, 1.4 * pointSize(q.mag) - 0.4) * strength;  // as wide as the head there
     if (strength === 1) {                            // a thin, faint halo hugging the streak
       ctx.strokeStyle = `rgba(${color},${light * 0.1})`;
-      ctx.lineWidth = width * 2.4 * taper; ctx.stroke();
+      ctx.lineWidth = width * 3.2 * taper; ctx.stroke();
     }
     ctx.strokeStyle = `rgba(${color},${light})`;
     ctx.lineWidth = width * taper; ctx.stroke();
@@ -1024,17 +1029,21 @@ function frame(ms) {
   if (!playing && !redraw) return;
   redraw = false;
   if (playing) {
-    now += dt * speed;                               // the sky clock runs fast...
-    for (const x of live) x.age += dt;               // ...each streak runs in real time
+    // Stop before admitting any events beyond the replay boundary.
+    const replaying = replay?.phase === "playing";
+    const step = replaying ? Math.min(dt, replay.endAt - now) : dt;
+    now += step * speed;
+    for (const x of live) x.age += step;               // ...each streak runs in real time
     while (next < meteors.length && meteors[next].t <= now) {
       const m = meteors[next++];
       latest = m;
-      live.push({ m, age: 0 });
+      // Only the fraction of this frame since ignition, in real seconds.
+      live.push({ m, age: Math.min(step, (now - m.t) / speed) });
     }
     if (gone.length && gone[0].until <= ms) gone = gone.filter(g => g.until > ms);
     for (const x of live) if (x.age >= x.m.out) gone.push({ m: x.m, until: performance.now() + GRACE_MS });
     live = live.filter((x) => x.age < x.m.out);
-    if (replay?.phase === "playing" && now >= replay.endAt) replayDone();
+    if (replaying && now >= replay.endAt) replayDone();
     if (now >= DAWN) { now = DAWN; setPlaying(false); }
     if (playing && ms - textAt > 120) { showText(); textAt = ms; }
   }
@@ -1598,7 +1607,7 @@ function showDetails(m) {
 let replay = null;                                   // { m, snap, phase: framing|playing|done, endAt }
 let tween = 0, settleTimer = 0;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const LEAD = 1.5, TAIL = 1;                          // seconds before and after the meteor
+const LEAD = 1.5;  // seconds before the meteor
 
 function cancelTimers() { cancelAnimationFrame(tween); clearTimeout(settleTimer); tween = settleTimer = 0; }
 function showReplayButtons() {
@@ -1694,7 +1703,9 @@ function startReplay(m) {
   settleTimer = setTimeout(settle, 30);
   const play = () => {
     jump(Math.max(DUSK, m.t - LEAD));
-    replay.endAt = Math.min(DAWN, m.t + m.duration + TAIL);
+    // A meteor starting exactly at dusk is normally skipped by firstAfter.
+    if (m.t === DUSK) next = meteors.indexOf(m);
+    replay.endAt = Math.min(DAWN, m.t + m.out);
     replay.phase = "playing";
     setSpeed(1);
     setPlaying(true);
