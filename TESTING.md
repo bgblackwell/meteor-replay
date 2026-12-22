@@ -77,7 +77,7 @@ Data sources:
 - The bar chart has one bar per 10 minutes, with a proportional final bar when sunrise falls partway through a bin. Bars already played are coral.
 - Hovering the chart shows a time label that snaps to the minute. Clicking or dragging jumps there.
 - With the chart focused: Left/Right or Down/Up move 1 minute; with Shift, 10 minutes; Page Up/Page Down move 1 hour; Home goes to sunset and End goes to sunrise.
-- Round Play/Pause button. Speeds: 1×, 10×, 60× (the default) and 300×, one tap each. Playback stops at sunrise. Pressing Play there starts again from sunset.
+- Round Play/Pause and Skip to next meteor buttons. Speeds: 1×, 10×, 60× (the default) and 300×, one tap each. Playback stops at sunrise. Pressing Play there starts again from sunset.
 - The page starts at 10:00 PM, playing at 60x. It starts paused if the device asks for reduced motion.
 
 ### Choose a night (calendar)
@@ -88,8 +88,9 @@ Data sources:
 - Featured nights lists the busiest night of up to six showers, then four fireball awards. A fireball row offers Watch fireball (opens that night and replays the meteor) and Watch full night.
 - Escape or × closes it and returns focus to the date heading. After a tap there is no focus ring; after keyboard use there is.
 
-### Quiet nights
-- On nights with 1–5 meteors a button offers Watch the only meteor, Jump to first meteor or Jump to next meteor, and replays it zoomed in. Empty nights and busier nights have no button. Try 2018-12-10 (one meteor) and 2019-05-10 (none).
+### Skip to next meteor
+- The round button beside Play/Pause moves the clock to 0.5 s before the next meteor (never backwards), plays it at 1× for at least 2 s or its duration, then returns to your chosen speed. The camera and selection stay as they were.
+- Repeated taps advance to the following meteors. Seeking or picking a speed cancels the temporary 1×. It is disabled during Replay this meteor and once no meteors remain. Try 2018-12-10 (one meteor), 2019-05-10 (none, always disabled) and a busy night.
 
 ### Sky
 - A round all-sky map: the center is straight up and the rim is the horizon. East is on the left and west on the right (you are looking up). Rings mark 30° and 60° above the horizon, and N, E, S and W are labelled.
@@ -100,10 +101,11 @@ Data sources:
 
 - On mobile the sliders and expand icons sit on opposite upper corners of the sky. On desktop both are in the sky’s upper right corner. Check that toggling full screen switches to inward corners and keeps a centered 44px target.
 
-### Recent, Brightest and Longest meteors
+### Recent, Brightest, Longest and Farthest meteors
 - Recent shows up to five events through the current playhead. Each row includes time, shower, direction, elevation, speed and local peak magnitude. Narrow layouts use two lines.
 - Brightest ranks the entire night by ascending apparent magnitude even if playback has not reached the event yet. On this night expect −4.4, −4.3, −3.8, −3.5 and −3.3 mag. First is the 5:19:28 AM Geminid. Test on desktop and mobile, including selecting, replaying twice and returning to the previous time. Check collapse and expand.
 - Longest ranks the whole night by recorded duration. Expect 4.11, 3.48, 3.22, 2.76 and 2.60 seconds. Check that switching back to Brightest restores magnitude units.
+- Farthest ranks the whole night by angular distance across the sky between the first and last points above the horizon, in degrees. The meteor panel shows the same Angular distance beside Path length. On 2023-04-06 the first row is the featured fireball (55.8°). All four tabs must fit on one row at 320 px.
 - Select the fourth Longest row (7:21:29 PM). Only that row should have a coral border. Switch to Brightest and back, then close details. Check that the highlight clears. In Recent, the selection should follow its meteor until it leaves the list.
 - With the keyboard, open a row with Enter. Focus should move to Close. Escape returns to the matching row or the active list tab if the meteor has left the list.
 - At sunset Recent is empty. Brightest and Longest still show all five. Switching lists must not change time or pause playback.
