@@ -561,3 +561,11 @@ body:has(#archive[open]) { overflow: hidden; }
 @media(max-height:500px) and (min-width:680px) {
   #archive #month-grid:not(:has(> :nth-child(43))) { height: 252px; }
 }
+
+#night-list h3.featured-year {
+  margin: 16px 0 7px; font-size: 14px; font-weight: 600;
+  font-variant-numeric: tabular-nums; color: var(--soft);
+}
+#night-list h3.featured-year:first-child { margin-top: 0; }
+#skip-meteor { color: var(--pink); font-size: 14px; padding: 0 14px; }
+#skip-meteor[hidden] { display: none; }

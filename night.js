@@ -1,5 +1,5 @@
 // One document per observing night. Always use Albuquerque's evening date.
-let NIGHT;
+let NIGHT, NIGHT_PEAKS;
 // Night files change with each release. Reuse this script's ?v= so browsers fetch fresh data.
 const DATA_VERSION = new URL(document.currentScript.src).searchParams.get("v") || "";
 const NIGHT_ZONE = "America/Denver";
@@ -77,6 +77,7 @@ function validateNight(data, key) {
     const data = await read(key);
     validateNight(data, key);
     NIGHT = data;
+    NIGHT_PEAKS = yearIndex.peaks;
     setupCalendar(years, yearIndex, read);
     const viewer = document.createElement("script");
     viewer.src = document.getElementById("viewer-source").dataset.src;
@@ -266,11 +267,23 @@ function setupCalendar(years, initialIndex, read) {
       else monthSummary();
       return;
     }
-    for (const key of picks) {
+    // Keep the curated order within each year.
+    let group;
+    for (const key of [...picks].sort((a,b) => Number(b.slice(0,4)) - Number(a.slice(0,4)))) {
       const yearIndex = cache.get(key.slice(0, 4)), event = eventsOf(yearIndex)[key];
       if (!Object.hasOwn(yearIndex.nights, key) || !event) continue;
+      const yr = key.slice(0, 4);
+      if (yr !== group) {
+        group = yr;
+        const heading = document.createElement("h3");
+        heading.className = "featured-year";
+        heading.textContent = yr;
+        list.append(heading);
+      }
       const row = document.createElement("button");
       row.className = "archive-event";
+      row.setAttribute("aria-label", format(key) + ", " + yr + " · " + eventLabel(event) +
+        (key === current ? " · Viewing" : ""));
       for (const text of [format(key), eventLabel(event), key === current ? "Viewing" : "›"]) {
         const span = document.createElement("span"); span.textContent = text; row.append(span);
       }

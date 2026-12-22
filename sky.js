@@ -712,15 +712,18 @@ const STREAM_WINDOWS = {
 };
 const monthDay = (md) => { const [m, d] = md.split("-").map(Number);
   return `${new Date(Date.UTC(2000, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })} ${d}`; };
-// Albuquerque evening dates with a sourced peak. Never infer a peak from counts.
-// IMO 2026 calendar p. 11: Aug 13 02–04 UTC = Aug 12 20–22 MDT.
-const peakNights = { PER: "2026-08-12", GEM: "2026-12-13" };
+// Match the index by stream code so alternate catalog spellings agree.
+const peakNames = {
+  QUA: "Quadrantids", LYR: "Lyrids", ETA: "Eta Aquariids", SDA: "Southern Delta Aquariids",
+  PER: "Perseids", DRA: "Draconids", ORI: "Orionids", LEO: "Leonids", GEM: "Geminids", URS: "Ursids"
+};
+const peakEvening = code => Object.keys(NIGHT_PEAKS).find(key => NIGHT_PEAKS[key] === peakNames[code]);
 function headerShowers() {
   // Limit only the header. Keep every visible meteor and its shower in the inspector.
   const minimum = Math.max(5, Math.ceil(meteors.length / 50)); // at least 2%
   return Object.keys(showerCounts).filter(code => code && showerCounts[code] >= minimum).map(code => ({
     code, name: showerPlural(code), count: showerCounts[code],
-    peak: peakNights[code] === NIGHT.date
+    peak: peakEvening(code) === NIGHT.date
   })).sort((a, b) => b.peak - a.peak || b.count - a.count || a.name.localeCompare(b.name)).slice(0, 4);
 }
 
@@ -786,22 +789,24 @@ function showShower(tag) {
 }
 // Name, status, dates, speed, tonight's count and a note, for a shower code.
 function showerInfoNodes(code) {
-  const shower = nightShowers.find(item => item.code === code);
+  const peak = peakEvening(code);
   const thisYear = NIGHT.date.startsWith("2026-");
   const info = thisYear && SHOWER_INFO[code];
-  const [from, to, speed] = (thisYear && STREAM_WINDOWS[code]) || [];
+  const [from, to] = (thisYear && STREAM_WINDOWS[code]) || [];
   const h = document.createElement("h3");
   h.textContent = showerPlural(code);
   const status = document.createElement("p");
   status.className = "status";
-  status.textContent = shower?.peak ? "At peak tonight" : "Active tonight";
+  status.textContent = peak === NIGHT.date ? "At peak tonight" : "Active tonight";
   const range = (a, b) => `${monthDay(a)} – ${monthDay(b)}`;
-  const rows = [
-    ["Active", info ? range(info.from, info.to) : from ? "≈ " + range(from, to) : "Not listed"],
-    ["Peak", info?.peak ? monthDay(info.peak) : "Not listed"],
-    ["Speed", info ? `${info.speed} km/s` : speed ? `≈ ${speed} km/s` : "Not listed"],
-    ["Tonight", `${showerCounts[code].toLocaleString()} recorded`]
-  ];
+  const rows = [];
+  if (info) rows.push(["Active", range(info.from, info.to)]);
+  else if (from) rows.push(["Active", "≈ " + range(from, to)]);
+  if (peak) rows.push(["Peak night", monthDay(peak.slice(5))]);
+  else if (info?.peak) rows.push(["Peak", monthDay(info.peak)]);
+  const typicalSpeed = SHOWER_INFO[code]?.speed ?? STREAM_WINDOWS[code]?.[2];
+  if (typicalSpeed) rows.push(["Typical speed", "≈ " + typicalSpeed + " km/s"]);
+  rows.push(["Tonight", showerCounts[code].toLocaleString() + " recorded"]);
   const dl = document.createElement("dl");
   for (const [k, v] of rows) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
   const note = SHOWER_INFO[code]?.note ?? STREAM_NOTES[code];
@@ -857,7 +862,18 @@ function setText(el, value) {
   if (el.textContent !== value) el.textContent = value;
 }
 
+const skipMeteor = $("skip-meteor");
+const sparse = meteors.length > 0 && meteors.length <= 5;
+skipMeteor.onclick = () => {
+  const target = meteors[next] || meteors[0];
+  select(target);
+  startReplay(target);
+};
 function showText() {
+  if (sparse) {
+    skipMeteor.hidden = !!replay;
+    setText(skipMeteor, next === meteors.length ? "Replay first meteor" : "Jump to next meteor");
+  }
   const clock = clockText(now);
   const [hms, ampm] = clock.split(" ");
   const displayTime = clock + zoneSuffix(now);
@@ -996,6 +1012,11 @@ function frame(ms) {
   requestAnimationFrame(frame);                      // first, so a drawing problem can't stop the sky
   const dt = Math.min(0.1, (ms - last) / 1000);      // real seconds since the last frame
   last = ms;
+  // Freeze elapsed replay time without changing the user’s play/pause choice.
+  if ($("archive").open) {
+    if (redraw && skyVisible) { drawSky(); redraw = false; }
+    return;
+  }
   if (!playing && !redraw) return;
   redraw = false;
   if (playing) {
@@ -1577,6 +1598,7 @@ const LEAD = 1.5, TAIL = 1;                          // seconds before and after
 
 function cancelTimers() { cancelAnimationFrame(tween); clearTimeout(settleTimer); tween = settleTimer = 0; }
 function showReplayButtons() {
+  if (sparse) skipMeteor.hidden = !!replay;
   redraw = true;
   $("zoom-reset").hidden = zoom <= 1.001 || !!replay;
   revealZoom();
