@@ -446,26 +446,64 @@ function drawDome() {
 // Never below 0.4 px: a meteor's faint first moments can be fainter than any star drawn.
 const pointSize = (mag) => mag > -1.5 ? Math.max(0.4, 0.5 + 0.33 * (6 - mag)) : Math.min(7, 2.98 + 0.5 * (-1.5 - mag));
 
+// Scale only the star field. A phone zoomed into the same area as a large
+// display should reveal the same detail, without changing meteor brightness.
+function smoothUnit(value) {
+  const t = unit(value);
+  return t * t * (3 - 2 * t);
+}
+
+// Reuse one soft point per catalog tint. The destination rectangle supplies its
+// position and size, and globalAlpha supplies its instantaneous brightness.
+const starBrushes = new Map();
+function starBrush(color) {
+  let brush = starBrushes.get(color);
+  if (!brush) {
+    brush = document.createElement("canvas");
+    brush.width = brush.height = 24;
+    const ink = brush.getContext("2d");
+    const gradient = ink.createRadialGradient(12, 12, 0, 12, 12, 12);
+    gradient.addColorStop(0, `rgb(${color})`);
+    gradient.addColorStop(0.36, `rgba(${color},0.95)`);
+    gradient.addColorStop(0.72, `rgba(${color},0.38)`);
+    gradient.addColorStop(1, `rgba(${color},0)`);
+    ink.fillStyle = gradient;
+    ink.fillRect(0, 0, 24, 24);
+    starBrushes.set(color, brush);
+  }
+  return brush;
+}
+
 function drawStars(sidereal) {
+  const tight = 1 - smoothUnit((R - 140) / 235);
+  const cx = sizeW / 2 + panX, cy = sizeH / 2 + panY;
+  ctx.save();
   for (const star of stars) {
     const { altitude, azimuth } = starAt(star, sidereal);
     if (altitude <= 0) continue;
-    const mag = star.mag + 0.2 * airmass(altitude);  // the same air that dims meteors
-    if (mag > 6) continue;                          // too faint to see by eye
+    const mag = star.mag + 0.2 * airmass(altitude);
+    if (mag > 6) continue;
     const [x, y] = toDome(altitude, azimuth);
-    const r = pointSize(mag);                        // brighter = bigger dot, about 0.5 to 3 px
-    const alpha = Math.min(1, 0.22 + 0.16 * (6 - mag));
-    ctx.fillStyle = `rgba(${star.color},${alpha})`;
-    if (r < 1.2) { ctx.fillRect(x * R - r, y * R - r, 2 * r, 2 * r); continue; }
-    ctx.beginPath(); ctx.arc(x * R, y * R, r, 0, 7); ctx.fill();
-    if (mag < 1.5) {                                // the brightest few get a faint glow that fades to nothing
-      const glow = ctx.createRadialGradient(x * R, y * R, r, x * R, y * R, r * 3);
+    const px = cx + x * R, py = cy + y * R;
+    if (px < -10 || py < -10 || px > sizeW + 10 || py > sizeH + 10) continue;
+    const faint = smoothUnit((mag - 3.1) / 2.9);
+    const r = pointSize(mag) * (1 - 0.19 * tight * (0.65 + 0.35 * faint));
+    const radius = Math.max(0.8, r * 1.52);
+    ctx.globalAlpha = Math.min(1, 0.22 + 0.16 * (6 - mag)) * (1 - 0.87 * tight * faint);
+    ctx.drawImage(starBrush(star.color), x * R - radius, y * R - radius, radius * 2, radius * 2);
+    if (mag < 1.5) {
+      ctx.save();
+      ctx.translate(x * R, y * R);
+      ctx.globalAlpha = 1;
+      const glow = ctx.createRadialGradient(0, 0, r, 0, 0, r * 3);
       glow.addColorStop(0, `rgba(${star.color},${Math.min(0.2, 0.06 * (2 - mag))})`);
       glow.addColorStop(1, `rgba(${star.color},0)`);
       ctx.fillStyle = glow;
-      ctx.beginPath(); ctx.arc(x * R, y * R, r * 3, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r * 3, 0, 7); ctx.fill();
+      ctx.restore();
     }
   }
+  ctx.restore();
 }
 
 function drawConstellations(sidereal) {
