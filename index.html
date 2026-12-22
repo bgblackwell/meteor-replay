@@ -32,8 +32,8 @@
         <h3>Experimental</h3>
         <div class="opt"><label><input id="trains" type="checkbox"> Modeled trains</label><button class="help" type="button" aria-expanded="false" aria-controls="help-trains" aria-label="About modeled trains">ⓘ</button></div>
         <p class="help-text" id="help-trains" hidden>Some meteors leave a lingering glow. This option simulates which meteors leave trains and how long they last. These trains weren’t recorded for this replay. Their timing follows the replay clock. Based on Cordonnier et al., 2024, <a href="https://arxiv.org/abs/2407.18344">Not So Fast</a>.</p>
-        <div class="opt"><label><input id="vivid" type="checkbox"> Vivid colors</label><button class="help" type="button" aria-expanded="false" aria-controls="help-vivid" aria-label="About vivid colors">ⓘ</button></div>
-        <p class="help-text" id="help-vivid" hidden>Intensifies the simulated colors of meteor streaks, especially bright ones.</p>
+        <div class="opt"><label><input id="enhanced" type="checkbox"> Enhanced colors</label><button class="help" type="button" aria-expanded="false" aria-controls="help-enhanced" aria-label="About enhanced colors">ⓘ</button></div>
+        <p class="help-text" id="help-enhanced" hidden>Natural colors are on by default. Turn this on for stronger tints. Both settings simulate color from speed, height and brightness.</p>
       </div>
     </div>
     <p id="sky-hint">Click a streak to explore it.</p>
@@ -169,7 +169,7 @@
   </dl>
   <details>
     <summary>How accurate is it?</summary>
-    <p>Each meteor’s position, timing and peak brightness come from camera measurements. Its color, glow and fading are modeled. The brightest fireballs appear larger to suggest brightness beyond what a screen can display.</p>
+    <p>Each meteor’s position, timing and peak brightness come from camera measurements. The archive doesn’t include measured colors. We model each meteor’s tint from its speed, height and apparent brightness, with a little variation between meteors. Glow and fading are also simulated. The brightest fireballs appear larger to suggest brightness beyond what a screen can display.</p>
     <p>Meteor mass is estimated from the light emitted.</p>
   </details>
   <details>

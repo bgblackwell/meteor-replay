@@ -95,29 +95,25 @@ const FAINTEST = 5.5;                                // about the naked-eye limi
 const glow = (mag) => Math.max(0, Math.min(1, (FAINTEST - mag) / 6.5));
 
 
-// Meteor colors, a rule of thumb rather than a measurement of each meteor.
-// Slow meteors glow warmer (sodium and iron, yellow-orange); fast ones cooler, and bright
-// ones show green near the head (magnesium and oxygen). The glowing wake behind the head
-// leans orange. Kept gentle, like the star colors: to the eye most meteors look white.
+// Illustrative colors, not measured spectra. Use the same hue on every replay.
+const unit = x => Math.max(0, Math.min(1, x));
 const mixRGB = (a, b, f) => a.map((v, i) => Math.round(v + (b[i] - v) * f));
-// Vivid colors (experimental): the same rule pushed much further, the way cameras sometimes
-// catch bright meteors: orange-yellow when slow, green and blue-green when fast or very bright.
-// Faint meteors stay paler, since color needs light to show.
-function vividColors(speed, mag) {
-  const orange = [255, 150, 55], yellow = [255, 225, 120], teal = [120, 235, 215];
-  const f = Math.max(0, Math.min(1, (speed - 25) / 45));
-  let hue = f < 0.4 ? mixRGB(orange, yellow, f / 0.4) : mixRGB(yellow, teal, (f - 0.4) / 0.6);
-  hue = mixRGB(hue, [110, 255, 130], 0.7 * Math.max(0, Math.min(1, (-1 - mag) / 4)));  // bright = green
-  const strength = Math.max(0.3, Math.min(1, (3 - mag) / 5));
-  const head = mixRGB([255, 255, 255], hue, strength);
-  return [head, mixRGB(head, [255, 110, 60], 0.5)];
+function meteorPalette(id, speed) {
+  let hash = 0;
+  for (const ch of id) hash = (31 * hash + ch.charCodeAt(0)) >>> 0;
+  const variation = (hash % 1000 / 1000 - 0.5) * 0.32;
+  const cool = unit((speed - 25) / 52 + variation);
+  return { base: mixRGB([255, 165, 75], [119, 192, 255], cool), fast: unit((speed - 30) / 32) };
 }
-function meteorColors(speed, mag) {
-  const warm = [255, 222, 175], white = [255, 250, 242], cool = [215, 255, 228];
-  const f = Math.max(0, Math.min(1, (speed - 25) / 45));          // 25 km/s warm ... 70 km/s cool
-  let head = f < 0.4 ? mixRGB(warm, white, f / 0.4) : mixRGB(white, cool, (f - 0.4) / 0.6);
-  head = mixRGB(head, [200, 255, 210], 0.45 * Math.max(0, Math.min(1, (-1 - mag) / 4)));  // bright = greener
-  return [head, mixRGB(head, [255, 196, 140], 0.45)];
+
+// A brief green tint follows fast, high segments. It never extends the wake.
+// Height is in km along the trajectory, distinct from elevation in the sky.
+function meteorTint(m, s, mag, delay, enhanced) {
+  const high = unit((m.h1 + (m.h2 - m.h1) * s - 85) / 18);
+  const oxygen = high * m.palette.fast * (1 - Math.exp(-delay / 0.055)) * Math.exp(-delay / 0.65);
+  const hue = oxygen ? mixRGB(m.palette.base, [80, 255, 148], oxygen) : m.palette.base;
+  const saturation = unit((3.8 - mag) / 6) * (enhanced ? 1 : 0.48);
+  return mixRGB([255, 255, 255], hue, saturation).join(",");
 }
 
 // ---------- 4. Prepare the night ----------
@@ -151,8 +147,8 @@ for (const row of NIGHT.meteors) {
   if (!projected) continue;
   const {a, b, path, best} = projected;
   const length = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);   // km
-  const [headColor, tailColor] = meteorColors(vInit ?? length / duration, best.mag);
-  meteors.push({ headColor, tailColor,
+  const palette = meteorPalette(id, vInit ?? length / duration);
+  meteors.push({ palette,
     id, t, shower, duration, path, best, speed: length / duration, h1, h2, length, peakMag,
     vInit, vAvg, entry, grams, cameras, stationIds,
     orbit: { axis, ecc, incl, near, far, tisserand },
@@ -527,6 +523,7 @@ function drawTrains() {
 // fade = false keeps every drawn piece lit, for long exposure trails.
 function drawMeteor(m, age, strength = 1, fade = true) {
   const head = age / m.duration;
+  const enhanced = $("enhanced").checked;
   const moving = fade && age !== Infinity;          // a streak in flight, not a long exposure trail
   for (let i = 1; i < m.path.length; i++) {
     const p = m.path[i - 1], q = m.path[i];
@@ -535,7 +532,11 @@ function drawMeteor(m, age, strength = 1, fade = true) {
     const light = q.glow * strength * left;
     if (light < 0.01) continue;
     const part = Math.min(1, (head - p.s) / (q.s - p.s));  // smooth motion between points
-    const color = (moving ? mixRGB(m.headColor, m.tailColor, 1 - left) : m.headColor).join(",");
+    // Long exposures reuse the instantaneous color without a delayed wake.
+    const color = moving
+      ? meteorTint(m, q.s, q.mag, Math.max(0, age - q.s * m.duration), enhanced)
+      : enhanced ? (q.enhancedTint ??= meteorTint(m, q.s, q.mag, 0, true))
+                 : (q.naturalTint ??= meteorTint(m, q.s, q.mag, 0, false));
     const taper = moving ? 0.35 + 0.65 * left : 1;   // the tail narrows behind the head
     ctx.beginPath();
     ctx.moveTo(p.x * R, p.y * R);
@@ -548,7 +549,7 @@ function drawMeteor(m, age, strength = 1, fade = true) {
     ctx.strokeStyle = `rgba(${color},${light})`;
     ctx.lineWidth = width * taper; ctx.stroke();
   }
-  if (moving && strength === 1) drawHead(m, age);
+  if (moving && strength === 1) drawHead(m, age, enhanced);
 }
 
 // Where the head is right now, with its brightness, or null once it has burned out.
@@ -567,12 +568,12 @@ function headAt(m, age) {
 // The head: a point of light sized like a star of the same brightness, white-hot in the middle
 // and fading fast at the edge, with a faint, short glow around it. Only the brightest add a
 // slightly wider, very faint wing, as a camera shows.
-function drawHead(m, age) {
+function drawHead(m, age, enhanced) {
   const h = headAt(m, age);
   if (!h || h.glow <= 0.01) return;
-  const x = h.x * R, y = h.y * R, c = m.headColor.join(",");
+  const x = h.x * R, y = h.y * R, c = meteorTint(m, age / m.duration, h.mag, 0, enhanced);
   const r = pointSize(h.mag), a = Math.min(1, 0.3 + h.glow);
-  const core = $("vivid").checked ? mixRGB([255, 255, 255], m.headColor, 0.35).join(",") : "255,255,255";
+  const core = "255,255,255";
   const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.5);
   g.addColorStop(0, `rgba(${core},${a})`);
   g.addColorStop(0.25, `rgba(${core},${a * 0.9})`);
@@ -602,11 +603,6 @@ function skyFlash() {
   ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
 }
 
-
-function setColors() {
-  const pick = $("vivid").checked ? vividColors : meteorColors;
-  for (const m of meteors) [m.headColor, m.tailColor] = pick(m.vInit ?? m.speed, m.best.mag);
-}
 
 // ---------- Title card ----------
 // Filled in from the data and settings, so another night or place only needs new data.
@@ -1209,7 +1205,6 @@ function openMenu(open) {
 $("menu-button").onclick = () => openMenu($("menu").hidden);
 addEventListener("pointerdown", (e) => { if (!$("menu").hidden && !$("menu").contains(e.target) && !$("menu-button").contains(e.target)) openMenu(false); });
 addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("menu").hidden) { openMenu(false); $("menu-button").focus(); e.stopImmediatePropagation(); } });
-$("vivid").onchange = setColors;
 
 // Full screen: the sky fills the window, with play and the clock in a corner, and the browser
 // goes full screen too where it allows (iPhones don't, so there it just fills the window).

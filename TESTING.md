@@ -130,7 +130,7 @@ Checkboxes:
 
 Under "Experimental" (both off by default):
 - Modeled trains: simulated lingering glows, not recorded.
-- Vivid colors.
+- Enhanced colors. Start unchecked (Natural). Toggle while paused with long exposure on, then switch back and check that the original colors return.
 
 Each experimental option has an ⓘ button beside it. It shows or hides a short note, and works whether the option is on or off. The Modeled trains note cites Cordonnier et al., 2024, "Not So Fast", with a link. The menu closes on a click outside it or on Esc.
 
@@ -174,7 +174,7 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 6. On a phone, swipe vertically over the unzoomed sky outside full screen. The page should scroll. Pinch to zoom, then drag to pan. Swipe through Recent meteors without selecting a row, then tap a row to open it.
 7. In portrait the header, sky, timeline and play controls should fit the first screen with the default tags collapsed. Zoom is in Display. Check a 390 × 664 portrait and 740 × 360 landscape viewport. Let playback end naturally and verify the clock stops at the selected sunrise time.
 8. In landscape full screen at 844 × 390, replay the 12:17:24 AM Geminid. The whole streak should appear to the left of the inspector. Rotate during replay, repeat, and check Return to previous view.
-9. At 740 × 360 in full screen, expand both Display help notes. Scroll within the menu and tap Vivid colors. When paused, Display toggles should still redraw the sky.
+9. At 740 × 360 in full screen, expand both Display help notes. Scroll within the menu and tap Enhanced colors. When paused, Display toggles should still redraw the sky.
 
 10. In iPhone Safari during playback, tap Full screen and Exit repeatedly in portrait and landscape. Each tap should toggle once. Repeat with Display and Play/Pause. Test taps on the sliders icon itself. Drag off a button, scroll, or pinch and check there is no accidental action. Verify keyboard activation and VoiceOver double-tap separately.
 
