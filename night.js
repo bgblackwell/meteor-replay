@@ -108,9 +108,26 @@ function setupCalendar(years, initialIndex, read) {
   const months = Array.from({length:12}, (_, i) =>
     new Date(2026, i, 1).toLocaleString("en-US", {month:"long"}));
   const format = key => months[Number(key.slice(5, 7)) - 1].slice(0, 3) + " " + Number(key.slice(8));
-  const mark = type => type === "peak" ? "✦" : "☄";
+  // Fixed vector artwork avoids platform-specific emoji size and color.
+  function marker(type) {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("aria-hidden", "true");
+    svg.classList.add("event-icon");
+    const path = document.createElementNS(ns, "path");
+    path.setAttribute("fill", "currentColor");
+    path.setAttribute("d", type === "peak"
+      ? "M8 0Q8.9 7.1 16 8Q8.9 8.9 8 16Q7.1 8.9 0 8Q7.1 7.1 8 0"
+      : "M7 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5.6 12a1.6 1.6 0 1 0-3.2 0 1.6 1.6 0 1 0 3.2 0M6 8l7-7 1 1-7 7zM8 10l5-4 1 1-5 4zM3 7l4-5 1 1-4 5z");
+    svg.append(path);
+    return svg;
+  }
+  for (const label of el("calendar-key").children) {
+    label.prepend(marker(label.dataset.marker));
+  }
   const eventLabel = ([name, type, magnitude, time]) => type === "fire"
-    ? "☄ Fireball (" + signed(magnitude) + " mag) at " + time : "✦ " + name + " peak";
+    ? "Fireball (" + signed(magnitude) + " mag) at " + time : name + " peak";
   let counts = initialIndex.nights, events = eventsOf(initialIndex), picks;
   let selectedDate, monthKey, featured, revision = 0, pending;
   const awards = {
@@ -182,7 +199,7 @@ function setupCalendar(years, initialIndex, read) {
     if (peaks.length) {
       const line = document.createElement("div");
       line.className = "night-highlight";
-      line.textContent = (peaks.length === 1 ? "✦ Shower peak · " : "✦ Shower peaks · ") + peaks.join(" & ");
+      line.replaceChildren(marker("peak"), (peaks.length === 1 ? "Shower peak · " : "Shower peaks · ") + peaks.join(" & "));
       list.append(line);
     }
   }
@@ -200,7 +217,7 @@ function setupCalendar(years, initialIndex, read) {
     if (event) {
       const highlight = document.createElement("div");
       highlight.className = "night-highlight";
-      highlight.textContent = eventLabel(event);
+      highlight.replaceChildren(marker(event[1]), eventLabel(event));
       list.append(highlight);
     }
     if (!playable) return;
@@ -271,7 +288,7 @@ function setupCalendar(years, initialIndex, read) {
         }
         if (event) {
           const symbol = document.createElement("i");
-          symbol.textContent = mark(event[1]);
+          symbol.append(marker(event[1]));
           b.append(symbol);
         }
         b.setAttribute("aria-label", [format(key), yr, event && eventLabel(event),
@@ -308,7 +325,7 @@ function setupCalendar(years, initialIndex, read) {
       }[pick.award] : pick.count.toLocaleString("en-US") + " meteors";
       meta.textContent = date + " · " + metric;
       const icon = document.createElement("span"), arrow = document.createElement("span");
-      icon.textContent = fire ? "☄" : "✦";
+      icon.append(marker(fire ? "fire" : "peak"));
       arrow.textContent = key === current ? "Viewing" : "›";
       if (key !== current) arrow.className = "pick-chevron";
       icon.setAttribute("aria-hidden", "true");

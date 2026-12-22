@@ -579,3 +579,7 @@ body:has(#archive[open]) { overflow: hidden; }
 .pick-actions p { width: 100%; }
 #archive .pick-actions button { flex: 1 1 124px; font-size: 14px; padding: 4px; }
 #archive .pick-actions .watch-fire { color: var(--bg); background: var(--pink); }
+
+#archive .event-icon { width: 13px; height: 13px; vertical-align: -1px; }
+#archive :is(.archive-key, .night-highlight) .event-icon { margin-right: 5px; }
+#archive #month-grid .event-icon { display: block; width: 11px; height: 11px; margin: auto; }
