@@ -22,10 +22,11 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 NAME, EMAIL = "Ben", "42016255+bgblackwell@users.noreply.github.com"
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 VER = r"[0-9][0-9A-Za-z.\-]*"
-# Every place a version lives in index.html: the asset ?v= stamps. (Beta 2 sends feedback
-# to a Google Form, whose link carries no version.)
+# Every place a version lives in index.html: asset ?v= stamps and the feedback form's
+# pre-filled "Version" answer (Google Form entry 1559686126).
 STAMPS = [
     (re.compile(r"(\?v=)(" + VER + ")"), "?v="),
+    (re.compile(r"(entry\.1559686126=v)(" + VER + ")"), "feedback version"),
 ]
 
 

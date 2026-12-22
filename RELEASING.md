@@ -43,7 +43,7 @@ Ben's standing decision (2026-12-21): a handoff batch that passes review and tes
    python3 release.py 0.27.2 "fix the timeline label on phones"
    ```
 
-   This sets VERSION, updates every `?v=` stamp, adds the CHANGELOG line, commits "v0.27.2: …" with Ben's GitHub no-reply address and creates the tag. It pushes nothing.
+   This sets VERSION, updates every `?v=` stamp and the version pre-filled in the feedback form link, adds the CHANGELOG line, commits "v0.27.2: …" with Ben's GitHub no-reply address and creates the tag. It pushes nothing.
 4. Check the page on port 8000 again and run the "Regressions to re-test every release" list in TESTING.md.
 5. Once the release is cleared to publish (see Handoffs above), run the push command the script printed:
 
@@ -57,7 +57,7 @@ At any time, `python3 release.py check` confirms that all stamps in index.html m
 
 ## Why the stamps matter
 
-Browsers cache style.css, the scripts and the night data. The `?v=` stamp makes them fetch fresh copies, so nobody gets a half-old page. night.js passes its own stamp on to every `nights/*.json` request, so a data-only update still needs a release. Feedback goes to a Google Form (linked from About), which has no version in it, so ask testers which day they tried it if it matters.
+Browsers cache style.css, the scripts and the night data. The `?v=` stamp makes them fetch fresh copies, so nobody gets a half-old page. night.js passes its own stamp on to every `nights/*.json` request, so a data-only update still needs a release. The feedback link pre-fills the form's optional Version answer, so each response says which release it came from.
 
 ## Tags not to push
 
