@@ -476,6 +476,9 @@ function starBrush(color) {
 
 function drawStars(sidereal) {
   const tight = 1 - smoothUnit((R - 140) / 235);
+  // Small domes use pinpoints. Restore the usual cores and halos together
+  // as the projected diameter grows from 390 to 620 CSS pixels.
+  const detail = smoothUnit((R - 195) / 115);
   const cx = sizeW / 2 + panX, cy = sizeH / 2 + panY;
   ctx.save();
   for (const star of stars) {
@@ -487,14 +490,16 @@ function drawStars(sidereal) {
     const px = cx + x * R, py = cy + y * R;
     if (px < -10 || py < -10 || px > sizeW + 10 || py > sizeH + 10) continue;
     const faint = smoothUnit((mag - 3.1) / 2.9);
-    const r = pointSize(mag) * (1 - 0.19 * tight * (0.65 + 0.35 * faint));
+    const bright = 1 - smoothUnit((mag - 1.5) / 2.8);
+    const core = 1 - 0.31 * tight * (1 - detail) * bright;
+    const r = pointSize(mag) * core * (1 - 0.19 * tight * (0.65 + 0.35 * faint));
     const radius = Math.max(0.8, r * 1.52);
     ctx.globalAlpha = Math.min(1, 0.22 + 0.16 * (6 - mag)) * (1 - 0.87 * tight * faint);
     ctx.drawImage(starBrush(star.color), x * R - radius, y * R - radius, radius * 2, radius * 2);
-    if (mag < 1.5) {
+    if (mag < 1.5 && detail > 0) {
       ctx.save();
       ctx.translate(x * R, y * R);
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = detail;
       const glow = ctx.createRadialGradient(0, 0, r, 0, 0, r * 3);
       glow.addColorStop(0, `rgba(${star.color},${Math.min(0.2, 0.06 * (2 - mag))})`);
       glow.addColorStop(1, `rgba(${star.color},0)`);
