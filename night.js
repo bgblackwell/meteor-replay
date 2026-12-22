@@ -57,6 +57,9 @@ function validateNight(data, key) {
   const unavailable = key >= today ? "Recordings not yet available for " + key + "." :
     "The night of " + key + " isn’t included in this preview.";
   const error = "Couldn’t load the night of " + key + ". Check your connection and refresh the page.";
+  // The catalog script runs first. Without it sky.js cannot initialize.
+  if (typeof STARS === "undefined" || typeof CONSTELLATIONS === "undefined")
+    return fail("Couldn’t load the star map. Check your connection and refresh the page.");
   async function read(name, signal) {
     const response = await fetch("nights/" + name + ".json?v=" + encodeURIComponent(DATA_VERSION), {signal});
     if (!response.ok) throw Error(response.status);

@@ -182,6 +182,8 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 12. Drag the timeline from playing and paused states. The clock should pause under the finger, with a floating minute label, then resume only if previously playing and before dawn. Hour crossings can vibrate on supporting devices unless reduced motion is enabled.
 13. After three seconds in mobile full screen only the clock and Exit should remain. Tap empty sky to recover controls. Opening Display keeps it visible. Check pinch, panning, zoom badge reset and double-tap reset. A meteor tap should still select the event.
 
+14. Block stars.js, night.js and sky.js one at a time on a cold load. Each should show a connection message instead of staying on the loading screen. Unblock and refresh to recover the requested night.
+
 ## Known limits
 
 - Five nights in Albuquerque. No calendar yet.
