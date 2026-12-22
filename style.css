@@ -458,6 +458,7 @@ main[hidden] { display: none; }
 #choose-night svg { flex: none; color: var(--pink); }
 #choose-night:hover { color: var(--pink); }
 #archive { width: min(440px, calc(100vw - 16px)); max-height: 94dvh; overflow: auto; overscroll-behavior: contain; padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: #0f1c20; color: var(--ink); }
+#archive:focus { outline: none; }
 #archive::backdrop { background: #03090cb8; }
 body:has(#archive[open]) { overflow: hidden; }
 .archive-line, .archive-switch, .archive-key { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
