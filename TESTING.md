@@ -7,6 +7,7 @@ This file is for a tester who has never seen the app. It says where the app is, 
 - Live site: https://bgblackwell.github.io/meteor-replay/
 - Code (public, read-only for testers): https://github.com/bgblackwell/meteor-replay
 - No accounts, passwords or keys are needed. Everything is public and runs in the browser.
+- Send feedback (bottom of the page) opens a Google Form with the app version filled in. No sign-in is needed.
 - Testers should not push to the repository. Report problems instead (template at the end).
 
 ## Running it locally (optional)
@@ -35,7 +36,7 @@ python3 serve.py            # then open http://localhost:8000
 
 ## What the app is
 
-The multi-night preview is local only. Use the local server and check the evening date in Albuquerque even when the device is in another time zone. The default is December 13. The figures below apply to this snapshot of the monthly files.
+Every Albuquerque evening from December 1, 2018 to the latest complete night (December 19, 2026 in this build), from sunset to sunrise. Open any night with `?night=YYYY-MM-DD` or the calendar under the date heading. The plain address opens December 13, 2026 (Geminids). Check the evening date in Albuquerque even when the device is in another time zone. The figures below apply to this snapshot of the monthly files.
 
 | Query | Local start and end | Bars | Visible |
 | --- | --- | --- | --- |
@@ -47,7 +48,7 @@ The multi-night preview is local only. Use the local server and check the evenin
 
 Under Brightest, replay the first meteor on both added nights. Expect 10:56:44 PM on December 9 (−5.0 mag, estimated 584 g, 3.36 s) and 2:02:03 AM on December 16 (−6.4 mag, 0.77 s). The latter is part of the December 15 evening. Verify Return restores the previous view.
 
-Check Back and Forward, replay and Return on each date. Verify that 2026-02-30 is invalid, 2026-01-21 is outside this preview and a future night is pending. A failed JSON request should show a connection message without silently substituting another night.
+Check Back and Forward, replay and Return on each date. Verify that 2026-02-30 is invalid, 2018-11-30 is before the archive begins and a future night is not yet available. A failed JSON request should show a connection message without silently substituting another night.
 
 For Stage B, run `python3 -B test_nights.py` and use the separate QA output described in README as the nights directory in a scratch preview. Set the browser to a different time zone. Check these Albuquerque evenings.
 
@@ -76,8 +77,19 @@ Data sources:
 - The bar chart has one bar per 10 minutes, with a proportional final bar when sunrise falls partway through a bin. Bars already played are coral.
 - Hovering the chart shows a time label that snaps to the minute. Clicking or dragging jumps there.
 - With the chart focused: Left/Right or Down/Up move 1 minute; with Shift, 10 minutes; Page Up/Page Down move 1 hour; Home goes to sunset and End goes to sunrise.
-- Play/Pause button. Speeds: Real time (1x), 60x (the default) and 300x. Playback stops at sunrise. Pressing Play there starts again from sunset.
+- Round Play/Pause button. Speeds: 1×, 10×, 60× (the default) and 300×, one tap each. Playback stops at sunrise. Pressing Play there starts again from sunset.
 - The page starts at 10:00 PM, playing at 60x. It starts paused if the device asks for reduced motion.
+
+### Choose a night (calendar)
+- Tap the date heading. The dialog has Calendar and Featured nights tabs and a × in one row. Playback freezes while it is open and resumes, in its previous play or pause state, when it closes.
+- Days with a replay are plain dates. Days without one (no recordings, or not yet available) are faded and can't be tapped. ✦ marks a shower peak evening and ☄ a night whose brightest meteor reached −4.5 or brighter. A day with both shows ✦. Featured dates have a gold outline.
+- Tapping a day previews it (date, marker line, recorded count) without downloading the night. Tap the same day again to deselect it, or Watch this night to open it.
+- Month and year pickers and the back arrow stop at December 2018.
+- Featured nights lists the busiest night of up to six showers, then four fireball awards. A fireball row offers Watch fireball (opens that night and replays the meteor) and Watch full night.
+- Escape or × closes it and returns focus to the date heading. After a tap there is no focus ring; after keyboard use there is.
+
+### Quiet nights
+- On nights with 1–5 meteors a button offers Watch the only meteor, Jump to first meteor or Jump to next meteor, and replays it zoomed in. Empty nights and busier nights have no button. Try 2018-12-10 (one meteor) and 2019-05-10 (none).
 
 ### Sky
 - A round all-sky map: the center is straight up and the rim is the horizon. East is on the left and west on the right (you are looking up). Rings mark 30° and 60° above the horizon, and N, E, S and W are labelled.
@@ -160,6 +172,7 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 - Timeline: the bar heights are the counts per 10 minutes. They rise through the evening as the Geminid radiant climbs and stay high through the small hours.
 - Geminid geometry: Geminid streaks, traced backwards, should point to a radiant near the star Castor in Gemini (about RA 7h28m, Dec +33°). It rises in the northeast in the early evening and is near overhead around 2 AM. Turn on Constellations to see Gemini.
 - Star positions: compare the sky with any planetarium (Stellarium, for example) set to Albuquerque, 35.08° N 106.65° W, at the same local time. Bright stars should agree to within about half a degree. The app leaves out atmospheric refraction, so stars near the horizon will sit slightly low.
+- Archive: counts in the calendar preview must equal the night's " / N" total. Busiest nights each year are the Geminids (for example 502 in 2019, 2,915 in 2022). Station US0009's brighter-than −4 meteors from September 2021 to March 2023 are left out (faulty brightness), so 2021–2022 have no ☄ markers.
 - Speeds: a Geminid's entry speed should be about 33–37 km/s, a Sigma Hydrid about 58 km/s, a Comae Berenicid about 63 km/s.
 - Date formatting (the code handles other nights too): "December 13–14, 2026", "January 31–February 1, 2026", "December 31, 2026–January 1, 2027", and a single date for a single-day session. The clock label should read MST in winter and MDT in summer, switching at the US daylight saving dates.
 
@@ -180,13 +193,13 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 
 11. Drag the mobile inspector heading up and down between expanded, half and preview. Swipe down again to close. Tapping the grip cycles states. Verify that opening from the list does not also activate the grip. During replay the inspector compacts automatically.
 12. Drag the timeline from playing and paused states. The clock should pause under the finger, with a floating minute label, then resume only if previously playing and before dawn. Hour crossings can vibrate on supporting devices unless reduced motion is enabled.
-13. After three seconds in mobile full screen only the clock and Exit should remain. Tap empty sky to recover controls. Opening Display keeps it visible. Check pinch, panning, zoom badge reset and double-tap reset. A meteor tap should still select the event.
+13. After three seconds in mobile full screen only the clock should remain (Exit hides too). Tap empty sky to recover controls. Opening Display keeps it visible. Check pinch, panning, zoom badge reset and double-tap reset. A meteor tap should still select the event.
 
 14. Block stars.js, night.js and sky.js one at a time on a cold load. Each should show a connection message instead of staying on the loading screen. Unblock and refresh to recover the requested night.
 
 ## Known limits
 
-- Five nights in Albuquerque. No calendar yet.
+- Albuquerque only. December 2018 onward; 40 early evenings have no recordings anywhere in GMN, and the newest night lags real time by two to three days.
 - Brightness, mass and orbit come from the network's measurements and estimates. Mass in particular is a rough estimate from the light given off.
 - Detailed shower facts are limited to four December showers.
 - Modeled trains are statistical, not observed.
@@ -214,7 +227,8 @@ What happened:
 What I expected:
 
 Clock time shown in the app:
-Playback speed (Real time / 60x / 300x) and playing or paused:
+Night (date in the address bar):
+Playback speed (1× / 10× / 60× / 300×) and playing or paused:
 Display options on:
 Zoomed? Full screen?
 Meteor picked (its time and shower, if any):

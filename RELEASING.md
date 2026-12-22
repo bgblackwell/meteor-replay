@@ -62,3 +62,15 @@ Browsers cache style.css, the scripts and the night data. The `?v=` stamp makes 
 ## Tags not to push
 
 Local `backup-*` tags are safety copies and stay on this Mac.
+
+## Data refresh
+
+- **When:** rebuild the night data as the first step of each release, then rerun the checks below. Nothing rebuilds by itself.
+- **Upstream lag:** GMN regenerates the current month's summary about once a day. A night counts as complete once its summary was generated at least 24 hours after sunrise (trim.py `SETTLE`), so the newest playable night is usually two, sometimes three, evenings behind today. GMN also revises older trajectories, so counts on recent nights can change slightly between builds.
+- **How:** delete the current month's file (and the previous month's, early in a month) from `~/Meteor Replay cache`, then run `python3 trim.py`. It refreshes every built year plus the current one, adds newly complete nights, and rewrites the year indexes, peaks, fireball markers and `nights/featured.json`.
+- **Failures:** a download that stalls is retried four times. A changed GMN header stops the build before anything is written. A night whose new count would fall below half its old one (old count of 20 or more) is kept and listed as `KEPT EXISTING FILE`; rerun with `--allow-drops` only after checking why. Evenings with no GMN trajectories anywhere get no file and show as unavailable.
+- **QA after a rebuild:** `python3 -B test_nights.py`, `python3 -B test_featured.py`, the Beta 1 fixture (5,398), and a few nights per year at 300× with no console errors. Check `git status` shows only the nights you expected to change.
+
+## Hosting limits (GitHub Pages)
+
+The published site must stay under 1 GB, with a soft bandwidth limit of 100 GB a month and about 10 builds an hour (https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits). The site is about 176 MB (2018–2026). A first visit downloads only the page, scripts, `years.json`, one year index and the selected night: about 0.7 MB compressed for Geminid night, so 100 GB covers roughly 140,000 such visits a month. Quieter nights are much smaller.
