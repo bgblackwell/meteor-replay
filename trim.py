@@ -292,8 +292,11 @@ def visible_mag(row):
 FIREBALL = -4.5
 
 
-def summary(data):
-    seen = [(m, row[1]) for row in data["meteors"] for m in [visible_mag(row)] if m is not None]
+def summary(data, candidates=None):
+    visible = [(m, row) for row in data["meteors"] for m in [visible_mag(row)] if m is not None]
+    if candidates is not None:
+        collect_featured(data, visible, candidates)
+    seen = [(m, row[1]) for m, row in visible]
     noon = datetime.fromisoformat(data["start"])
     local = lambda seconds: (noon + timedelta(seconds=seconds)).astimezone(ZONE)
     night = dict(meteors=len(seen), brightest=round(min(seen)[0], 1) if seen else None,
@@ -355,12 +358,86 @@ def peaks(year):
     return dict(sorted(found.items()))
 
 
-# Hand-picked for the Featured tab, in date order. Every date must be built and have a
-# calendar marker; the calendar labels each one from its marker.
-FEATURED = [
-    "2025-01-02", "2025-04-21", "2025-05-04", "2025-08-11", "2025-12-13",
-    "2026-11-09", "2026-12-09", "2026-12-13", "2026-12-15", "2026-12-17",
-]
+# Optional editorial overrides. Exclude evening keys, or pin a qualifying
+# shower evening / fireball trajectory ID. Pins still obey spacing and caps.
+FEATURED_EXCLUDE = set()
+FEATURED_SHOWERS = set()
+FEATURED_FIREBALLS = {}  # award key -> GMN trajectory ID
+
+
+def sky_span(row):
+    """Angular separation of the first and last above-horizon samples."""
+    a, b = xyz(*row[3:6]), xyz(*row[6:9])
+    rays = []
+    for i in range(STEPS + 1):
+        ray = [v + (w-v)*(i/STEPS) - origin for v, w, origin in zip(a, b, ME)]
+        if sum(v*u for v, u in zip(ray, UP)) > 0:
+            rays.append(ray)
+    first, last = rays[0], rays[-1]
+    cosine = sum(x*y for x, y in zip(first, last)) / (math.hypot(*first)*math.hypot(*last))
+    return degrees(acos(max(-1, min(1, cosine))))
+
+
+def collect_featured(data, visible, candidates):
+    streams = {}
+    for mag, row in visible:
+        if row[2]:
+            streams[row[2]] = streams.get(row[2], 0) + 1
+        if mag <= FIREBALL:
+            at = (datetime.fromisoformat(data["start"]) + timedelta(seconds=row[1])).astimezone(ZONE)
+            candidates.append(dict(date=data["date"], id=row[0], mag=mag,
+                                   time=f"{at.hour % 12 or 12}:{at:%M:%S} {'AM' if at.hour < 12 else 'PM'}",
+                                   seconds=row[9], degrees=sky_span(row)))
+    if len(visible) >= 500 and streams:
+        code = min(streams, key=lambda c: (-streams[c], c))
+        if streams[code] * 4 >= len(visible) and code in data["showers"]:
+            candidates.append(dict(date=data["date"], code=code, name=data["showers"][code],
+                                   count=len(visible), matched=streams[code]))
+
+
+def featured_picks(candidates, exclude=None, pinned_showers=None, pinned_fires=None):
+    exclude = FEATURED_EXCLUDE if exclude is None else exclude
+    pinned_showers = FEATURED_SHOWERS if pinned_showers is None else pinned_showers
+    pinned_fires = FEATURED_FIREBALLS if pinned_fires is None else pinned_fires
+    picks, winners, fires = [], {}, []
+
+    def free(candidate):
+        day = date.fromisoformat(candidate["date"])
+        return all(abs((day - date.fromisoformat(p["date"])).days) > 1 for p in picks)
+
+    for c in candidates:
+        if c["date"] in exclude:
+            continue
+        if "code" in c:
+            key = (c["date"] not in pinned_showers, -c["count"], c["date"])
+            if c["code"] not in winners or key < winners[c["code"]][0]:
+                winners[c["code"]] = (key, c)
+        elif c["mag"] <= FIREBALL:
+            fires.append(c)
+    for _, c in sorted(winners.values(), key=lambda pair: pair[0]):
+        if free(c):
+            picks.append(c)
+        if len(picks) == 6:
+            break
+    if not set(pinned_showers).issubset({p["date"] for p in picks}):
+        raise ValueError("Missing or conflicting featured shower override")
+    awards = [
+        ("brightest", lambda f: f["mag"] <= -6, lambda f: -f["mag"]),
+        ("longest", lambda f: f["seconds"] >= 3, lambda f: f["seconds"]),
+        ("widest", lambda f: f["degrees"] >= 30, lambda f: f["degrees"]),
+        ("combined", lambda f: f["seconds"] >= 2 and f["degrees"] >= 30,
+         lambda f: f["seconds"] * f["degrees"]),
+    ]
+    for award, qualifies, score in awards:
+        choices = [f for f in fires if free(f) and qualifies(f) and
+                   (award not in pinned_fires or pinned_fires[award] == f["id"])]
+        if choices:
+            f = min(choices, key=lambda f: (-score(f), f["mag"], f["date"], f["id"]))
+            picks.append(dict(f, award=award, degrees=round(f["degrees"], 2), mag=round(f["mag"], 1)))
+    if not set(pinned_fires).issubset({p.get("award") for p in picks}):
+        raise ValueError("Missing or conflicting featured fireball override")
+    return picks
+
 
 # Column numbers in the raw file, counting from 0.
 ID, TIME, SHOWER = 0, 2, 4
@@ -436,21 +513,14 @@ SETTLE = timedelta(hours=24)
 
 def write_indexes(folder):
     """Rebuild each year's index from the night files actually present."""
-    years = {}
+    years, candidates = {}, []
     for path in sorted(folder.glob("????-??-??.json")):
         data = json.loads(path.read_text())
-        years.setdefault(path.stem[:4], {})[path.stem] = summary(data)
+        years.setdefault(path.stem[:4], {})[path.stem] = summary(data, candidates)
+    picks = featured_picks(candidates)
     for year, nights in years.items():
         write(folder / (year + ".json"), dict(nights=nights, peaks=peaks(int(year))))
     write(folder / "years.json", sorted(years))
-    built = {k for nights in years.values() for k in nights}
-    picks = [k for k in FEATURED if k in built]
-    if folder.resolve() == (ROOT / "nights").resolve():
-        marked = {k for y, nights in years.items() for k, n in nights.items()
-                  if "fireball" in n or k in peaks(int(y))}
-        if set(FEATURED) - built or set(FEATURED) - marked:
-            raise ValueError("Featured night not built or unmarked: "
-                             + str(set(FEATURED) - (built & marked)))
     write(folder / "featured.json", picks)
     return years
 

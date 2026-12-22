@@ -113,11 +113,16 @@ function setupCalendar(years, initialIndex, read) {
     ? "☄ Fireball (" + signed(magnitude) + " mag) at " + time : "✦ " + name + " peak";
   let counts = initialIndex.nights, events = eventsOf(initialIndex), picks;
   let selectedDate, monthKey, featured, revision = 0, pending;
+  const awards = {
+    brightest: "Brightest fireball", longest: "Longest-lasting fireball",
+    widest: "Longest fireball path", combined: "Long, sweeping fireball"
+  };
   const go = key => {
     dialog.close();
     if (key === current) return;
     const url = new URL(location.href);
     url.searchParams.set("night", key);
+    url.searchParams.delete("meteor");
     location.assign(url);
   };
   async function index(yr) {
@@ -229,10 +234,13 @@ function setupCalendar(years, initialIndex, read) {
       yearIndex = await index(yr);
       if (featured && !picks) {
         const loaded = await read("featured");
-        if (!Array.isArray(loaded) || !loaded.every(validNightKey)) throw Error("Invalid featured list");
+        if (!Array.isArray(loaded) || !loaded.every(p => p && validNightKey(p.date) &&
+            (p.id ? typeof p.id === "string" && typeof p.time === "string" && Object.hasOwn(awards, p.award) &&
+              [p.mag, p.seconds, p.degrees].every(Number.isFinite)
+              : typeof p.name === "string" && Number.isInteger(p.count)))) throw Error("Invalid featured list");
         picks = loaded;
       }
-      if (featured) for (const y of new Set(picks.map(key => key.slice(0, 4)))) await index(y);
+
     } catch {
       if (token !== revision) return;
       list.textContent = "Couldn’t load nights. Reopen the calendar to retry.";
@@ -274,32 +282,83 @@ function setupCalendar(years, initialIndex, read) {
       else monthSummary();
       return;
     }
-    // Keep the curated order within each year.
-    let group;
-    for (const key of [...picks].sort((a,b) => Number(b.slice(0,4)) - Number(a.slice(0,4)))) {
-      const yearIndex = cache.get(key.slice(0, 4)), event = eventsOf(yearIndex)[key];
-      if (!Object.hasOwn(yearIndex.nights, key) || !event) continue;
-      const yr = key.slice(0, 4);
-      if (yr !== group) {
-        group = yr;
+    if (!picks.length) { list.textContent = "No featured nights yet"; return; }
+    let group, expanded;
+    for (const pick of picks) {
+      const key = pick.date, fire = !!pick.id;
+      const section = fire ? "Fireballs" : "Meteor showers";
+      if (group !== section) {
+        group = section;
         const heading = document.createElement("h3");
-        heading.className = "featured-year";
-        heading.textContent = yr;
+        heading.className = "featured-group";
+        heading.textContent = group;
         list.append(heading);
       }
       const row = document.createElement("button");
       row.className = "archive-event";
-      row.setAttribute("aria-label", format(key) + ", " + yr + " · " + eventLabel(event) +
-        (key === current ? " · Viewing" : ""));
-      for (const text of [format(key), eventLabel(event), key === current ? "Viewing" : "›"]) {
-        const span = document.createElement("span"); span.textContent = text; row.append(span);
+      row.dataset.date = key;
+      const title = document.createElement("strong"), meta = document.createElement("small");
+      const date = format(key) + ", " + key.slice(0,4);
+      title.textContent = fire ? awards[pick.award] : pick.name[0].toUpperCase() + pick.name.slice(1);
+      const metric = fire ? {
+        brightest: "Magnitude " + signed(pick.mag),
+        longest: pick.seconds.toFixed(2) + " seconds",
+        widest: Math.round(pick.degrees) + "° across the sky",
+        combined: pick.seconds.toFixed(2) + " seconds · " + Math.round(pick.degrees) + "°"
+      }[pick.award] : pick.count.toLocaleString("en-US") + " meteors";
+      meta.textContent = date + " · " + metric;
+      const icon = document.createElement("span"), arrow = document.createElement("span");
+      icon.textContent = fire ? "☄" : "✦";
+      arrow.textContent = key === current ? "Viewing" : "›";
+      if (key !== current) arrow.className = "pick-chevron";
+      icon.setAttribute("aria-hidden", "true");
+      row.append(icon, title, meta, arrow);
+      const actions = document.createElement("div");
+      actions.className = "pick-actions";
+      actions.id = "pick-" + key;
+      actions.hidden = true;
+      row.setAttribute("aria-controls", actions.id);
+      row.setAttribute("aria-expanded", "false");
+      if (fire) {
+        const attributes = document.createElement("p");
+        const extras = [pick.time];
+        if (pick.award !== "brightest") extras.push("Magnitude " + signed(pick.mag));
+        if (pick.award !== "longest" && pick.award !== "combined") extras.push(pick.seconds.toFixed(2) + " s");
+        if (pick.award !== "widest" && pick.award !== "combined") extras.push(Math.round(pick.degrees) + "° path");
+        attributes.textContent = extras.join(" · ");
+        const watch = document.createElement("button");
+        watch.textContent = "Watch fireball";
+        watch.className = "watch-fire";
+        watch.onclick = () => {
+          if (key === current) {
+            dialog.close();
+            playFeatured(pick.id);
+          } else {
+            const url = new URL(location.href);
+            url.searchParams.set("night", key);
+            url.searchParams.set("meteor", pick.id);
+            location.assign(url);
+          }
+        };
+        actions.append(attributes, watch);
       }
-      row.classList.toggle("viewing", key === current);
+      const full = document.createElement("button");
+      full.textContent = key === current ? "Return to replay" : fire ? "Watch full night" : "Watch this night";
+      if (!fire) full.className = "watch-fire";
+      full.onclick = () => go(key);
+      actions.append(full);
       row.onclick = () => {
-        selectedDate = key; monthKey = key.slice(0,7); featured = false;
-        render().then(() => el("watch-night")?.focus({preventScroll:true}));
+        const opening = actions.hidden;
+        if (expanded) {
+          expanded.actions.hidden = true;
+          expanded.row.setAttribute("aria-expanded", "false");
+        }
+        expanded = opening ? {row, actions} : null;
+        actions.hidden = !opening;
+        row.setAttribute("aria-expanded", String(opening));
+        if (opening) actions.scrollIntoView({block:"nearest"});
       };
-      list.append(row);
+      list.append(row, actions);
     }
   }
   el("choose-night").onclick = () => {
@@ -321,7 +380,7 @@ function setupCalendar(years, initialIndex, read) {
   year.onclick = () => choose(year);
   month.onclick = () => choose(month);
   el("calendar-mode").onclick = () => { featured = false; render(); };
-  el("featured-mode").onclick = () => { featured = true; render(); };
+  el("featured-mode").onclick = () => { featured = true; dialog.scrollTop = 0; render(); };
 }
 
 function checkIndex(index, year) {

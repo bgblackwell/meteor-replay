@@ -1781,3 +1781,13 @@ showTitleCard();
 setPlaying(playing);
 jump(now);
 requestAnimationFrame(frame);
+
+// Start only a visible trajectory in the requested observing night.
+function playFeatured(id) {
+  const target = meteors.find(m => m.id === id);
+  if (!target) return;
+  select(target);
+  startReplay(target);
+}
+const requestedMeteor = new URLSearchParams(location.search).get("meteor");
+if (requestedMeteor) playFeatured(requestedMeteor);
