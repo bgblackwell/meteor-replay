@@ -123,7 +123,7 @@ function setupCalendar(years, initialIndex, read) {
     svg.append(path);
     return svg;
   }
-  for (const label of el("calendar-key").children) {
+  for (const label of el("calendar-key").querySelectorAll("[data-marker]")) {
     label.prepend(marker(label.dataset.marker));
   }
   const eventLabel = ([name, type, magnitude, time]) => type === "fire"
@@ -234,6 +234,34 @@ function setupCalendar(years, initialIndex, read) {
     // The year index carries each night's visible count, so a preview downloads nothing.
     show(counts[key].meteors);
   }
+  let picksRequest;
+  function loadPicks() {
+    if (!picksRequest) {
+      picksRequest = read("featured").then(loaded => {
+        if (!Array.isArray(loaded) || !loaded.every(p => p && validNightKey(p.date) &&
+            (p.id ? typeof p.id === "string" && typeof p.time === "string" && Object.hasOwn(awards, p.award) &&
+              [p.mag, p.seconds, p.degrees].every(Number.isFinite)
+              : typeof p.name === "string" && Number.isInteger(p.count)))) throw Error("Invalid featured list");
+        picks = loaded;
+        return loaded;
+      }).catch(error => { picksRequest = null; throw error; });
+    }
+    return picksRequest;
+  }
+  // The calendar remains usable even when the optional featured list is offline.
+  async function outlinePicks(token) {
+    let entries;
+    try { entries = await loadPicks(); }
+    catch { return; }
+    if (token !== revision) return;
+    const dates = new Set(entries.map(p => p.date));
+    el("featured-key").hidden = !dates.size;
+    for (const button of grid.querySelectorAll("button[data-key]")) {
+      if (!dates.has(button.dataset.key)) continue;
+      button.classList.add("featured-date");
+      button.setAttribute("aria-label", button.getAttribute("aria-label") + ", Featured");
+    }
+  }
   async function render() {
     pending?.abort();
     hideOptions();
@@ -249,14 +277,7 @@ function setupCalendar(years, initialIndex, read) {
     let yearIndex;
     try {
       yearIndex = await index(yr);
-      if (featured && !picks) {
-        const loaded = await read("featured");
-        if (!Array.isArray(loaded) || !loaded.every(p => p && validNightKey(p.date) &&
-            (p.id ? typeof p.id === "string" && typeof p.time === "string" && Object.hasOwn(awards, p.award) &&
-              [p.mag, p.seconds, p.degrees].every(Number.isFinite)
-              : typeof p.name === "string" && Number.isInteger(p.count)))) throw Error("Invalid featured list");
-        picks = loaded;
-      }
+      if (featured) await loadPicks();
 
     } catch {
       if (token !== revision) return;
@@ -295,6 +316,7 @@ function setupCalendar(years, initialIndex, read) {
           playable ? "Preview replay" : "No replay"].filter(Boolean).join(", "));
         grid.append(b);
       }
+      outlinePicks(token);
       if (selectedDate?.startsWith(prefix)) preview(selectedDate, available.has(selectedDate));
       else monthSummary();
       return;

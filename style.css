@@ -583,3 +583,13 @@ body:has(#archive[open]) { overflow: hidden; }
 #archive .event-icon { width: 13px; height: 13px; vertical-align: -1px; }
 #archive :is(.archive-key, .night-highlight) .event-icon { margin-right: 5px; }
 #archive #month-grid .event-icon { display: block; width: 11px; height: 11px; margin: auto; }
+
+#archive { --featured-gold: #ffcf73; }
+#featured-key::before {
+  content: ""; display: inline-block; vertical-align: -2px; margin-right: 5px;
+  width: 12px; height: 12px; border: 2px solid var(--featured-gold); border-radius: 4px;
+}
+#month-grid .featured-date { box-shadow: inset 0 0 0 2px var(--featured-gold); }
+#month-grid .featured-date[aria-pressed=true] {
+  box-shadow: inset 0 0 0 2px var(--featured-gold), inset 0 0 0 4px #0f1c20;
+}
