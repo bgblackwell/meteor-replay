@@ -872,7 +872,8 @@ skipMeteor.onclick = () => {
 function showText() {
   if (sparse) {
     skipMeteor.hidden = !!replay;
-    setText(skipMeteor, next === meteors.length ? "Replay first meteor" : "Jump to next meteor");
+    setText(skipMeteor, meteors.length === 1 ? "Watch the only meteor" :
+      next === 0 ? "Jump to first meteor" : next === meteors.length ? "Replay first meteor" : "Jump to next meteor");
   }
   const clock = clockText(now);
   const [hms, ampm] = clock.split(" ");

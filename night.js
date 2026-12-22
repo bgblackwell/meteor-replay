@@ -103,6 +103,8 @@ function setupCalendar(years, initialIndex, read) {
   const grid = el("month-grid"), list = el("night-list"), options = el("date-options");
   const current = NIGHT.date, cache = new Map([[current.slice(0, 4), initialIndex]]);
   const sorted = [...years].sort();
+  // The first GMN monthly file is December 2018 (GMN_START in trim.py).
+  const firstMonth = sorted[0] === "2018" ? "2018-12" : sorted[0] + "-01";
   const months = Array.from({length:12}, (_, i) =>
     new Date(2026, i, 1).toLocaleString("en-US", {month:"long"}));
   const format = key => months[Number(key.slice(5, 7)) - 1].slice(0, 3) + " " + Number(key.slice(8));
@@ -148,7 +150,12 @@ function setupCalendar(years, initialIndex, read) {
       button.textContent = name;
       const key = field === year ? name + "-" + m : y + "-" + String(i+1).padStart(2,"0");
       button.setAttribute("aria-pressed", String(monthKey === key));
-      button.onclick = () => { monthKey = key; render(); field.focus({preventScroll:true}); };
+      button.disabled = field === month && key < firstMonth;
+      button.onclick = () => {
+        monthKey = key < firstMonth ? firstMonth : key;
+        render();
+        field.focus({preventScroll:true});
+      };
       options.append(button);
     });
   }
@@ -214,7 +221,7 @@ function setupCalendar(years, initialIndex, read) {
     el("calendar-pane").hidden = featured;
     el("calendar-mode").setAttribute("aria-pressed", String(!featured));
     el("featured-mode").setAttribute("aria-pressed", String(featured));
-    el("month-back").disabled = monthKey === sorted[0] + "-01";
+    el("month-back").disabled = monthKey <= firstMonth;
     el("month-next").disabled = monthKey === sorted[sorted.length - 1] + "-12";
     grid.replaceChildren(); list.textContent = "Loading nights…";
     let yearIndex;
