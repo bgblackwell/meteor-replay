@@ -440,10 +440,9 @@ function drawDome() {
   if (grid) { ctx.fillText("30° up", 0, R * 2 / 3 - 10); ctx.fillText("60° up", 0, R / 3 - 10); }
 }
 
-// How big a point of light looks, by its magnitude: the same scale for stars and meteor heads,
-// so a magnitude -1 meteor looks like Sirius. Past Sirius it grows more slowly, as a
-// bright light does in a photo, up to about 7 px for the brightest fireballs.
-// Never below 0.4 px: a meteor's faint first moments can be fainter than any star drawn.
+// Fine star radii in CSS pixels, before the adaptive dome-size adjustment.
+// Keep meteor heads and streaks on their existing, larger scale.
+const starSize = (mag) => Math.max(0.4, 1.35 - 0.16 * mag);
 const pointSize = (mag) => mag > -1.5 ? Math.max(0.4, 0.5 + 0.33 * (6 - mag)) : Math.min(7, 2.98 + 0.5 * (-1.5 - mag));
 
 // Scale only the star field. A phone zoomed into the same area as a large
@@ -492,7 +491,7 @@ function drawStars(sidereal) {
     const faint = smoothUnit((mag - 3.1) / 2.9);
     const bright = 1 - smoothUnit((mag - 1.5) / 2.8);
     const core = 1 - 0.31 * tight * (1 - detail) * bright;
-    const r = pointSize(mag) * core * (1 - 0.19 * tight * (0.65 + 0.35 * faint));
+    const r = starSize(mag) * core * (1 - 0.19 * tight * (0.65 + 0.35 * faint));
     const radius = Math.max(0.8, r * 1.52);
     ctx.globalAlpha = Math.min(1, 0.22 + 0.16 * (6 - mag)) * (1 - 0.87 * tight * faint);
     ctx.drawImage(starBrush(star.color), x * R - radius, y * R - radius, radius * 2, radius * 2);
