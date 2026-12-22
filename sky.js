@@ -10,6 +10,13 @@
      8. Pick a meteor and read its details
 */
 
+// Focus rings are for keyboard users. iOS Safari shows :focus-visible when a script moves
+// focus after a tap (closing the calendar, Return, and so on), so remember how the last
+// input arrived and let style.css hide rings after touch or mouse input.
+for (const type of ["pointerdown", "keydown"])
+  addEventListener(type, e => { if (type === "pointerdown" || !e.metaKey && !e.ctrlKey && !e.altKey)
+    document.documentElement.dataset.input = type === "keydown" ? "keyboard" : "pointer"; }, true);
+
 // ---------- 1. Where you stand ----------
 // Change these numbers and reload. The meteors stay put in space; only your view moves.
 const HERE = { name: "Albuquerque, NM", lat: 35.08, lon: -106.65, heightKm: 1.6, timeZone: NIGHT_ZONE };
