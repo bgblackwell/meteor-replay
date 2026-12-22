@@ -1072,6 +1072,7 @@ function setPlaying(on) {
   if (on && now >= DAWN) jump(DUSK);
   if (!on) { showText(); showRecent(true); }
   playing = on;
+  $("play").classList.toggle("running", on);
   $("fs-play").classList.toggle("running", on);
   $("play").textContent = $("fs-play").textContent = on ? "Pause" : "Play";
 }
@@ -1293,9 +1294,9 @@ for (const type of ["fullscreenchange", "webkitfullscreenchange"]) {
 addEventListener("keydown", (e) => { if (e.key === "Escape" && fullscreenOn() && $("menu").hidden && !selected) setFull(false); });
 // Speed buttons, in the panel and again in the full screen corner; both stay in step.
 for (const group of [$("speeds"), $("fs-speeds")]) {
-  for (const [value, label] of [[1, "Real time"], [60, "60x"], [300, "300x"]]) {
+  for (const value of [1, 10, 60, 300]) {
     const b = document.createElement("button");
-    b.textContent = label;
+    b.textContent = value + "×";
     b.dataset.speed = value;
     b.setAttribute("aria-pressed", value === speed);
     b.onclick = () => { userTook(); setSpeed(value); };
