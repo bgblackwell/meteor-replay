@@ -297,23 +297,23 @@ body.full.display-open #details { visibility: hidden; }
 #track::before { content: ""; position: absolute; inset: -8px 0; }
 #tip { z-index: 2; bottom: calc(100% + 10px); }
 #grip, #zoom-reset { display: none; }
-/* Keep the clock and Exit in place while the desktop sky is idle. */
+/* Keep only the clock visible while fullscreen controls are idle. */
 /* Override the inline grab and meteor cursors until the next pointer event. */
 body.full:has(#dome.resting:not(.compact-bar)) :is(#dome, #details),
 body.full:has(#dome.resting:not(.compact-bar)) :is(#dome, #details) * { cursor: none !important; }
-#dome.full:not(.compact-bar).resting :is(#fs-play, #fs-speeds, #menu-button, #zoom) {
+#dome.full:not(.compact-bar).resting :is(#fs-play, #fs-speeds, #menu-button, #fullscreen, #zoom) {
   opacity: 0;
   pointer-events: none;
 }
 #dome.full:not(.compact-bar).resting #fs-clock { color: var(--soft); transform: translateX(var(--idle-x, 0px)); }
 @media (prefers-reduced-motion: no-preference) {
   #dome.full:not(.compact-bar) #fs-clock { transition: transform 180ms ease; }
-  #dome.full:not(.compact-bar) :is(#fs-play, #fs-speeds, #menu-button, #zoom) {
+  #dome.full:not(.compact-bar) :is(#fs-play, #fs-speeds, #menu-button, #fullscreen, #zoom) {
     transition: opacity 180ms ease;
   }
 }
 #dome.compact-bar.resting #fs-play, #dome.compact-bar.resting #menu-button,
-#dome.compact-bar.resting #fs-rate { display: none; }
+#dome.compact-bar.resting #fullscreen, #dome.compact-bar.resting #fs-rate { display: none; }
 #dome.compact-bar.resting #tools { background: rgba(11,20,23,.65); box-shadow: none; }
 #dome.compact-bar.resting #fs-clock { padding-inline: 8px; color: var(--soft); }
 @media (pointer: coarse), (max-width: 960px) {
