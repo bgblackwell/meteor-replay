@@ -8,6 +8,7 @@ import math
 from math import radians, degrees, sin, cos, tan, acos
 from pathlib import Path
 import shutil
+import time
 import re
 from urllib.request import urlopen
 from zoneinfo import ZoneInfo
@@ -18,6 +19,15 @@ UTC = timezone.utc
 LAT, LON = 35.08, -106.65
 DATES = ("2026-01-22", "2026-08-12", "2026-12-09", "2026-12-13", "2026-12-15")
 GMN = "https://globalmeteornetwork.org/data/traj_summary_data/monthly/"
+# GMN's monthly trajectory summaries begin with December 2018.
+GMN_START = date(2018, 12, 1)
+# Photometry checks. GMN cameras saturate well before -10, so a brighter peak is a
+# calibration error. Near Albuquerque, station US0009 reported impossible peaks (down to
+# -24) from Sep 2021 to Mar 2023. In that window 20% of its trajectories peaked brighter
+# than -4, against 0.7% for every other station nearby, so those are set aside rather than
+# shown as false fireballs. Found during the 2019-2024 backfill.
+IMPLAUSIBLE_PEAK = -10
+PHOTOMETRY_FAULTS = (("US0009", date(2021, 9, 1), date(2023, 4, 1), -4),)
 MDC = "https://iaumdc.astro.sk/downloads/lists_shw_data/streamfulldata.txt"
 
 
@@ -73,10 +83,17 @@ def fetch(cache, url):
     if not path.exists():
         cache.mkdir(parents=True, exist_ok=True)
         temp = path.with_suffix(".part")
-        with urlopen(url, timeout=120) as src, temp.open("wb") as dst:
-            shutil.copyfileobj(src, dst)
-            if src.headers.get("Content-Length") and dst.tell() != int(src.headers["Content-Length"]):
-                raise ValueError("Incomplete download: " + url)
+        for attempt in range(4):  # GMN's server sometimes stalls; retry with backoff
+            try:
+                with urlopen(url, timeout=120) as src, temp.open("wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                    if src.headers.get("Content-Length") and dst.tell() != int(src.headers["Content-Length"]):
+                        raise ValueError("Incomplete download: " + url)
+                break
+            except (OSError, ValueError):
+                if attempt == 3:
+                    raise
+                time.sleep(10 * 2 ** attempt)
         temp.replace(path)
     return path
 
@@ -186,13 +203,19 @@ def collect(paths, days, fixed=False, settle=timedelta(0)):
                             or abs(row[4]) > 180 or abs(row[7]) > 180
                             or row[5] < 0 or row[8] < 0):
                         raise ValueError("invalid timing or position")
+                    stations = set(col[STATION_IDS].split(","))
+                    if row[10] < IMPLAUSIBLE_PEAK or any(
+                            station in stations and first <= when.date() < until and row[10] < limit
+                            for station, first, until, limit in PHOTOMETRY_FAULTS):
+                        raise ValueError("implausible magnitude")
                     # Rounding to centiseconds must not place a row at sunrise.
                     row[1] = min(row[1], (end - noon).total_seconds() - 0.01)
                     json.dumps(row, allow_nan=False)
                 except (ValueError, OverflowError) as error:
                     text = str(error).lower()
                     count(text if text in ("malformed trajectory", "invalid timing or position",
-                                           "invalid shower code") else "unreadable number")
+                                           "invalid shower code", "implausible magnitude")
+                          else "unreadable number")
                     continue
                 previous = where.get(row[0])
                 if previous is not None:
@@ -326,7 +349,8 @@ def peaks(year):
     found = {}
     for name, longitude in SHOWER_PEAKS:
         evening = peak_evening(peak_instant(year, longitude))
-        if evening.year == year:
+        # No marker before GMN data begins: there is nothing to replay.
+        if evening.year == year and evening >= GMN_START:
             found[str(evening)] = name
     return dict(sorted(found.items()))
 
@@ -399,7 +423,7 @@ def write(path, data):
 
 def evenings(year, now):
     """Every evening of a year whose sunrise has passed by at least SETTLE."""
-    day = date(year, 1, 1)
+    day = max(date(year, 1, 1), GMN_START)
     while day.year == year and bounds(day)[2] + SETTLE <= now:
         yield day
         day += timedelta(days=1)

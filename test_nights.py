@@ -109,6 +109,16 @@ class Nights(unittest.TestCase):
                                 (2027, "2027-12-13", "Geminids")]:
             self.assertEqual(trim.peaks(year).get(key), name)
 
+    def test_early_years(self):
+        from datetime import datetime, timezone
+        later = datetime(2027, 1, 1, tzinfo=timezone.utc)
+        self.assertEqual(next(trim.evenings(2018, later)), trim.GMN_START)
+        self.assertEqual(trim.peaks(2018), {"2018-12-13": "Geminids", "2018-12-21": "Ursids"})
+        import json
+        index = json.loads((Path(__file__).resolve().parent / "nights" / "2022.json").read_text())
+        # The US0009 fault must not leave impossible magnitudes or false fireballs behind.
+        self.assertGreater(min(n["brightest"] for n in index["nights"].values() if n["meteors"]), -6)
+
 
 if __name__ == "__main__":
     unittest.main()
