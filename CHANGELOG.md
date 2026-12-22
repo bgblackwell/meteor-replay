@@ -2,6 +2,7 @@
 
 One line per published release, newest first. Versions follow RELEASING.md. Before v0.25.0 the numbers were two-part (v0.24 = 0.24.0).
 
+- **0.29.0** (2026-12-22): Beta 2: every Albuquerque night from December 2018 to December 19, 2026 with a calendar and featured nights, Farthest list, Skip to next meteor, natural meteor colors and refined trails and stars, improved mobile and full-screen controls, and feedback by Google Form
 - **0.28.1** (2026-12-21): Keyboard focus stays on visible controls in full screen and returns to the list when a meteor is closed
 - **0.28.0** (2026-12-21): Clearer meteor lists and details, the selected row follows the meteor, and versioned releases (VERSION, release.py, CHANGELOG)
 - **0.27.1** (2026-12-21): Mark the beta and link to public GitHub feedback
