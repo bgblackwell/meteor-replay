@@ -683,22 +683,22 @@ const zoneAbbr = (ms) => zoneFormat.formatToParts(ms).find((p) => p.type === "ti
 // Sources: NASA Science meteor shower and comet profiles, NASA Watch the Skies and APOD 2022-06-04.
 // Minor shower activity and speeds: American Meteor Society calendars and weekly outlooks.
 const STORIES = {
-  STA: "In early November, two streams of dust send meteors out from Taurus. The Southern Taurids appear to fan out from the lower of the two points in the sky. Both streams can produce bright fireballs.",
-  NTA: "The Northern Taurids share the November sky with their southern cousins. Their streaks trace back toward two different spots in Taurus, the bull, and both showers are known for fireballs.",
-  CAP: "On a good night you might see only a few Alpha Capricornids an hour. What makes them worth watching is the occasional bright fireball moving slowly across the summer sky.",
-  NUE: "The nu-Eridanids are among the fastest meteors of September. They arrive at about 67 km/s, almost twice the speed of a December Geminid.",
-  NOO: "Orion lends its name to more than one meteor shower. These streaks appear in November and into December, weeks after the better-known Orionids peak in October.",
-  GEM: "When observers first noticed the Geminids in the mid-1800s, they counted just 10 to 20 meteors an hour. Today it’s one of the strongest showers of the year. Its dust comes from a rocky asteroid, 3200 Phaethon.",
-  PER: "Comet Swift–Tuttle takes 133 years to circle the Sun. Earth crosses its dust trail every August, so we see the Perseids each year. The comet itself won’t return until 2125.",
-  QUA: "You won’t find the Quadrantids’ namesake on a modern star chart. Quadrans Muralis, the wall quadrant, once occupied a patch of sky near the end of the Big Dipper’s handle.",
-  LYR: "Chinese observers recorded the Lyrids in 687 BCE. The dust we cross each April comes from Comet Thatcher, which takes about 415 years to orbit the Sun.",
-  ETA: "Earth crosses debris from Halley’s Comet twice each year. In May the streaks point back toward Aquarius. In October the same comet gives us the Orionids.",
-  ORI: "Follow these streaks backward and they converge near Orion’s raised club. The dust comes from Halley’s Comet, which also gives us May’s Eta Aquariids.",
-  LEO: "In November 1966, the Leonids briefly filled the sky with thousands of meteors a minute. That rare storm came from debris left by Comet Tempel–Tuttle.",
-  TAH: "In 1995, Comet Schwassmann–Wachmann 3 broke into pieces. When Earth crossed the debris in May 2022, a telescope in orbit photographed dozens of these meteors looking down at Earth.",
-  SDA: "These meteors overlap the Perseids in August. To tell them apart, trace a streak backward. Southern Delta Aquariids lead toward Aquarius in the south, Perseids toward Perseus in the north.",
-  DRA: "These October meteors trace back toward Draco, the dragon curled around the Little Dipper. The dust comes from Comet Giacobini–Zinner.",
-  URS: "Look near the bowl of the Little Dipper for the point these December meteors fan out from. The Ursids come from dust left by Comet Tuttle."
+  STA: "Southern Taurids are slow enough that you can sometimes follow one across the sky for several seconds. Each autumn, Earth spends weeks passing through a broad stream of debris linked to Comet Encke.",
+  NTA: "The Northern Taurids and their southern cousins are behind the nickname “Halloween fireballs.” Around Halloween, both showers are active at once. You might see only a few meteors in an hour, but one could outshine every star in the sky.",
+  CAP: "You might see only a few Alpha Capricornids in an hour, but they’re worth waiting for. This summer shower produces an unusually high proportion of bright fireballs that travel slowly across the sky.",
+  NUE: "These September meteors hit Earth’s atmosphere at about 150,000 mph, nearly twice the speed of a Geminid. At that speed, even a tiny grain of dust can light up the sky.",
+  NOO: "The famous October Orionids have a lesser-known namesake. A separate stream of debris produces the November Orionids, a quieter shower that lasts into December.",
+  GEM: "The Geminids are one of the strongest showers of the year. Under dark skies at their December peak, you might see over 100 meteors an hour. Some of the brightest flash vivid green or blue. Their source is a rocky asteroid called 3200 Phaethon.",
+  PER: "One of the year’s strongest showers, the Perseids are famous for fast, bright meteors and spectacular fireballs. Every August, Earth crosses the dust trail of Comet Swift–Tuttle. The comet itself won’t be back until 2125.",
+  QUA: "The Quadrantids can rival the Geminids and Perseids in sheer numbers, but their peak lasts just a few hours. You could sleep through one of the best meteor showers of the year.",
+  LYR: "Chinese observers recorded the Lyrids in 687 BCE. That means people have been watching this April shower for more than 2,700 years. Every so often, the usually quiet Lyrids surprise observers with a sudden burst of meteors.",
+  ETA: "You don’t have to wait until 2061 to see something from Halley’s Comet. Every May, Earth passes through dust it left behind. These tiny particles hit our atmosphere at nearly 150,000 mph.",
+  ORI: "Long after an Orionid disappears, a glowing trail can linger and twist in the upper atmosphere for several minutes. These fast October meteors come from Halley’s Comet, which also gives us May’s Eta Aquariids.",
+  LEO: "On November 13, 1833, people across North America saw what looked like stars falling as thick as snow in a blizzard. In 1966, another Leonid storm brought thousands of meteors a minute. A storm like that could happen again, but it’s hard to predict when.",
+  TAH: "In 1995, astronomers watched a comet break apart. Nearly 27 years later, Earth passed through some of the debris. The result was an unusual shower of slow-moving meteors in May 2022.",
+  SDA: "The Southern Delta Aquariids put on a summer show that lasts for weeks. They’re still going when the Perseids peak in August, so you can catch both showers on the same night.",
+  DRA: "Most years, the Draconids produce just a handful of slow-moving meteors each hour. In 1933 and again in 1946, observers saw thousands per hour.",
+  URS: "Just before Christmas, the Ursids give us one last shower after the Geminids. Most years they’re quiet, but in 1945 and 1986 observers saw sudden bursts of meteors several times stronger than usual."
 };
 const PARENTS = {
   GEM: "3200 Phaethon", PER: "109P/Swift–Tuttle", LYR: "C/1861 G1 (Thatcher)",
