@@ -689,7 +689,7 @@ const STORIES = {
   NUE: "These September meteors hit Earth’s atmosphere at about 150,000 mph, nearly twice the speed of a Geminid. At that speed, even a tiny grain of dust can light up the sky.",
   NOO: "The famous October Orionids have a lesser-known namesake. A separate stream of debris produces the November Orionids, a quieter shower that lasts into December.",
   GEM: "The Geminids are one of the strongest showers of the year. Under dark skies at their December peak, you might see over 100 meteors an hour. Some of the brightest flash vivid green or blue. Their source is a rocky asteroid called 3200 Phaethon.",
-  PER: "One of the year’s strongest showers, the Perseids are famous for fast, bright meteors and spectacular fireballs. Every August, Earth crosses the dust trail of Comet Swift–Tuttle. The comet itself won’t be back until 2125.",
+  PER: "One of the year’s strongest showers, the Perseids are famous for fast, bright meteors and spectacular fireballs. Every August, Earth crosses the dust trail of Comet Swift–Tuttle. The comet itself won’t be back until 2126.",
   QUA: "The Quadrantids can rival the Geminids and Perseids in sheer numbers, but their peak lasts just a few hours. You could sleep through one of the best meteor showers of the year.",
   LYR: "Chinese observers recorded the Lyrids in 687 BCE. That means people have been watching this April shower for more than 2,700 years. Every so often, the usually quiet Lyrids surprise observers with a sudden burst of meteors.",
   ETA: "You don’t have to wait until 2061 to see something from Halley’s Comet. Every May, Earth passes through dust it left behind. These tiny particles hit our atmosphere at nearly 150,000 mph.",
