@@ -679,11 +679,38 @@ const zoneAbbr = (ms) => zoneFormat.formatToParts(ms).find((p) => p.type === "ti
 
 // 2026 only. IMO calendar p. 11 and NASA for the Perseids. Other named
 // maxima below come from the August and December AMS activity outlooks.
+// Historical notes apply to every archive year. Keep them separate from annual peak dates.
+// Sources: NASA Science meteor shower and comet profiles, NASA Watch the Skies and APOD 2022-06-04.
+// Minor shower activity and speeds: American Meteor Society calendars and weekly outlooks.
+const STORIES = {
+  STA: "In early November, two streams of dust send meteors out from Taurus. The Southern Taurids appear to fan out from the lower of the two points in the sky. Both streams can produce bright fireballs.",
+  NTA: "The Northern Taurids share the November sky with their southern cousins. Their streaks trace back toward two different spots in Taurus, the bull, and both showers are known for fireballs.",
+  CAP: "On a good night you might see only a few Alpha Capricornids an hour. What makes them worth watching is the occasional bright fireball moving slowly across the summer sky.",
+  NUE: "The nu-Eridanids are among the fastest meteors of September. They arrive at about 67 km/s, almost twice the speed of a December Geminid.",
+  NOO: "Orion lends its name to more than one meteor shower. These streaks appear in November and into December, weeks after the better-known Orionids peak in October.",
+  GEM: "When observers first noticed the Geminids in the mid-1800s, they counted just 10 to 20 meteors an hour. Today it’s one of the strongest showers of the year. Its dust comes from a rocky asteroid, 3200 Phaethon.",
+  PER: "Comet Swift–Tuttle takes 133 years to circle the Sun. Earth crosses its dust trail every August, so we see the Perseids each year. The comet itself won’t return until 2125.",
+  QUA: "You won’t find the Quadrantids’ namesake on a modern star chart. Quadrans Muralis, the wall quadrant, once occupied a patch of sky near the end of the Big Dipper’s handle.",
+  LYR: "Chinese observers recorded the Lyrids in 687 BCE. The dust we cross each April comes from Comet Thatcher, which takes about 415 years to orbit the Sun.",
+  ETA: "Earth crosses debris from Halley’s Comet twice each year. In May the streaks point back toward Aquarius. In October the same comet gives us the Orionids.",
+  ORI: "Follow these streaks backward and they converge near Orion’s raised club. The dust comes from Halley’s Comet, which also gives us May’s Eta Aquariids.",
+  LEO: "In November 1966, the Leonids briefly filled the sky with thousands of meteors a minute. That rare storm came from debris left by Comet Tempel–Tuttle.",
+  TAH: "In 1995, Comet Schwassmann–Wachmann 3 broke into pieces. When Earth crossed the debris in May 2022, a telescope in orbit photographed dozens of these meteors looking down at Earth.",
+  SDA: "These meteors overlap the Perseids in August. To tell them apart, trace a streak backward. Southern Delta Aquariids lead toward Aquarius in the south, Perseids toward Perseus in the north.",
+  DRA: "These October meteors trace back toward Draco, the dragon curled around the Little Dipper. The dust comes from Comet Giacobini–Zinner.",
+  URS: "Look near the bowl of the Little Dipper for the point these December meteors fan out from. The Ursids come from dust left by Comet Tuttle."
+};
+const PARENTS = {
+  GEM: "3200 Phaethon", PER: "109P/Swift–Tuttle", LYR: "C/1861 G1 (Thatcher)",
+  ETA: "1P/Halley", ORI: "1P/Halley", LEO: "55P/Tempel–Tuttle", URS: "8P/Tuttle",
+  DRA: "21P/Giacobini–Zinner", TAH: "73P/Schwassmann–Wachmann 3"
+};
+function showerStory(code) {
+  return STORIES[code] ?? SHOWER_INFO[code]?.note ?? STREAM_NOTES[code];
+}
 const SHOWER_INFO = {
-  PER: { from: "07-17", to: "08-24", peak: "08-13", speed: 59,
-    note: "The Perseids come from dust left by comet Swift–Tuttle. Trace their streaks backward and they point toward Perseus." },
-  SDA: { from: "07-12", to: "08-23", peak: "07-30", speed: 39,
-    note: "This shower appears low in the southern sky from Albuquerque. Its meteors trace back to Aquarius." },
+  PER: { from: "07-17", to: "08-24", peak: "08-13", speed: 59 },
+  SDA: { from: "07-12", to: "08-23", peak: "07-30", speed: 39 },
   ERI: { from: "07-10", to: "09-10", peak: "08-05", speed: 64,
     note: "These fast meteors appear to come from Eridanus, a constellation that winds across the sky like a river." },
   EHY: { from: "11-22", to: "12-31", peak: "12-08", speed: 62,
@@ -694,8 +721,7 @@ const SHOWER_INFO = {
     note: "Despite its name, this shower lasts well into January. Its meteors trace back to Virgo." },
   DAB: { from: "12-11", to: "12-20", peak: "12-14", speed: 69,
     note: "This short shower overlaps the Geminids, but its meteors travel about twice as fast." },
-  GEM: { from: "12-01", to: "12-24", peak: "12-14", speed: 34,
-    note: "One of the year's strongest showers. Its slow, often bright meteors are crumbs of the rocky asteroid 3200 Phaethon." },
+  GEM: { from: "12-01", to: "12-24", peak: "12-14", speed: 34 },
   MON: { from: "11-23", to: "12-24", peak: "12-10", speed: 41,
     note: "A weak shower of a few meteors an hour, streaming from Monoceros, the Unicorn, beside Orion." },
   HYD: { from: "11-22", to: "12-31", peak: "12-07", speed: 58,
@@ -867,11 +893,11 @@ function showerInfoNodes(code) {
   rows.push(["Tonight", showerCounts[code].toLocaleString() + " recorded"]);
   const dl = document.createElement("dl");
   for (const [k, v] of rows) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; dl.append(dt, dd); }
-  const note = SHOWER_INFO[code]?.note ?? STREAM_NOTES[code];
+  const note = showerStory(code);
   if (!note) return [h, status, dl];
   const p = document.createElement("p");
   p.textContent = note;
-  return [h, status, dl, p];
+  return [h, status, p, dl];
 }
 addEventListener("keydown", (e) => {
   if ($("archive").open || e.key !== "Escape" || $("shower-info").hidden) return;
@@ -1348,6 +1374,8 @@ document.addEventListener("keydown", e => {
 });
 smallScreen.addEventListener("change", () => { if (fullscreenOn()) syncToolbar(); });
 $("fs-rate").onchange = (e) => { userTook(); setSpeed(Number(e.target.value)); };
+$("ios-install").hidden = !/iPhone|iPod/.test(navigator.userAgent) ||
+  navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 function setFull(on) {
   openMenu(false);
   dome.classList.toggle("full", on);
@@ -1358,8 +1386,17 @@ function setFull(on) {
   }
   syncToolbar();
   resize();
-  if (on && !browserFull()) (page.requestFullscreen || page.webkitRequestFullscreen)?.call(page)?.catch?.(() => {});
-  if (!on && browserFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  // Keep the interactive CSS view if the platform declines native fullscreen.
+  if (on && !browserFull()) {
+    const request = page.requestFullscreen || page.webkitRequestFullscreen;
+    if (request) {
+      try {
+        const result = page.requestFullscreen ? page.requestFullscreen({ navigationUI: "hide" }) : request.call(page);
+        result?.catch?.(() => {});
+      } catch { /* Some older implementations reject fullscreen synchronously. */ }
+    }
+  }
+  if (!on && browserFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document)?.catch?.(() => {});
 }
 $("fullscreen").onclick = () => setFull(!fullscreenOn());
 for (const type of ["fullscreenchange", "webkitfullscreenchange"]) {
@@ -1580,8 +1617,6 @@ const known = (v) => v != null && Number.isFinite(v);
 const signed = (v, places = 1) => (v > 0 ? "+" : "") + num(v, places);   // num already writes "−"
 const country = (code) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code === "UK" ? "GB" : code); } catch { return code; } };
 const THE = { US: "the US", UK: "the UK", GB: "the UK", NL: "the Netherlands", CZ: "the Czech Republic" };
-const PARENTS = { GEM: "3200 Phaethon" };             // parent bodies we can stand behind
-
 // Grams -> a readable number and unit: µg, mg, g or kg.
 function massParts(g) {
   if (!known(g)) return null;
@@ -1614,10 +1649,29 @@ function showMeteorShower(open) {
   $("mi-shower-info").hidden = !open;
   $("mi-shower").setAttribute("aria-expanded", String(open));
   if (selected) $("mi-shower").textContent = `${showerPlural(selected.shower)} ${open ? "−" : "+"}`;
-  if (open) $("mi-shower-info").replaceChildren(...showerInfoNodes(selected.shower));
+  if (open) {
+    const card = $("mi-shower-info");
+    card.replaceChildren(...showerInfoNodes(selected.shower));
+    card.scrollIntoView({ block: "nearest" });
+  }
 }
 $("mi-shower").onclick = () => showMeteorShower($("mi-shower-info").hidden);
 
+const detailButtons = [...$("mi-nav").querySelectorAll("button")];
+function showSection(id) {
+  for (const button of detailButtons) {
+    const panel = button.getAttribute("aria-controls");
+    button.setAttribute("aria-pressed", String(panel === id));
+    $(panel).hidden = panel !== id;
+  }
+  showTipText(null);
+  showMeteorShower(false);
+  $("mi-shower").hidden = !selected?.shower || id === "mi-orbit";
+  $("details").scrollTop = 0;
+}
+for (const button of detailButtons) {
+  button.onclick = () => showSection(button.getAttribute("aria-controls"));
+}
 function showDetails(m) {
   const compass = COMPASS[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8];
   $("mi-title").textContent = m.shower === "" ? "Sporadic meteor" : SHOWERS[m.shower] ? `${SHOWERS[m.shower]} meteor` : "Meteor";
@@ -1637,19 +1691,20 @@ function showDetails(m) {
     ["Path length", known(m.length) ? `${num(m.length)} km` : "—"],
   ]);
   const more = $("mi-more");
-  more.open = false;
-  const moreRows = setRows(more.querySelector("dl"), [
+  setRows($("mi-extra"), [
     ["Average speed", known(m.vAvg) ? `${num(m.vAvg, 1)} km/s` : null],
     ["Position at peak", `${Math.round(m.best.altitude)}° above the ${compass}ern horizon`],
     ["Magnitude at 100 km", known(m.peakMag) ? signed(m.peakMag) : null],
   ]);
   more.querySelector(".hint").textContent = known(m.peakMag)
-    ? `The ${signed(m.best.mag)} brightness is as seen from ${HERE.name}. The ${signed(m.peakMag)} value puts the meteor 100 km straight overhead, so meteors can be compared fairly.` : "";
-  more.hidden = !moreRows;
+    ? `From ${HERE.name}, this meteor reached magnitude ${signed(m.best.mag)}. The 100 km value lets you compare meteors at the same distance.` : "";
+
   const o = m.orbit, closed = known(o.ecc) && o.ecc < 1 && o.axis > 0, orbit = $("mi-orbit");
-  orbit.open = false;
+  $("mi-story").textContent = m.shower
+    ? showerStory(m.shower) || `This meteor belongs to the ${showerPlural(m.shower)} shower. Trace the streaks in this shower backward and they point toward the same part of the sky.`
+    : "This meteor couldn’t be matched to a known shower. Its path through the atmosphere helps reconstruct its orbit before it reached Earth.";
   const tj = o.tisserand;
-  orbit.hidden = !setRows(orbit.querySelector("dl"), [
+  setRows(orbit.querySelector("dl"), [
     ["Parent body", PARENTS[m.shower] ?? null],
     ["Distance from the Sun", known(o.near) ? closed && known(o.far) ? `${num(o.near, 2)}–${num(o.far, 1)} AU` : `${num(o.near, 2)} AU at closest` : null],
     ["Orbital period", closed ? `${num(o.axis ** 1.5, o.axis ** 1.5 < 10 ? 1 : 0)} years` : null],
@@ -1657,9 +1712,7 @@ function showDetails(m) {
     ["Orbit type", known(tj) ? tj > 3 ? "Asteroid-like" : tj > 2 ? "Comet-like (short period)" : "Comet-like (long period)" : null],
     ["Tisserand parameter (Jupiter)", known(tj) ? num(tj, 2) : null],
   ]);
-  const chip = $("mi-shower");
-  chip.hidden = !m.shower;
-  showMeteorShower(false);
+  showSection("mi-stats");
   const places = [...new Set((m.stationIds || "").split(",").filter(Boolean).map((s) => s.slice(0, 2).toUpperCase()))]
     .map((c) => THE[c] ?? country(c));
   const where = places.length ? ` in ${places.length > 1 ? `${places.slice(0, -1).join(", ")} and ${places.at(-1)}` : places[0]}` : "";
@@ -1706,7 +1759,7 @@ function returnFromReplay() {
   setSpeed(snap.speed);
   setPlaying(snap.playing);
 }
-$("return").onclick = () => { const back = selected; returnFromReplay(); if (back) $("replay").focus(); };
+$("return").onclick = () => select(null);
 $("replay").onclick = () => startReplay(selected);
 
 // The part of the sky canvas a person can actually see: inside the window, not under the

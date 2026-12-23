@@ -111,15 +111,15 @@ Data sources:
 - At sunset Recent is empty. Brightest and Longest still show all five. Switching lists must not change time or pause playback.
 
 ### Meteor panel
-Opens when a meteor is picked from the sky, a trail or any of the three lists. On phones it slides up from the bottom. In full screen on a computer it floats over the sky on the right.
+Opens when a meteor is picked from the sky, a trail or any of the four lists. On phones it slides up from the bottom. In full screen on a computer it floats over the sky on the right.
 - Title: "Geminid meteor" (or "Sporadic meteor", or "Meteor" when the shower isn't known), with a × close button. Below it, the meteor's own time with seconds, then "Albuquerque, NM".
 - Four values: Brightness (signed magnitude as seen from Albuquerque, for example "+3.3 mag"), Estimated mass (µg, mg, g or kg), Entry speed (km/s), Duration (s).
 - Brightness and Estimated mass each have an ⓘ button. Only one explanation is open at a time.
-- Rows: Entry angle ("68° below horizontal"), Altitude (start → end, "96 km → 87 km"), Path length (km).
+- Overview, Measurements and Origin should be visible immediately, including on the half-height phone sheet. A new selection starts on Overview.
 - "↻ Replay this meteor" (see below).
-- "More measurements" (collapsed): average speed, position at peak, magnitude at 100 km.
-- "Orbit & origin" (collapsed): parent body (only "3200 Phaethon" for Geminids), distance from the Sun, orbital period, inclination, orbit type, Tisserand parameter.
-- Footer: a shower tag that opens the same card as the header's, and "Recorded by N camera(s) in …".
+- Measurements shows entry angle, altitude start and end, angular distance, path length, average speed, position at peak and magnitude at 100 km.
+- Origin shows the shower story and available orbital data. Confirm the Geminids list 3200 Phaethon, the Orionids list Halley and a sporadic event makes no parent claim.
+- On Overview and Measurements the footer includes a shower tag that opens the same card as the header's, and "Recorded by N camera(s) in …".
 - Missing values show "—" or the row is left out. A meteor with no timing shows the Replay button disabled with an explanation.
 - Esc closes things in this order: an open ⓘ explanation, then the footer shower card, then the panel.
 
@@ -127,7 +127,7 @@ Opens when a meteor is picked from the sky, a trail or any of the three lists. O
 1. It pauses and zooms the sky so the whole streak fits with room around it.
 2. It jumps to 1.5 s before the meteor, plays at real speed, and stops 1 s after it ends.
 3. The streak must be on screen from its first frame to its last. The coral outline hides while it replays.
-4. "Return to previous view" then restores the time, zoom, speed and play state from before the replay. That still works after several replays in a row.
+4. "Return to previous view" then restores the time, zoom, speed and play state from before the replay. The inspector closes and both the sky and list selection clear. Check again after several replays in a row.
 
 Also:
 - Scrubbing, zooming, dragging, Play/Pause or a speed change during a replay stops the automatic steering and leaves things as you set them. There is no snap back.
@@ -252,3 +252,8 @@ On iPhone Safari, run at 300× during a busy period. In portrait and landscape, 
 - For shower cards, use Geminids as the reference. Compare the header tag and the meteor inspector’s shower chip for each observed shower. On phones expand the inspector first. Verify matching title, status, Active, Peak, Speed, Tonight, explanatory note and visual styling. Check the narrowest screen for wrapping.
 - August 12 should show Perseids, At peak tonight, Jul 17 – Aug 24, Aug 13, 59 km/s and 380 recorded on this snapshot. Minor streams may show approximate values or “Not listed” where unsourced. Confirm that selecting a different meteor does not leave a previous shower’s details visible.
 - Read each shower description as a standalone description of the whole stream. Check a shower with just one detection. Never substitute a meteor’s time, direction, brightness or entry speed for a shower fact. If no reliable description exists, omit that paragraph.
+
+
+### iPhone Home Screen check
+
+On iPhone Safari, open Display and expand Hide Safari’s toolbars. Install from Share, open from the Home Screen, and confirm Safari’s toolbars and the install hint are gone. Check the notch and home indicator in both orientations. Enter and exit full screen, open a meteor and switch sections. Repeat in a normal browser tab where the browser may keep its toolbars.

@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1417">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="app.webmanifest">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.29.0">
 <title>Meteor Replay · Albuquerque, NM</title>
 <meta name="claude:search" content="An interactive replay of real recorded meteors over Albuquerque from sunset to sunrise. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
@@ -29,6 +33,10 @@
         <label><input id="grid" type="checkbox" checked> Grid (30° and 60° up)</label>
         <label><input id="trails" type="checkbox"> Long exposure (keep the last 30 minutes of trails)</label>
         <label><input id="glow" type="checkbox"> Horizon glow</label>
+        <details id="ios-install" hidden>
+          <summary>Hide Safari’s toolbars</summary>
+          <p class="help-text">In Safari, choose Share, then Add to Home Screen. Turn on Open as Web App if shown. Open Meteor Replay from that icon for a view without Safari’s toolbars.</p>
+        </details>
         <h3>Experimental</h3>
         <div class="opt"><label><input id="trains" type="checkbox"> Modeled trains</label><button class="help" type="button" aria-expanded="false" aria-controls="help-trains" aria-label="About modeled trains">ⓘ</button></div>
         <p class="help-text" id="help-trains" hidden>Some meteors leave a lingering glow. This option simulates which meteors leave trains and how long they last. These trains weren’t recorded for this replay. Their timing follows the replay clock. Based on Cordonnier et al., 2024, <a href="https://arxiv.org/abs/2407.18344">Not So Fast</a>.</p>
@@ -110,6 +118,11 @@
     <section id="details" aria-label="Meteor details" hidden>
       <div id="mi-head"><button id="grip" aria-label="Expand meteor details"></button><h2 id="mi-title"></h2><button id="close" type="button" aria-label="Close meteor details">×</button></div>
       <p id="mi-when"><b id="mi-time"></b> · <span id="mi-place"></span></p>
+      <div id="mi-nav" role="group" aria-label="Meteor details">
+        <button type="button" aria-controls="mi-stats" aria-pressed="true">Overview</button>
+        <button type="button" aria-controls="mi-more" aria-pressed="false">Measurements</button>
+        <button type="button" aria-controls="mi-orbit" aria-pressed="false">Origin</button>
+      </div>
       <div id="mi-stats">
         <div><button class="tip" type="button" aria-expanded="false" aria-controls="tip-bright">Brightness <span aria-hidden="true">ⓘ</span></button><div class="num" id="mi-mag"></div></div>
         <div><button class="tip" type="button" aria-expanded="false" aria-controls="tip-mass">Estimated mass <span aria-hidden="true">ⓘ</span></button><div class="num" id="mi-mass"></div></div>
@@ -118,12 +131,15 @@
         <div><p class="label">Entry speed</p><div class="num" id="mi-speed"></div></div>
         <div><p class="label">Duration</p><div class="num" id="mi-duration"></div></div>
       </div>
-      <dl id="mi-rows"></dl>
+      <section id="mi-more" aria-label="Measurements" hidden>
+        <dl id="mi-rows"></dl><dl id="mi-extra"></dl><p class="hint"></p>
+      </section>
+      <section id="mi-orbit" aria-label="Origin and orbit" hidden>
+        <p id="mi-story"></p><dl></dl>
+      </section>
       <button id="replay" type="button">↻&ensp;Replay this meteor</button>
       <p id="replay-note" hidden></p>
       <button id="return" type="button" hidden>Return to previous view</button>
-      <details id="mi-more"><summary>More measurements</summary><dl></dl><p class="hint"></p></details>
-      <details id="mi-orbit"><summary>Orbit &amp; origin</summary><dl></dl></details>
       <footer id="mi-foot"><button id="mi-shower" class="chip" type="button" aria-expanded="false" aria-controls="mi-shower-info"></button><span id="mi-cams"></span></footer>
       <div id="mi-shower-info" class="shower-box" role="region" aria-label="Shower details" hidden></div>
     </section>
@@ -167,6 +183,7 @@
   <h3>Exploring the sky</h3>
   <dl class="actions">
     <div><dt>Inspect a meteor</dt><dd>Select a streak, trail or an entry in Recent, Brightest, Longest or Farthest</dd></div>
+    <div><dt>Explore a meteor</dt><dd>Choose Measurements for its path or Origin for its shower and orbit</dd></div>
     <div><dt>Deselect</dt><dd>Select empty sky or press Esc</dd></div>
     <div><dt>Zoom</dt><dd>Scroll, pinch or use the zoom slider in Display on mobile</dd></div>
     <div><dt>Pan</dt><dd>Drag the sky</dd></div>

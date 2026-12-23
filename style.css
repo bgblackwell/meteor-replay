@@ -127,12 +127,15 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 #replay:disabled { opacity: .45; cursor: not-allowed; }
 #replay-note { margin: -10px 0 16px; font-size: 13px; color: var(--mut); }
 #return { display: block; width: 100%; margin: -8px 0 18px; padding: 10px; border: 1px solid #34494e; border-radius: 8px; background: #112024; color: #edf4f1; font-weight: 500; }
-#details details { border-top: 1px solid var(--sep); }
-#details summary { display: flex; align-items: center; justify-content: space-between; min-height: 46px; list-style: none; font-size: 14px; font-weight: 500; cursor: pointer; }
-#details summary::-webkit-details-marker { display: none; }
-#details summary::after { content: ""; width: 7px; height: 7px; margin-right: 5px; border: solid var(--mut); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
-#details details[open] summary::after { transform: rotate(225deg); }
-#details details dl { font-size: 14px; }
+#mi-nav { display: flex; justify-content: space-between; gap: 4px; border-bottom: 1px solid var(--sep); margin: 10px 0 14px; }
+#mi-nav button { padding: 0 2px; min-height: 44px; font-size: 14px; border: none; border-radius: 0; color: var(--mut); }
+#mi-nav button[aria-pressed=true] { color: var(--ink); box-shadow: inset 0 -2px var(--pink); }
+#mi-story { margin: 0 0 12px; font-size: 15px; line-height: 1.5; }
+#details :is(#mi-more,#mi-orbit) dl { font-size: 14px; }
+#details :is(#mi-more,#mi-orbit) dt { white-space: normal; }
+#details #mi-rows { padding-bottom: 10px; border-bottom: 1px solid var(--sep); margin-bottom: 10px; }
+#details #mi-stats { margin-top: 0; padding-top: 0; border-top: none; }
+#ios-install summary { line-height: 44px; font-size: 15px; color: var(--pink); }
 #details .hint { margin: 0 0 15px; font-size: 13px; color: var(--mut); }
 #mi-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 15px; border-top: 1px solid var(--sep); font-size: 13px; color: var(--mut); }
 .chip { min-height: 0; padding: 5px 12px; border: 1px solid #714448; border-radius: 30px; background: #261d20; color: #ff8b89; font: 500 13px/20px system-ui, sans-serif; }
@@ -143,7 +146,7 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 :is(#shower-info, #mi-shower-info).shower-box dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 0 0 6px; }
 :is(#shower-info, #mi-shower-info).shower-box dt { color: inherit; }
 :is(#shower-info, #mi-shower-info).shower-box dd { margin: 0; text-align: left; font-weight: 600; color: #edf4f1; }
-.shower-box p { margin: 0; color: inherit; }
+.shower-box p { margin: 0 0 10px; color: inherit; }
 @media (max-width: 420px) {
   #details { padding: 18px 15px; font-size: 14px; }
   #mi-title { font-size: 27px; }
@@ -152,7 +155,7 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 }
 @media (pointer: coarse) { #mi-stats .tip { padding-block: 12px; margin-block: -12px -9px; } }
 /* While a meteor replays on a phone, the sheet shrinks so the sky shows. */
-#details.compact #mi-stats, #details.compact #mi-rows, #details.compact details, #details.compact #mi-foot, #details.compact .shower-box { display: none; }
+#details.compact > :is(#mi-nav,#mi-stats,#mi-more,#mi-orbit,footer,.shower-box) { display: none; }
 summary { cursor: pointer; min-height: 32px; }
 #about-open { justify-self: start; min-height: 32px; padding: 0; border: 0; font-size: 14px; font-weight: 400; color: var(--soft); text-decoration: underline; text-underline-offset: 3px; opacity: .75; }
 #about-open:hover { opacity: 1; }
@@ -383,8 +386,8 @@ body.full:has(#dome.resting:not(.compact-bar)) :is(#dome, #details) * { cursor: 
   #details dl { margin-bottom: 8px; }
   #replay { margin: 10px 0; }
   #return { margin: 0 0 6px; }
-  #details[data-size=peek]:not(.dragging) > :is(#mi-stats,#mi-rows,details,footer,.shower-box), #details.compact #grip { display: none; }
-  #details[data-size=half]:not(.dragging,.compact) > :is(details,footer,.shower-box) { display: none; }
+  #details[data-size=peek]:not(.dragging) > :is(#mi-nav,#mi-stats,#mi-more,#mi-orbit,footer,.shower-box), #details.compact #grip { display: none; }
+  #mi-nav { margin-top: 4px; }
   #details.compact { max-height: 50dvh; }
   body.display-open #details { visibility: hidden; }
 }
@@ -608,4 +611,16 @@ body:has(#archive[open]) { overflow: hidden; }
 #month-grid .featured-date { box-shadow: inset 0 0 0 2px var(--featured-gold); }
 #month-grid .featured-date[aria-pressed=true] {
   box-shadow: inset 0 0 0 2px var(--featured-gold), inset 0 0 0 4px #0f1c20;
+}
+
+/* Let the full-screen sky reach the edges, keeping interactive UI inside the safe area. */
+body:not(.full) { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+body { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+body.full #details { right: max(16px, env(safe-area-inset-right)); }
+@media (max-width: 820px) and (orientation: portrait), (max-width: 560px) {
+  body.full #details { right: 0; }
+  #details, body.full #details { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+}
+@media (min-width: 561px) and (max-height: 500px), (min-width: 561px) and (max-width: 820px) and (orientation: landscape) {
+  main { height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 }

@@ -1,0 +1,10 @@
+{
+  "name": "Meteor Replay",
+  "short_name": "Meteor Replay",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1417",
+  "theme_color": "#0b1417",
+  "icons": [{"src":"favicon.svg","sizes":"any","type":"image/svg+xml"}]
+}
