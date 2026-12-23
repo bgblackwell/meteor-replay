@@ -15,7 +15,7 @@ Every published release gets an annotated git tag `vX.Y.Z` and a line in CHANGEL
 
 Beta 1 is v0.28.1 (tag `beta-1`), shared with family and friends on 2026-12-21. From then on:
 
-- `main` is what the live site serves: Beta 1 plus bug fixes only, released as 0.28.2, 0.28.3 and so on.
+- `main` is what the live site serves: releases, bug fixes, and the hourly data commits from the pipeline (see Data pipeline).
 - `next` holds the next release (any-night replay and other enhancements). Astra bases feature handoff branches on `next`, and every handoff note names its target branch. Claude merges new work into `next`, never into main.
 - Every fix released on main is merged into `next` straight away.
 - When `next` is ready it is merged into main and released as 0.29.0 (Beta 2).
@@ -63,13 +63,20 @@ Browsers cache style.css, the scripts and the night data. The `?v=` stamp makes 
 
 Local `backup-*` tags are safety copies and stay on this Mac.
 
-## Data refresh
+## Data pipeline
 
-- **When:** rebuild the night data as the first step of each release, then rerun the checks below. Nothing rebuilds by itself.
-- **Upstream lag:** GMN regenerates the current month's summary about once a day. A night counts as complete once its summary was generated at least 24 hours after sunrise (trim.py `SETTLE`), so the newest playable night is usually two, sometimes three, evenings behind today. GMN also revises older trajectories, so counts on recent nights can change slightly between builds.
-- **How:** delete the current month's file (and the previous month's, early in a month) from `~/Meteor Replay cache`, then run `python3 trim.py`. It refreshes every built year plus the current one, adds newly complete nights, and rewrites the year indexes, peaks, fireball markers and `nights/featured.json`.
-- **Failures:** a download that stalls is retried four times. A changed GMN header stops the build before anything is written. A night whose new count would fall below half its old one (old count of 20 or more) is kept and listed as `KEPT EXISTING FILE`; rerun with `--allow-drops` only after checking why. Evenings with no GMN trajectories anywhere get no file and show as unavailable.
-- **QA after a rebuild:** `python3 -B test_nights.py`, `python3 -B test_featured.py`, the Beta 1 fixture (5,398), and a few nights per year at 300× with no console errors. Check `git status` shows only the nights you expected to change.
+Night data updates itself. `.github/workflows/data.yml` runs `pipeline/update.py` on GitHub every hour at :17 and commits to `main` as github-actions[bot] ("Data: nights … updated (N new, M revised)"). Pages then serves the new nights within a few minutes; browsers that already have a night pick up a revision within 10 minutes (Pages caches for 600 s). Version stamps don't change for data.
+
+- **How it finds changes:** each pass reads GMN's monthly directory listing (one small request) and compares every monthly summary with `pipeline/gmn-manifest.json` (ETag, size, time). Only months whose ETag moved are downloaded (gzip), and only the evenings those months cover are rebuilt. That catches new nights and GMN's revisions to any month, old or new, on the pass after GMN posts them, whatever time of day that is.
+- **GMN timing (measured 2026-12-23):** GMN regenerates the current month's summary several times a day (19:58 and 20:54 UTC that evening, for example) and keeps re-solving each day's trajectories for about 14 days. The previous month's file gets a final update about two weeks into the new month. Older months change only when GMN reprocesses its archive (most of 2025–2026 was regenerated on 2026-10-28; 2018–2019 last changed in 2023). GMN answers HTTP 429 to rapid requests, so the script makes at most one request a second and sends a User-Agent naming this repository.
+- **When a night appears:** once a summary generated at least 24 hours after its sunrise includes it (trim.py `SETTLE`). With GMN's schedule that is usually the second evening after the night.
+- **Checks before anything is committed:** GMN's column header, file size against the manifest (a file under half its previous size fails the run), two independent builds that must match byte for byte, every written night (fields, row shape, times inside the night, at most 40,000 meteors), every index against the night files, `release.py check`, and a guard that refuses to commit any file other than `nights/*.json` and the manifest.
+- **When something goes wrong:** if GMN can't be reached the pass logs a warning and changes nothing; the next pass tries again. A schema change, a corrupt file or a failed check fails the run, commits nothing, and GitHub emails Ben. A published night that GMN's new summary would cut below half (old count 20 or more), or no longer build at all, is kept as it was, and the run opens an issue "Data held: DATE". If GMN really revised it, run the workflow by hand with "allow drops" ticked, then close the issue.
+- **Running it by hand:** Actions → Data → Run workflow. "Dry run" builds and checks without committing. Locally, `python3 -B pipeline/update.py --output <copy>/nights --manifest <copy>/gmn-manifest.json` does the same pass against a copy.
+- **Pausing it:** Actions → Data → ··· → Disable workflow (Enable to resume). GitHub also disables scheduled workflows after 60 days without commits to the repository.
+- **Releases:** `main` now gets data commits between releases. Before cutting a release on `next`, run `git fetch origin && git merge origin/main` so the release is a fast-forward of main. Don't rebuild or edit `nights/` on `next`; the pipeline owns it.
+- **Full rebuild:** `python3 trim.py` still rebuilds every year from `~/Meteor Replay cache` (about 90 s once the files are cached) and writes the same bytes the pipeline does. Use it only after changing the build rules, and publish the result as a release; the pipeline carries on from its manifest.
+- **QA after a rule change:** `python3 -B test_nights.py`, `python3 -B test_featured.py`, the Beta 1 fixture (5,398), and a few nights per year at 300× with no console errors. `test_visible_counts_match_viewer` pins counts for five nights; if GMN reprocesses those months, update its numbers.
 
 ## Hosting limits (GitHub Pages)
 

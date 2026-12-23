@@ -525,6 +525,51 @@ def write_indexes(folder):
     return years
 
 
+def months_needed(days):
+    """The GMN months whose monthly summaries cover these evenings."""
+    return sorted({dt.strftime("%Y%m") for d in days for dt in bounds(d)[1:]})
+
+
+def build(days, sources, output, catalog, allow_drops=False, log=print):
+    """Write every evening in days from sources ({"YYYYMM": path}).
+
+    One calendar month of evenings at a time, from the one or two GMN months it needs.
+    Returns ({day: "new" | "revised" | "same"}, {day: reason kept or skipped}).
+    """
+    # Check every source before writing anything, so a changed file stops the build cleanly.
+    for path in sources.values():
+        check_header(path)
+    batches = {}
+    for day in days:
+        batches.setdefault((day.year, day.month), []).append(day)
+    failures, totals, written = {}, {}, {}
+    for key in sorted(batches):
+        group = sorted(batches[key])
+        paths = [sources[m] for m in months_needed(group)]
+        nights, failed, counts = collect(paths, group, settle=SETTLE)
+        failures.update(failed)
+        for reason, n in counts.items():
+            if reason != "global":
+                totals[reason] = totals.get(reason, 0) + n
+        for day, data in sorted(nights.items()):
+            codes = sorted({row[2] for row in data["meteors"] if row[2]})
+            data["showers"] = {c: catalog[c] for c in codes if c in catalog}
+            missing = set(codes) - catalog.keys()
+            log(day, counts["global"][str(day)], "global,", len(data["meteors"]), "above horizon",
+                "· unnamed showers " + " ".join(sorted(missing)) if missing else "")
+            target = output / (str(day) + ".json")
+            before = target.read_text() if target.exists() else None
+            if before is not None and not allow_drops:
+                count = len(json.loads(before)["meteors"])
+                if count >= 20 and len(data["meteors"]) < count / 2:
+                    failures[day] = f"source now has {len(data['meteors'])} rows, file has {count}"
+                    continue
+            write(target, data)
+            written[day] = "new" if before is None else "same" if target.read_text() == before else "revised"
+    log("Rows set aside:", totals or "none")
+    return written, failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=ROOT.parent / "Meteor Replay cache")
@@ -561,42 +606,11 @@ def main():
     built = set(map(int, json.loads(listed.read_text()))) if listed.exists() else set()
     for year in args.year or sorted(built | {now.astimezone(ZONE).year}):
         days |= set(evenings(year, now))
-    # One calendar month of evenings at a time, from the one or two GMN months it needs.
-    batches = {}
-    for day in days:
-        batches.setdefault((day.year, day.month), []).append(day)
-    failures, totals = {}, {}
-    needs = {key: sorted({dt.strftime("%Y%m") for d in batches[key] for dt in bounds(d)[1:]})
-             for key in batches}
-    sources = {m: fetch(args.cache, GMN + "traj_summary_monthly_" + m + ".txt")
-               for m in sorted({m for ms in needs.values() for m in ms})}
-    # Check every source before writing anything, so a changed file stops the build cleanly.
-    for path in sources.values():
-        check_header(path)
-    for key in sorted(batches):
-        group = sorted(batches[key])
-        paths = [sources[m] for m in needs[key]]
-        nights, failed, log = collect(paths, group, settle=SETTLE)
-        failures.update(failed)
-        for reason, n in log.items():
-            if reason != "global":
-                totals[reason] = totals.get(reason, 0) + n
-        for day, data in sorted(nights.items()):
-            codes = sorted({row[2] for row in data["meteors"] if row[2]})
-            data["showers"] = {c: catalog[c] for c in codes if c in catalog}
-            missing = set(codes) - catalog.keys()
-            print(day, log["global"][str(day)], "global,", len(data["meteors"]), "above horizon",
-                  "· unnamed showers " + " ".join(sorted(missing)) if missing else "")
-            target = args.output / (str(day) + ".json")
-            if target.exists() and not args.allow_drops:
-                before = len(json.loads(target.read_text())["meteors"])
-                if before >= 20 and len(data["meteors"]) < before / 2:
-                    failures[day] = f"source now has {len(data['meteors'])} rows, file has {before}"
-                    continue
-            write(target, data)
+    needs = months_needed(days)
+    sources = {m: fetch(args.cache, GMN + "traj_summary_monthly_" + m + ".txt") for m in needs}
+    written, failures = build(days, sources, args.output, catalog, args.allow_drops)
     for day, reason in sorted(failures.items()):
         print("KEPT EXISTING FILE, NOT REBUILT:", day, reason)
-    print("Rows set aside:", totals or "none")
     years = write_indexes(args.output)
     print("Indexed:", {y: len(n) for y, n in years.items()})
 
