@@ -863,6 +863,41 @@ function showTitleCard() {
   $("showers").hidden = false;
 }
 
+// Curated for apparent brightness, time in view and angular distance from Albuquerque.
+// These are observing nights (evening dates), not the UTC dates embedded in GMN IDs.
+const SHOWER_EXAMPLES = {
+  CAP: { date: "2024-07-30", id: "20240731065157_Xk0f4", seconds: 1.81 },
+  DRA: { date: "2024-10-07", id: "20241008061446_EWbJO", seconds: 1.38 },
+  ETA: { date: "2022-05-03", id: "20220504095432_3Kk56", seconds: 1.52 },
+  GEM: { date: "2026-12-13", id: "20261214121928_7LBe7", seconds: 1.58 },
+  LEO: { date: "2026-11-16", id: "20261117063128_8lE3J", seconds: 3.97 },
+  LYR: { date: "2025-04-22", id: "20250423112122_W8qK3", seconds: 1.01 },
+  NOO: { date: "2024-11-28", id: "20241129041940_mZZhy", seconds: 1.36 },
+  NTA: { date: "2025-11-16", id: "20251117024115_nWdK9", seconds: 2.52 },
+  NUE: { date: "2020-09-17", id: "20200918084927_SnXX4", seconds: 0.96 },
+  ORI: { date: "2021-10-21", id: "20211022051644_FbNhN", seconds: 2.02 },
+  PER: { date: "2021-08-06", id: "20210807065609_Zt1DU", seconds: 1.62 },
+  QUA: { date: "2025-01-02", id: "20250103014338_oUOLh", seconds: 6.69 },
+  SDA: { date: "2026-07-30", id: "20260731090601_2GHH2", seconds: 1.14 },
+  STA: { date: "2025-10-23", id: "20251024122431_aA2cy", seconds: 2.93 },
+  TAH: { date: "2022-05-29", id: "20220530103120_IN9Ju", seconds: 2.35 },
+  URS: { date: "2020-12-21", id: "20201222064328_NRhY0", seconds: 2.64 },
+};
+function exampleButton(code, pick) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "shower-example";
+  const day = document.createElement("small");
+  const date = new Date(pick.date + "T12:00:00Z").toLocaleDateString("en-US",
+    { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  day.textContent = "Night of " + date + " · " + pick.seconds.toFixed(2) + " s";
+  const name = SHOWERS[code] || "meteor";
+  const article = /^[aeiou]/i.test(name) ? "an" : "a";
+  button.append("Watch " + article + " " + name, day);
+  button.onclick = () => watchExample(pick);
+  return button;
+}
+
 // The details for one shower, shown under the tags.
 function showShower(tag) {
   const box = $("shower-info");
@@ -897,7 +932,9 @@ function showerInfoNodes(code) {
   if (!note) return [h, status, dl];
   const p = document.createElement("p");
   p.textContent = note;
-  return [h, status, p, dl];
+  const nodes = [h, status, p, dl];
+  if (Object.hasOwn(SHOWER_EXAMPLES, code)) nodes.push(exampleButton(code, SHOWER_EXAMPLES[code]));
+  return nodes;
 }
 addEventListener("keydown", (e) => {
   if ($("archive").open || e.key !== "Escape" || $("shower-info").hidden) return;
@@ -1739,7 +1776,7 @@ function showReplayButtons() {
   redraw = true;
   $("zoom-reset").hidden = zoom <= 1.001 || !!replay;
   revealZoom();
-  $("return").hidden = !(replay && replay.phase === "done");
+  $("return").hidden = !replay;
   $("details").classList.toggle("compact", !!replay && phone.matches);
 }
 // The person scrubbed, panned, zoomed or changed playback: stop steering, don't snap back.
@@ -1750,14 +1787,53 @@ function userTook() {
   showReplayButtons();
 }
 function stopReplay() { cancelTimers(); replay = null; showReplayButtons(); }
-function returnFromReplay() {
-  if (!replay) return;
-  const { snap } = replay;
-  stopReplay();
+function viewSnapshot() {
+  return { now, playing, speed, zoom, panX, panY };
+}
+function restoreView(snap) {
   zoom = snap.zoom; panX = snap.panX; panY = snap.panY; applyView();
   jump(snap.now);
   setSpeed(snap.speed);
   setPlaying(snap.playing);
+}
+function watchExample(pick) {
+  if (pick.date === NIGHT.date) {
+    showMeteorShower(false);
+    playFeatured(pick.id);
+    return;
+  }
+  // Store the original clock on its history entry. The example gets its own
+  // entry, so Back also works and opening a shared URL never inherits a return.
+  const source = { ...viewSnapshot(), date: NIGHT.date, feedMode, folded: $("latest").hidden,
+    shower: document.querySelector(".tag[data-shower][aria-expanded=true]")?.dataset.shower,
+    scroll: scrollY, panel: $("panel").scrollTop,
+    display: Array.from($("menu").querySelectorAll("input[type=checkbox]"), el => [el.id, el.checked]) };
+  history.replaceState({ ...history.state, source }, "");
+  const url = new URL(location.href);
+  url.searchParams.set("night", pick.date);
+  url.searchParams.set("meteor", pick.id);
+  history.pushState({ example: pick.id }, "", url);
+  location.reload();
+}
+function restoreSource(source) {
+  showFeed(source.feedMode);
+  foldFeed(source.folded);
+  for (const [id, checked] of source.display) if ($(id)) $(id).checked = checked;
+  if (source.shower) {
+    const tag = document.querySelector('.tag[data-shower="' + source.shower + '"]');
+    if (tag?.closest("#shower-more") && $("shower-more").hidden) document.querySelector(".tag.more").click();
+    if (tag) showShower(tag);
+  }
+  restoreView(source);
+  $("panel").scrollTop = source.panel;
+  scrollTo(0, source.scroll);
+}
+function returnFromReplay() {
+  if (!replay) return;
+  const { snap, example } = replay;
+  stopReplay();
+  if (example) history.back();
+  else restoreView(snap);
 }
 $("return").onclick = () => select(null);
 $("replay").onclick = () => startReplay(selected);
@@ -1807,10 +1883,11 @@ function startReplay(m) {
   if (!m || !(m.duration > 0)) return;
   cancelTimers();
   if (skip) setSpeed(speed);
-  const snap = replay?.snap ?? { now, playing, speed, zoom, panX, panY };
-  replay = { m, snap, phase: "framing" };
+  const snap = replay?.snap ?? viewSnapshot();
+  replay = { m, snap, example: replay?.example, phase: "framing" };
   setPlaying(false);
   showReplayButtons();
+  if (!phone.matches) $("return").scrollIntoView({ block: "nearest" });
   if (!fullscreenOn() && (phone.matches || canvas.getBoundingClientRect().top < 0 || canvas.getBoundingClientRect().bottom > innerHeight)) {
     $("dome").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
   }
@@ -1929,4 +2006,14 @@ function playFeatured(id) {
   startReplay(target);
 }
 const requestedMeteor = new URLSearchParams(location.search).get("meteor");
-if (requestedMeteor) playFeatured(requestedMeteor);
+if (history.state?.source?.date === NIGHT.date) {
+  restoreSource(history.state.source);
+} else if (requestedMeteor) {
+  playFeatured(requestedMeteor);
+  if (replay && history.state?.example === requestedMeteor) replay.example = true;
+}
+// Some engines traverse the pushed entries within the same document.
+addEventListener("popstate", () => {
+  const date = new URL(location.href).searchParams.get("night") || "2026-12-13";
+  if (date !== NIGHT.date) location.reload();
+});

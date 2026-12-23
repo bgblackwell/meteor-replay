@@ -141,6 +141,11 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 .chip { min-height: 0; padding: 5px 12px; border: 1px solid #714448; border-radius: 30px; background: #261d20; color: #ff8b89; font: 500 13px/20px system-ui, sans-serif; }
 #details button:focus-visible, #details summary:focus-visible { outline: 2px solid #ff8b89; outline-offset: 3px; }
 .shower-box { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #122126; font-size: 14px; line-height: 1.45; color: #a6b9b9; }
+.shower-example { position: relative; display: block; width: 100%; margin-top: 10px; padding: 10px 0 2px 24px;
+  border: 0; border-top: 1px solid #34494e; border-radius: 0; text-align: left; color: var(--pink); font-size: 14px; }
+.shower-example::before { content: ""; position: absolute; left: 2px; top: 14px; border: 6px solid transparent; border-left: 10px solid currentColor; }
+.shower-example small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--soft); }
+.shower-example:hover { color: var(--ink); }
 .shower-box h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: #edf4f1; }
 .shower-box .status { margin: -2px 0 6px; color: #ff8b89; font-size: 12px; font-weight: 600; }
 :is(#shower-info, #mi-shower-info).shower-box dl { display: grid; grid-template-columns: auto 1fr; gap: 1px 12px; margin: 0 0 6px; }

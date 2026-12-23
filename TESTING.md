@@ -127,7 +127,7 @@ Opens when a meteor is picked from the sky, a trail or any of the four lists. On
 1. It pauses and zooms the sky so the whole streak fits with room around it.
 2. It jumps to 1.5 s before the meteor, plays at real speed, and stops 1 s after it ends.
 3. The streak must be on screen from its first frame to its last. The coral outline hides while it replays.
-4. "Return to previous view" then restores the time, zoom, speed and play state from before the replay. The inspector closes and both the sky and list selection clear. Check again after several replays in a row.
+4. "Return to previous view" appears immediately, including during framing, playback and fade. It restores the time, zoom, speed and play state from before the replay. The inspector closes and both the sky and list selection clear. Check again after several replays in a row.
 
 Also:
 - Scrubbing, zooming, dragging, Play/Pause or a speed change during a replay stops the automatic steering and leaves things as you set them. There is no snap back.
@@ -257,3 +257,10 @@ On iPhone Safari, run at 300× during a busy period. In portrait and landscape, 
 ### iPhone Home Screen check
 
 On iPhone Safari, open Display and expand Hide Safari’s toolbars. Install from Share, open from the Home Screen, and confirm Safari’s toolbars and the install hint are gone. Check the notch and home indicator in both orientations. Enter and exit full screen, open a meteor and switch sections. Repeat in a normal browser tab where the browser may keep its toolbars.
+
+
+### Shower examples
+
+- On Oct 24, 2025, pause and note the clock. Open Southern Taurids, then watch the 2.93-second example from Oct 23. Return should restore Oct 24, its exact time, zoom, playback rate and pause state, with the meteor deselected. Check browser Back and closing during playback too.
+- Try the Perseids on Aug 12, 2024 while playing. Return should resume from the saved instant. On Dec 13, 2026 the Geminid example is on the same night. Replay twice and return during the zoom.
+- Verify the header and inspector shower buttons agree. Shared direct meteor URLs should work independently of browser history. When updating the archive, verify the 16 SHOWER_EXAMPLES IDs, shower assignments and durations still match.
