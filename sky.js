@@ -826,7 +826,8 @@ function showTitleCard() {
   const [a, b] = nightText(from, to, HERE.timeZone).split("–");
   $("night-label").replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
   $("place").textContent = HERE.name;
-  document.title = `Meteor Replay · ${nightText(from, to, HERE.timeZone)} · ${HERE.name}`;
+  // Keep the fallback title short for iOS Home Screen bookmarks.
+  if (!appleMobile) document.title = `Meteor Replay · ${nightText(from, to, HERE.timeZone)} · ${HERE.name}`;
   showerCounts = Object.create(null);
   for (const m of meteors) showerCounts[m.shower] = (showerCounts[m.shower] || 0) + 1;
   nightShowers = headerShowers();
@@ -937,7 +938,7 @@ function showerInfoNodes(code) {
   return nodes;
 }
 addEventListener("keydown", (e) => {
-  if ($("archive").open || e.key !== "Escape" || $("shower-info").hidden) return;
+  if ($("install-guide").open || $("archive").open || e.key !== "Escape" || $("shower-info").hidden) return;
   const open = document.querySelector('.tag[data-shower][aria-expanded="true"]');
   showShower(null); if (open) open.focus(); e.stopImmediatePropagation();
 }, true);
@@ -1149,7 +1150,7 @@ function frame(ms) {
   const dt = Math.min(0.1, (ms - last) / 1000);      // real seconds since the last frame
   last = ms;
   // Freeze elapsed replay time without changing the user’s play/pause choice.
-  if ($("archive").open) {
+  if ($("archive").open || $("install-guide").open) {
     if (redraw && skyVisible) { drawSky(); redraw = false; }
     return;
   }
@@ -1411,8 +1412,22 @@ document.addEventListener("keydown", e => {
 });
 smallScreen.addEventListener("change", () => { if (fullscreenOn()) syncToolbar(); });
 $("fs-rate").onchange = (e) => { userTook(); setSpeed(Number(e.target.value)); };
-$("ios-install").hidden = !/iPhone|iPod/.test(navigator.userAgent) ||
-  navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+// iPadOS can present a desktop user agent. Installation still requires the Share menu.
+const appleMobile = /iPhone|iPod|iPad/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const guide = $("install-guide"), install = $("ios-install");
+install.hidden = !appleMobile || navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+install.onclick = () => {
+  guide.showModal();
+  guide.scrollTop = 0;
+};
+$("install-close").onclick = $("install-done").onclick = () => guide.close();
+guide.onclick = e => {
+  if (e.target !== guide) return;
+  const r = guide.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) guide.close();
+};
+guide.onclose = () => install.focus({ preventScroll: true });
 function setFull(on) {
   openMenu(false);
   dome.classList.toggle("full", on);
@@ -1640,7 +1655,7 @@ $("about-close").onclick = () => $("about").close();
 $("about").onclick = (e) => { if (e.target === $("about")) $("about").close(); };  // click outside the box
 $("close").onclick = () => select(null);
 addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || !selected || !$("menu").hidden || $("about").open) return;
+  if (e.key !== "Escape" || !selected || !$("menu").hidden || $("about").open || guide.open) return;
   const tip = document.querySelector('#mi-stats .tip[aria-expanded="true"]');
   if (tip) { showTipText(null); tip.focus(); }
   else if (!$("mi-shower-info").hidden) { showMeteorShower(false); $("mi-shower").focus(); }

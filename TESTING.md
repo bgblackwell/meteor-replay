@@ -256,7 +256,7 @@ On iPhone Safari, run at 300× during a busy period. In portrait and landscape, 
 
 ### iPhone Home Screen check
 
-On iPhone Safari, open Display and expand Hide Safari’s toolbars. Install from Share, open from the Home Screen, and confirm Safari’s toolbars and the install hint are gone. Check the notch and home indicator in both orientations. Enter and exit full screen, open a meteor and switch sections. Repeat in a normal browser tab where the browser may keep its toolbars.
+On iPhone or iPad Safari, open Add to Home Screen above About and Feedback. Check dismissal with ×, Got it, Escape and the backdrop. From a dated night, open Share and select Add to Home Screen. Confirm the original Orbit icon and the default name “Meteor Replay”. Install as a web app and launch from the Home Screen. Check that Safari’s toolbars and the install option are gone. Check the notch and home indicator in both orientations. Enter and exit full screen, open a meteor and switch sections. Repeat in a normal browser tab where the browser may keep its toolbars.
 
 
 ### Shower examples

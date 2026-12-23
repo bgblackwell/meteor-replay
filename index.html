@@ -6,9 +6,11 @@
 <meta name="theme-color" content="#0b1417">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Meteor Replay">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="manifest" href="app.webmanifest">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.29.0">
-<title>Meteor Replay · Albuquerque, NM</title>
+<title>Meteor Replay</title>
 <meta name="claude:search" content="An interactive replay of real recorded meteors over Albuquerque from sunset to sunrise. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
 <link rel="stylesheet" href="style.css?v=0.29.0">
@@ -33,10 +35,6 @@
         <label><input id="grid" type="checkbox" checked> Grid (30° and 60° up)</label>
         <label><input id="trails" type="checkbox"> Long exposure (keep the last 30 minutes of trails)</label>
         <label><input id="glow" type="checkbox"> Horizon glow</label>
-        <details id="ios-install" hidden>
-          <summary>Hide Safari’s toolbars</summary>
-          <p class="help-text">In Safari, choose Share, then Add to Home Screen. Turn on Open as Web App if shown. Open Meteor Replay from that icon for a view without Safari’s toolbars.</p>
-        </details>
         <h3>Experimental</h3>
         <div class="opt"><label><input id="trains" type="checkbox"> Modeled trains</label><button class="help" type="button" aria-expanded="false" aria-controls="help-trains" aria-label="About modeled trains">ⓘ</button></div>
         <p class="help-text" id="help-trains" hidden>Some meteors leave a lingering glow. This option simulates which meteors leave trains and how long they last. These trains weren’t recorded for this replay. Their timing follows the replay clock. Based on Cordonnier et al., 2024, <a href="https://arxiv.org/abs/2407.18344">Not So Fast</a>.</p>
@@ -144,12 +142,31 @@
       <div id="mi-shower-info" class="shower-box" role="region" aria-label="Shower details" hidden></div>
     </section>
 
+    <button id="ios-install" type="button" aria-haspopup="dialog" aria-controls="install-guide" hidden>
+      <img src="apple-touch-icon.png" alt="" width="46" height="46">
+      <span>Add to Home Screen<small>Open Meteor Replay without browser bars</small></span>
+      <span aria-hidden="true">›</span>
+    </button>
     <footer id="app-links">
       <button id="about-open" type="button">About Meteor Replay</button>
       <a href="https://docs.google.com/forms/d/e/1FAIpQLScJy4w6mAa0l6PaVImCqaoQ-bMkpGq8jLT2J0ejBcV2-kYS5g/viewform?usp=pp_url&amp;entry.1559686126=v0.29.0" target="_blank" rel="noopener noreferrer" aria-label="Send feedback (Google Form, opens in a new tab)"><span>Send feedback</span> <span aria-hidden="true">↗</span></a>
     </footer>
   </section>
 </main>
+<dialog id="install-guide" aria-labelledby="install-title">
+  <div class="install-head">
+    <img src="apple-touch-icon.png" alt="" width="60" height="60">
+    <strong>Meteor Replay</strong>
+    <button type="button" id="install-close" aria-label="Close Home Screen guide">×</button>
+  </div>
+  <h2 id="install-title">Add to Home Screen</h2>
+  <ol>
+    <li>In Safari, tap <strong>Share</strong> <svg aria-hidden="true" width="16" height="20" viewBox="0 0 16 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7H2v11h12V7h-3M8 12V1M4 5l4-4 4 4"/></svg>. You may need to tap <strong>More (…)</strong> first.</li>
+    <li>Choose <strong>Add to Home Screen</strong>.</li>
+    <li>Turn on <strong>Open as Web App</strong> if shown, then tap <strong>Add</strong>.</li>
+  </ol>
+  <button type="button" id="install-done" autofocus>Got it</button>
+</dialog>
 <dialog id="archive" aria-label="Choose a night" autofocus>
   <div class="archive-line archive-top">
     <div class="archive-switch"><button id="calendar-mode" aria-pressed="true">Calendar</button><button id="featured-mode" aria-pressed="false">Featured nights</button></div>

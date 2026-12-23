@@ -135,7 +135,6 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 #details :is(#mi-more,#mi-orbit) dt { white-space: normal; }
 #details #mi-rows { padding-bottom: 10px; border-bottom: 1px solid var(--sep); margin-bottom: 10px; }
 #details #mi-stats { margin-top: 0; padding-top: 0; border-top: none; }
-#ios-install summary { line-height: 44px; font-size: 15px; color: var(--pink); }
 #details .hint { margin: 0 0 15px; font-size: 13px; color: var(--mut); }
 #mi-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 15px; border-top: 1px solid var(--sep); font-size: 13px; color: var(--mut); }
 .chip { min-height: 0; padding: 5px 12px; border: 1px solid #714448; border-radius: 30px; background: #261d20; color: #ff8b89; font: 500 13px/20px system-ui, sans-serif; }
@@ -447,6 +446,23 @@ body.full:has(#dome.resting:not(.compact-bar)) :is(#dome, #details) * { cursor: 
 #brand svg { min-width: 0; }
 .beta { flex: none; padding: 4px 6px; border: 1px solid #704446; border-radius: 5px;
   color: var(--pink); font: 600 10px/1 system-ui, sans-serif; letter-spacing: .09em; text-transform: uppercase; }
+/* The guide is opt-in and only offered in an iOS browser. */
+#ios-install:not([hidden]), .install-head { display: flex; gap: 12px; align-items: center; }
+#ios-install { padding: 12px; text-align: left; border-radius: 12px; background: #122126; font-size: 15px; }
+#ios-install img, .install-head img { flex: none; border-radius: 23%; outline: 1px solid #ffffff14; }
+#ios-install small { display: block; margin-top: 3px; color: var(--soft); font-size: 13px; font-weight: 400; }
+#ios-install span:last-child { color: var(--pink); font-size: 24px; margin-left: auto; }
+#install-guide { width: min(370px, calc(100vw - 28px)); max-height: 90dvh; overscroll-behavior: contain;
+  background: #0e1c20; color: var(--ink); border: 1px solid #34494e; padding: 20px; border-radius: 18px; }
+#install-guide::backdrop { background: #02080bcc; }
+body:has(#install-guide[open]) { overflow: hidden; }
+#install-close { margin: -8px -10px auto auto; padding: 0; min-width: 44px; font-size: 22px; color: var(--soft); border: 0; }
+#install-title { font: 400 26px/1.2 Georgia, serif; margin: 20px 0 12px; }
+#install-guide ol { padding-left: 22px; margin: 0 0 18px; color: #bfd0ce; font-size: 15px; }
+#install-guide li + li { margin-top: 10px; }
+#install-guide strong { color: var(--ink); font-weight: 600; }
+#install-guide li::marker, #install-guide svg { color: var(--pink); font-weight: 600; vertical-align: middle; }
+#install-done { background: var(--pink); color: #201314; width: 100%; padding: 8px; border: 0; border-radius: 8px; }
 #app-links { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; column-gap: 10px; }
 #app-links a, #app-links button { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
 #app-links a { text-decoration: none; color: var(--pink); gap: 4px; text-underline-offset: 3px; }
