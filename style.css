@@ -113,10 +113,10 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 #mi-when b { color: #ff8b89; font-weight: 600; }
 #mi-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 17px 12px; margin: 21px 0 16px; padding: 17px 0; border-block: 1px solid var(--sep); }
 #mi-stats .tip, #mi-stats .label { display: block; margin: 0 0 3px; padding: 0; min-height: 0; border: 0; background: none;
-  font: 500 13px/20px system-ui, sans-serif; color: var(--mut); text-align: left; cursor: default; }
-#mi-stats .tip { cursor: pointer; }
+  font: 500 13px/20px system-ui, sans-serif; color: var(--mut); text-align: center; cursor: default; }
+#mi-stats .tip { margin-inline: auto; cursor: pointer; }
 #mi-stats .tip[aria-expanded=true], #mi-stats .tip:hover { color: #ff8b89; }
-#mi-stats .num { font-size: 29px; font-weight: 600; line-height: 1.2; letter-spacing: -.03em; white-space: nowrap; }
+#mi-stats .num { text-align: center; font-size: 29px; font-weight: 600; line-height: 1.2; letter-spacing: -.03em; white-space: nowrap; }
 #mi-stats .num span { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--mut); }
 .explain { grid-column: 1 / -1; margin: 0; padding: 12px; border-radius: 7px; background: #142327; font-size: 14px; color: #edf4f1; }
 #details dl { margin: 0 0 14px; }
