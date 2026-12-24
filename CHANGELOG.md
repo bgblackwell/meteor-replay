@@ -2,6 +2,7 @@
 
 One line per published release, newest first. Versions follow RELEASING.md. Before v0.25.0 the numbers were two-part (v0.24 = 0.24.0).
 
+- **0.31.2** (2026-12-24): Beta 2.2.2: Usage analytics gets its own full-width section in About, easier to read and tap on phones
 - **0.31.1** (2026-12-24): Beta 2.2.1: usage stats record only an approximate country code, and About explains how the IP address is used and discarded
 - **0.31.0** (2026-12-24): Beta 2.2: anonymous, cookie-free usage stats with an opt-out in About
 - **0.30.1** (2026-12-24): Beta 2.1.1: meteorreplay.com address, and a link preview with artwork and a description when the site is shared
