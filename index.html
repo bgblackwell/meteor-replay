@@ -207,7 +207,7 @@
     <h2 id="about-title">About Meteor Replay</h2>
     <details hidden>
       <summary>Usage analytics</summary>
-      <p>We use PostHog to understand which nights, showers and controls people explore. A random ID connects activity in this tab. We measure time on screen and use broad device and referral categories. We don’t record your screen or send your chosen location. PostHog receives your IP address when your browser connects.</p>
+      <p>We use PostHog to understand which nights, showers and controls people explore. A random ID connects activity in this tab. We measure time on screen and use broad device and referral categories. We don’t record your screen or send your chosen location. On page loads, PostHog uses your IP address to estimate your country. Only the country code is added to analytics. PostHog discards the IP address before storing events.</p>
       <label><input type="checkbox" id="usage-enabled"> Share usage data on this browser (reloads the page)</label>
     </details>
     <button id="about-close" type="button" aria-label="Close">×</button>
