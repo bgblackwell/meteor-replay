@@ -244,6 +244,14 @@ class Updates(unittest.TestCase):
         finally:
             self.cloud.fail = failing
 
+    def test_file_limit_fits_a_filling_pass(self):
+        with mock.patch.object(r2, "MAX_PUTS", 1):            # the by-hand uploader's own limit does not apply
+            self.assertTrue(self.run_pass()["sent"])
+        cloud = self.new_cloud()
+        with mock.patch.object(global_update, "MAX_PUTS", 1), self.assertRaisesRegex(r2.Failed, "max-puts"):
+            self.run_pass(cloud=cloud)
+        self.assertEqual(cloud.objects, {})
+
     def test_nothing_is_sent_when_a_check_fails(self):
         def refuse():
             raise r2.Failed("no reading")

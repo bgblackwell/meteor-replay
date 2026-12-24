@@ -41,6 +41,7 @@ from update import HOT_HOURS, NEW_DAYS, OFFLINE_ALERT, STALE_ALERT, iso  # noqa:
 
 DAY = timedelta(days=1)
 MONTHS = 3               # older months rebuilt in one pass
+MAX_PUTS = 10_000        # five full months are about 5,100 files; r2.push also checks the free allowance
 ALBUQUERQUE = dict(lat=35.08, lon=-106.65, heightKm=1.6, timeZone="America/Denver", name="Albuquerque, NM")
 
 
@@ -120,7 +121,7 @@ def run(bucket, usage_now, apply=True, allow_drops=False, months=MONTHS, now=Non
             held = {d: why for d, why in seen["held"].items() if d not in result["built"]}
             return dict(after, held=dict(sorted({**held, **todo["held"]}.items())))
 
-        todo = r2.push(bucket, tiles, apply, allow_drops, now=now, log=log, usage_now=usage_now,
+        todo = r2.push(bucket, tiles, apply, allow_drops, MAX_PUTS, now=now, log=log, usage_now=usage_now,
                        known=known, remember=remember)
     result["sent"] = sorted(key.split("/")[1] for key in todo["indexes"])
     result["new"] = [d for d in result["sent"] if d not in old["evenings"]]
