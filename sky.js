@@ -19,7 +19,7 @@ for (const type of ["pointerdown", "keydown"])
 
 // ---------- 1. Where you stand ----------
 // Change these numbers and reload. The meteors stay put in space; only your view moves.
-const HERE = { name: "Albuquerque, NM", lat: 35.08, lon: -106.65, heightKm: 1.6, timeZone: NIGHT_ZONE };
+const HERE = previewCity ? NIGHT.observer : { name: "Albuquerque, NM", lat: 35.08, lon: -106.65, heightKm: 1.6, timeZone: NIGHT_ZONE };
 
 const START = Date.parse(NIGHT.start);      // ms; every meteor time counts seconds from here
 const HOUR = 3600;
@@ -766,7 +766,8 @@ const STREAM_NOTES = {
   DZT: "This shower is named for Zeta Tauri, the star at the tip of one of the bull’s horns in Taurus.",
   GCM: "These meteors take their name from Gamma Canis Majoris, a star in the constellation of the Great Dog.",
   JLL: "Despite their January name, the lambda-Leonids can appear as early as late November. Their namesake is a star in Leo.",
-  MVE: "From Albuquerque, the mu-Velids appear to stream from low in the south, toward Vela, the sails.",
+  MVE: previewCity ? "The mu-Velids appear to stream from Vela, the sails." :
+    "From Albuquerque, the mu-Velids appear to stream from low in the south, toward Vela, the sails.",
   OLE: "The omicron-Leonids are a long-lasting stream named for a star in Leo. They overlap the Geminids in December.",
   ORN: "The northern chi-Orionids appear near Orion’s raised club. They move more slowly than the Geminids that share the December sky.",
   ORS: "This slower shower takes its name from the chi stars near Orion’s raised club. It has a northern counterpart.",
@@ -948,7 +949,7 @@ function showerInfoNodes(code) {
   const p = document.createElement("p");
   p.textContent = note;
   const nodes = [h, status, p, dl];
-  if (Object.hasOwn(SHOWER_EXAMPLES, code)) nodes.push(exampleButton(code, SHOWER_EXAMPLES[code]));
+  if (!previewCity && Object.hasOwn(SHOWER_EXAMPLES, code)) nodes.push(exampleButton(code, SHOWER_EXAMPLES[code]));
   return nodes;
 }
 addEventListener("keydown", (e) => {
@@ -1675,7 +1676,7 @@ $("about-close").onclick = () => $("about").close();
 $("about").onclick = (e) => { if (e.target === $("about")) $("about").close(); };  // click outside the box
 $("close").onclick = () => select(null);
 addEventListener("keydown", (e) => {
-  if (e.key !== "Escape" || !selected || !$("menu").hidden || $("about").open || guide.open) return;
+  if (document.getElementById("skyspot")?.open || e.key !== "Escape" || !selected || !$("menu").hidden || $("about").open || guide.open) return;
   const tip = document.querySelector('#mi-stats .tip[aria-expanded="true"]');
   if (tip) { showTipText(null); tip.focus(); }
   else if (!$("mi-shower-info").hidden) { showMeteorShower(false); $("mi-shower").focus(); }

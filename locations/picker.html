@@ -1,0 +1,39 @@
+
+<div class="night" aria-label="Meteor Replay location picker">
+<div class="tools">
+<button class="close" aria-label="Close location picker">×</button>
+<div class="search">
+<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+<input type="search" placeholder="Find a city or town" aria-label="Search cities and towns" autocomplete="off">
+<div class="matches" hidden></div>
+</div>
+<div class="dates">
+<button aria-label="Previous sample night"><svg viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button>
+<label><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg><span></span><select aria-label="Night"></select></label>
+<button aria-label="Next sample night"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button>
+</div>
+</div>
+<div class="body">
+<div class="atlas">
+<div class="plot">
+<canvas aria-label="Meteor coverage map. Select a city or a point on the map."></canvas>
+<output hidden></output>
+<nav aria-label="Map controls">
+<button aria-label="World view"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M3 12h18"/></svg></button>
+<button aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+<button aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+</nav>
+</div>
+<div class="legend">
+<div class="caption">Recorded meteors <button class="about" aria-label="Map data and credits" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button></div>
+<div class="scale"><div class="bar"></div><div class="ticks"></div></div>
+<div class="credits" hidden>City counts use the selected city’s coordinates. Elsewhere, estimates use the nearest point on a 1° grid. This sample covers 60° south to 60° north.<br><br>Global Meteor Network trajectories, CC BY 4.0. Boundaries from Natural Earth 1:110m and US Census 2017.</div>
+</div>
+</div>
+<div class="panel">
+<div class="place" aria-live="polite"><h2></h2><div class="region"></div><div class="coords"></div><div class="stat"><strong></strong><span></span></div></div>
+<button class="watch"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4a1.2 1.2 0 0 1 1.8-1l13 8a1.2 1.2 0 0 1 0 2l-13 8A1.2 1.2 0 0 1 6 20Z"/></svg><span>Watch this night</span></button>
+<div class="message" role="status"></div><div class="alternatives"><h3></h3><div class="options"></div></div>
+</div>
+</div>
+</div>

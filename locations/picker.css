@@ -1,0 +1,105 @@
+
+#skyspot .night{--coral:#ff8c89;--line:#2b3d42;--ink:#edf4f1;--mut:#adbfbe;color-scheme:dark;color:var(--ink);background:#0c1619;font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;margin:auto;container-type:inline-size;border-radius:18px;overflow:hidden;text-align:left}
+#skyspot .night *{min-width:0;box-sizing:border-box}
+#skyspot .night [hidden]{display:none!important}
+#skyspot :where(.night) :where(button,input,select){appearance:none;color:inherit;background:none;border:none;font:inherit;padding:0;letter-spacing:normal;border-radius:0}
+#skyspot .night button,#skyspot .night select{cursor:pointer;touch-action:manipulation}
+#skyspot .night button{display:flex;align-items:center;justify-content:center;min-height:44px}
+#skyspot .night button:disabled{opacity:.38;cursor:default}
+#skyspot .night svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;pointer-events:none}
+#skyspot .tools,#skyspot .body{display:grid;grid-template-columns:minmax(0,1fr) clamp(265px,32cqw,325px);gap:22px}
+#skyspot .tools{padding:20px 22px 16px}
+#skyspot .search,#skyspot .dates{display:flex;align-items:center;background:#142327;position:relative;box-shadow:inset 0 0 0 1px #34484e;border-radius:11px}
+#skyspot .search>svg{margin:0 11px 0 14px;color:#b3c5c6}
+#skyspot .search input{height:46px;width:100%;font-size:16px;padding-right:12px}
+#skyspot .search input::placeholder{color:var(--mut);opacity:1}
+#skyspot .dates label{display:flex;align-items:center;justify-content:center;gap:9px;position:relative;flex:1;font-weight:600;min-height:44px}
+#skyspot .dates label svg{color:var(--mut);width:17px}
+#skyspot .dates select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
+#skyspot .dates label:focus-within{outline:2px solid var(--ink)}
+#skyspot .dates button{width:45px;color:#c5d4d4}
+#skyspot .body{padding:0 22px 20px}
+#skyspot .atlas{display:flex;flex-direction:column;background:#111e22;border-radius:13px;overflow:hidden;position:relative}
+#skyspot .plot{position:relative;min-height:385px;flex:1;background:#081319}
+#skyspot canvas{display:block;width:100%;height:100%;position:absolute;inset:0;touch-action:none;cursor:crosshair}
+#skyspot nav{display:flex;position:absolute;bottom:12px;right:12px;background:#0c171cf5;border:1px solid #ffffff40;border-radius:11px;box-shadow:0 2px 8px #01091430}
+#skyspot nav button{width:44px;position:relative}
+#skyspot nav button+button:before{content:"";position:absolute;left:0;width:1px;height:20px;background:#395057}
+#skyspot .legend{padding:9px 16px 11px;position:relative;border-top:1px solid var(--line)}
+#skyspot .caption{font-size:13px;display:flex;align-items:center;font-weight:550;gap:6px;margin-bottom:8px}
+#skyspot .about{width:44px;margin:-13px -12px;color:var(--mut)}
+#skyspot .about svg{width:17px;height:17px}
+#skyspot .bar{height:7px;border-radius:6px}
+#skyspot .ticks{display:flex;justify-content:space-between;color:#becdce;margin-top:5px;font-size:11px;font-variant-numeric:tabular-nums}
+#skyspot .credits,#skyspot .matches{position:absolute;background:#16272c;border:1px solid #374e55;border-radius:12px;box-shadow:0 10px 26px #0006;z-index:5}
+#skyspot .credits{bottom:100%;left:8px;max-width:min(340px,95%);padding:14px;color:#ccdbdc;font-size:13px}
+#skyspot output{position:absolute;pointer-events:none;background:#0b1519;color:#fff;font-size:12px;font-weight:600;padding:5px 9px;border-radius:7px}
+#skyspot .panel{padding:7px 0 0;display:flex;flex-direction:column}
+#skyspot h2,#skyspot h3{margin:0;letter-spacing:normal;text-transform:none;color:var(--ink)}
+#skyspot h2{font:400 36px/1.08 Georgia,serif;letter-spacing:-.025em;text-wrap:balance;overflow-wrap:anywhere}
+#skyspot h2.long{font-size:28px}
+#skyspot h2.remote{font:500 23px/1.3 system-ui}
+#skyspot .region{margin-top:7px;color:#d0dcda;font-size:16px}
+#skyspot .coords{font-size:13px;color:var(--mut);margin-top:3px;font-variant-numeric:tabular-nums}
+#skyspot .stat{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;margin:25px 0 16px;color:#d3dedd;font-size:15px}
+#skyspot .stat strong{font-weight:650;font-size:32px;letter-spacing:-.03em;color:var(--coral);line-height:1.15;font-variant-numeric:tabular-nums}
+#skyspot .watch{background:var(--coral);border-radius:10px;color:#211213;font-size:16px;font-weight:680;gap:8px;min-height:48px;width:100%}
+#skyspot .watch svg{width:17px}
+#skyspot .alternatives{margin-top:24px;border-top:1px solid var(--line);padding-top:19px}
+#skyspot h3{font:600 15px/1.4 system-ui;margin-bottom:7px}
+#skyspot .options button,#skyspot .matches button{width:100%;gap:10px;text-align:left;min-height:48px;font-size:15px}
+#skyspot .options button+button,#skyspot .matches button+button{border-top:1px solid #233439}
+#skyspot .night button .label{flex:1;overflow-wrap:anywhere;line-height:1.28}
+#skyspot .night button b{font-weight:580;white-space:nowrap;font-variant-numeric:tabular-nums}
+#skyspot .options svg,#skyspot .matches svg{width:16px;color:var(--coral);stroke-width:2.4}
+#skyspot .matches{top:calc(100% + 6px);left:0;width:100%;padding:5px 14px}
+#skyspot .matches button{padding:10px 0}
+#skyspot .matches small{display:block;color:var(--mut);font-size:12px;margin-top:3px}
+#skyspot .matches:empty:before{content:"No matching cities in this sample";display:block;padding:10px 0;color:var(--mut)}
+@media(hover:hover){#skyspot .night button:not(:disabled):hover{color:var(--coral)}#skyspot .night .watch:hover{filter:brightness(1.07);color:#241212}}
+@container(max-width:690px){
+#skyspot .tools,#skyspot .body{display:flex;flex-direction:column;gap:8px}
+#skyspot .tools{padding:14px 14px 12px}
+#skyspot .body{padding:0;gap:0}
+#skyspot .atlas{border-radius:0}
+#skyspot .plot{min-height:clamp(204px,58cqw,296px)}
+#skyspot .legend{padding:8px 16px 9px}
+#skyspot .caption{margin:0 0 6px;font-size:12px}
+#skyspot nav{bottom:8px;right:8px}
+#skyspot .panel{padding:17px 17px 10px}
+#skyspot h2{font-size:31px}
+#skyspot h2.long{font-size:26px}
+#skyspot .region{font-size:15px;margin-top:4px}
+#skyspot .stat{margin:13px 0 12px}
+#skyspot .stat strong{font-size:27px}
+#skyspot .alternatives{margin-top:17px;padding-top:14px}
+#skyspot .options button{min-height:44px}
+#skyspot .dates label{font-size:15px}
+#skyspot .watch{min-height:46px}
+}
+
+#skyspot { width:min(1030px, 98vw); max-width:none; max-height:95dvh; padding:0; border:0; border-radius:18px; background:var(--bg); color:var(--ink); overscroll-behavior:contain; }
+#skyspot::backdrop { background:#03090cb8 }
+body:has(#skyspot[open]) { overflow:hidden }
+#skyspot .tools { position:relative; padding-right:64px; }
+#skyspot .close { position:absolute; right:10px; top:19px; width:44px; font-size:26px; color:var(--mut); }
+#skyspot .message:not(:empty) { padding-top:12px; color:var(--mut); }
+#skyspot button:hover { background-color:#23373c }
+#skyspot button.watch:hover { background-color:var(--coral) }
+#skyspot .night input { background:transparent; }
+@container(max-width:690px){
+ #skyspot .tools { padding-right:14px }
+ #skyspot .search { margin-right:46px }
+ #skyspot .close { top:14px;right:7px }
+}
+button#place { display:inline-flex; align-items:center; gap:8px; background:transparent; color:var(--ink); padding:0; border:0; min-height:44px; text-align:left; overflow-wrap:anywhere; max-width:100%; }
+button#place::after { content:""; width:7px; height:7px; border:solid var(--pink); border-width:0 2px 2px 0; transform:rotate(45deg); flex:none; margin:0 4px 4px 0 }
+@media(max-height:500px) and (min-width:710px) {
+  #skyspot .tools { padding-block:10px }
+  #skyspot .close { top:10px }
+  #skyspot .plot { min-height:185px }
+  #skyspot .atlas { align-self:start; height:max(265px,calc(95dvh - 82px)) }
+  #skyspot .panel { padding-top:0 }
+  #skyspot .stat { margin:12px 0 }
+  #skyspot .alternatives { margin-top:14px; padding-top:10px }
+}

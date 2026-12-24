@@ -1,8 +1,68 @@
-// One document per observing night. Always use Albuquerque's evening date.
+// The public archive uses Albuquerque evenings. The location pilot stays on loopback.
+const locationPreview = ["localhost", "127.0.0.1"].includes(location.hostname) &&
+  new URLSearchParams(location.search).get("locations") === "1";
+const previewCity = locationPreview && new URLSearchParams(location.search).get("city") || null;
+async function loadPreviewCity(key) {
+  if (!/^[1-9]\d{0,2}$/.test(previewCity)) throw Error("Unknown preview city");
+  const response = await fetch(`/__pilot/${previewCity}/${key}`);
+  if (!response.ok) throw Error("Location unavailable");
+  const data = await response.json();
+  const site = data.observer;
+  if (!site || typeof site.name !== "string" || !site.name.trim() ||
+      !Number.isFinite(site.lat) || Math.abs(site.lat) > 60 ||
+      !Number.isFinite(site.lon) || Math.abs(site.lon) > 180 ||
+      !Number.isFinite(site.heightKm) || typeof site.timeZone !== "string" || !site.timeZone)
+    throw Error("Bad observer");
+  return data;
+}
+
+function enableLocations(key) {
+  const dialog = document.createElement("dialog");
+  dialog.id = "skyspot";
+  dialog.setAttribute("aria-label", "Choose a location");
+  document.body.append(dialog);
+  const place = document.getElementById("place");
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.id = "place";
+  trigger.setAttribute("aria-haspopup", "dialog");
+  trigger.setAttribute("aria-controls", dialog.id);
+  trigger.textContent = NIGHT.observer?.name || place.textContent;
+  place.replaceWith(trigger);
+  const css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = "locations/picker.css";
+  document.head.append(css);
+  let open, loading = false;
+  async function show() {
+    if (loading) return;
+    loading = true;
+    try {
+      open ??= await (await import("./locations/picker.js")).mount(dialog, key, Number(previewCity));
+      open();
+    } catch (err) {
+      console.error(err);
+      dialog.textContent = "Couldn’t load the map. ";
+      const close = document.createElement("button");
+      close.textContent = "Close";
+      close.onclick = () => dialog.close();
+      dialog.append(close);
+      dialog.showModal();
+    } finally { loading = false; }
+  }
+  trigger.onclick = show;
+  // The existing calendar indexes and featured picks are Albuquerque-only.
+  if (previewCity) {
+    const date = document.getElementById("choose-night");
+    date.setAttribute("aria-controls", dialog.id);
+    date.onclick = show;
+  }
+}
+
 let NIGHT, NIGHT_PEAKS;
 // Night files change with each release. Reuse this script's ?v= so browsers fetch fresh data.
 const DATA_VERSION = new URL(document.currentScript.src).searchParams.get("v") || "";
-const NIGHT_ZONE = "America/Denver";
+let NIGHT_ZONE = "America/Denver";
 function validNightKey(key) {
   if (typeof key !== "string" || !/^\d{4}-\d\d-\d\d$/.test(key)) return false;
   const date = new Date(key + "T00:00:00Z");
@@ -16,7 +76,7 @@ function validateNight(data, key) {
   const localHour = new Intl.DateTimeFormat("en-US", { timeZone: NIGHT_ZONE, hourCycle: "h23",
     hour: "2-digit", minute: "2-digit", second: "2-digit" });
   if (data.date !== key || typeof start !== "string" || !Number.isFinite(noon) ||
-      new Date(noon).toISOString().slice(0, 10) !== key || localHour.format(noon) !== "12:00:00" ||
+      new Intl.DateTimeFormat("sv-SE", {timeZone: NIGHT_ZONE}).format(noon) !== key || localHour.format(noon) !== "12:00:00" ||
       !Number.isInteger(dusk) || !Number.isInteger(dawn) || dusk % 60 || dawn % 60 ||
       dusk <= 0 || dusk >= 36000 || dawn <= 36000 || dawn > 25 * 3600 ||
       !showers || Array.isArray(showers) || typeof showers !== "object" ||
@@ -73,15 +133,18 @@ function validateNight(data, key) {
     const yearIndex = await read(year);
     checkIndex(yearIndex, year);
     const nights = yearIndex.nights;
-    if (!Object.hasOwn(nights, key)) {
+    if (!previewCity && !Object.hasOwn(nights, key)) {
       const newest = years[years.length - 1] === year && Object.keys(nights).sort().pop();
       return fail(newest && key > newest ? "Recordings not yet available for " + key + "." : unavailable);
     }
-    const data = await read(key);
+    if (previewCity) status.textContent = "Preparing this sky…";
+    const data = previewCity ? await loadPreviewCity(key) : await read(key);
+    if (previewCity) NIGHT_ZONE = data.observer.timeZone;
     validateNight(data, key);
     NIGHT = data;
-    NIGHT_PEAKS = yearIndex.peaks;
-    setupCalendar(years, yearIndex, read);
+    NIGHT_PEAKS = previewCity ? {} : yearIndex.peaks;
+    if (!previewCity) setupCalendar(years, yearIndex, read);
+    if (locationPreview) enableLocations(key);
     const viewer = document.createElement("script");
     viewer.src = document.getElementById("viewer-source").dataset.src;
     viewer.onerror = () => fail(error);
