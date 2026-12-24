@@ -4,7 +4,7 @@ This file is for a tester who has never seen the app. It says where the app is, 
 
 ## Where it is
 
-- Live site: https://bgblackwell.github.io/meteor-replay/
+- Live site: https://meteorreplay.com/
 - Code (public, read-only for testers): https://github.com/bgblackwell/meteor-replay
 - No accounts, passwords or keys are needed. Everything is public and runs in the browser.
 - Send feedback (bottom of the page) opens a Google Form with the app version filled in. No sign-in is needed.

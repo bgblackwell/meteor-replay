@@ -15,7 +15,7 @@ import sys
 import time
 from urllib.request import Request, urlopen
 
-SITE = "https://bgblackwell.github.io/meteor-replay/"
+SITE = "https://meteorreplay.com/"
 REPO = "bgblackwell/meteor-replay"
 
 
