@@ -32,6 +32,12 @@ FAR = [("Sydney", -33.9, 151.2, 14), ("London", 51.5, -0.1, 24), ("Suva", -18.1,
 OLD = date(2026, 10, 30)
 
 
+
+# These scenarios were timed around a 24-hour settling period. Pin it so they keep
+# testing the same edges; the jobs themselves use trim.SETTLE, shared with the site.
+_settle = mock.patch.object(trim, "SETTLE", timedelta(hours=24))
+setUpModule, tearDownModule = _settle.start, _settle.stop
+
 class Updates(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())

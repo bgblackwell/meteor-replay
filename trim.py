@@ -508,7 +508,7 @@ def evenings(year, now):
 
 # GMN keeps solving trajectories for a while after each night. Wait this long
 # after sunrise before a night counts as complete.
-SETTLE = timedelta(hours=24)
+SETTLE = timedelta(hours=8)
 
 
 def write_indexes(folder):

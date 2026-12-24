@@ -55,6 +55,12 @@ def summary(folder, month, generated, lines):
     return path
 
 
+
+# These scenarios were timed around a 24-hour settling period. Pin it so they keep
+# testing the same edges; the jobs themselves use trim.SETTLE, shared with the site.
+_settle = mock.patch.object(trim, "SETTLE", timedelta(hours=24))
+setUpModule, tearDownModule = _settle.start, _settle.stop
+
 class GlobalNights(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
