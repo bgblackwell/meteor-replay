@@ -77,7 +77,7 @@ Code, in `pipeline/`:
 
 How a pass decides what to do:
 
-- **New nights:** every evening at least 24 hours past sunrise (trim.py `SETTLE`) with no night file yet, up to 16 days back, is built from the one or two GMN daily files that cover it (1–13 MB each). A night that can't be built yet is reported as pending and tried again every pass, whether or not GMN's files changed.
+- **New nights:** every evening at least 8 hours past sunrise (trim.py `SETTLE`; measured Dec 2026: nights stopped changing 7–10 hours after sunrise) with no night file yet, up to 16 days back, is built from the one or two GMN daily files that cover it (1–13 MB each). A night that can't be built yet is reported as pending and tried again every pass, whether or not GMN's files changed.
 - **Revisions to recent nights:** GMN rewrites its current monthly file (about 100 MB) and the last two weeks of daily files every hour. The two newest months are downloaded and every evening in them rebuilt at most every 6 hours (`HOT_HOURS` in update.py; set it to 1 to recheck every pass).
 - **Revisions to older months:** any other monthly file whose ETag changes (GMN reprocessing its archive) is downloaded and its evenings rebuilt on the next pass.
 - **GMN timing (measured 2026-12-23):** the current month's file and the daily files for the last 14 days were regenerated every hour, the daily files around :37–:47 UTC and the monthly file around :57–:00. The previous month gets a final update about two weeks into the new month. Older months change only when GMN reprocesses (most of 2025–2026 on 2026-10-28; 2018–2019 last in 2023). GMN answers HTTP 429 to rapid requests, so the code makes at most one request a second with a User-Agent naming this repository.

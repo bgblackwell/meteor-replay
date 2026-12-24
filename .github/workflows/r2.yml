@@ -1,0 +1,89 @@
+# Cloudflare R2: usage watch every 6 hours, and the four-night upload when started by hand.
+# Needs repository secrets R2_ACCOUNT_ID and R2_ANALYTICS_TOKEN (usage), R2_ACCESS_KEY_ID and
+# R2_SECRET_ACCESS_KEY (upload), and variables R2_BUCKET, R2_PUBLIC_URL and R2_BILLING_DAY.
+# See pipeline/r2.py and pipeline/r2_usage.py. The website never depends on this workflow. If usage cannot be read
+# the run fails, and GitHub emails Ben.
+name: R2
+
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: usage reads usage; test-alert opens a test issue; plan shows what would be sent; push sends it
+        type: choice
+        options: [usage, test-alert, plan, push]
+        default: usage
+      evenings:
+        description: Evenings to build
+        default: 2026-08-12 2026-12-12 2026-12-13 2026-12-14
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r2
+  cancel-in-progress: false
+
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the alert
+        if: inputs.mode == 'test-alert'
+        run: python3 -B pipeline/r2_usage.py --test-alert
+      - name: Usage this billing period
+        if: inputs.mode != 'test-alert'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ANALYTICS_TOKEN: ${{ secrets.R2_ANALYTICS_TOKEN }}
+          R2_BILLING_DAY: ${{ vars.R2_BILLING_DAY }}
+        run: python3 -B pipeline/r2_usage.py --alert
+
+  upload:
+    needs: usage        # no reading, no upload
+    if: inputs.mode == 'plan' || inputs.mode == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Tests
+        run: |
+          python3 -B -m unittest pipeline/test_global.py
+          python3 -B -m unittest pipeline/test_r2.py
+      - name: Build tiles from GMN's monthly files
+        env:
+          EVENINGS: ${{ inputs.evenings }}
+        run: |
+          read -ra evenings <<< "$EVENINGS"
+          python3 -B pipeline/global_tiles.py --cache "$RUNNER_TEMP/gmn" --output "$RUNNER_TEMP/tiles" "${evenings[@]}"
+      - name: Plan or push
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ANALYTICS_TOKEN: ${{ secrets.R2_ANALYTICS_TOKEN }}
+          R2_BILLING_DAY: ${{ vars.R2_BILLING_DAY }}
+          MODE: ${{ inputs.mode }}
+        run: python3 -B pipeline/r2.py "$MODE" "$RUNNER_TEMP/tiles"
+      - name: Test the public address
+        if: inputs.mode == 'push'
+        env:
+          ADDRESS: ${{ vars.R2_PUBLIC_URL }}
+        run: |
+          case "$ADDRESS" in *.r2.dev*) cached="" ;; *) cached="--cached" ;; esac
+          python3 -B pipeline/r2.py check "$ADDRESS" $cached

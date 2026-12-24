@@ -7,6 +7,7 @@ Nov and Dec 2026), daily files for the last 30 days, and the IAU shower list. Ea
 test changes those files and runs passes of pipeline/update.py with a fixed clock.
 """
 from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 import http.server
 import json
 import os
@@ -52,7 +53,7 @@ class FakeGMN:
     """GMN's two directories, served from a folder, with ETags like nginx's."""
 
     def __init__(self, root):
-        self.root, self.down, self.clock = Path(root), False, 1_700_000_000
+        self.root, self.down, self.cut, self.clock = Path(root), False, None, 1_700_000_000
         (self.root / "monthly").mkdir(parents=True)
         (self.root / "daily").mkdir()
         (self.root / "catalog.txt").write_text(CATALOG)
@@ -71,6 +72,12 @@ class FakeGMN:
                     return None
                 return super().send_head()
 
+            def copyfile(self, source, outputfile):
+                if fake.cut and self.path.endswith(fake.cut):
+                    outputfile.write(source.read(20))
+                else:
+                    super().copyfile(source, outputfile)
+
             def end_headers(self):
                 path = Path(self.translate_path(self.path))
                 if path.is_file():
@@ -88,7 +95,7 @@ class FakeGMN:
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
-                self.wfile.write(body)
+                self.wfile.write(body[:len(body) // 2] if fake.cut == "listing" else body)
                 return None
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
@@ -272,6 +279,29 @@ class Pipeline(unittest.TestCase):
         self.assertNotIn("offline", r["alerts"])
         self.assertIsNone(json.loads(self.manifest.read_text())["offline_since"])
 
+    def test_connection_cut_partway_counts_as_offline(self):
+        self.bootstrap()
+        self.add(datetime(2026, 10, 10).date(), 2, prefix="late")
+        self.gmn.publish(self.rows, NOW + timedelta(minutes=30))
+        before, trim_time = self.snapshot(), trim.time
+        trim.time = gmn.time
+        try:
+            for cut in ("listing", "catalog.txt", "_202610.txt"):
+                with self.subTest(cut=cut):
+                    self.gmn.cut = cut
+                    self.assertIn("offline", self.run_pass(NOW + timedelta(hours=1)))
+                    self.assertEqual(self.snapshot(), before)
+        finally:
+            trim.time = trim_time
+        self.gmn.cut = None
+        self.assertEqual(self.run_pass(NOW + timedelta(hours=2))["revised"], ["2026-10-10"])
+
+    def test_retry_after_number_date_or_nonsense(self):
+        later = format_datetime(datetime.now(UTC) + timedelta(seconds=90), usegmt=True)
+        self.assertEqual(gmn.retry_after("20"), 20)
+        self.assertTrue(80 <= gmn.retry_after(later) <= 90)
+        self.assertEqual([gmn.retry_after(v) for v in (None, "soon", "9999", "0", "-5")], [60, 60, 300, 1, 1])
+
     def test_stale_archive_alert(self):
         self.bootstrap()
         self.assertEqual(self.run_pass(NOW + timedelta(hours=2))["alerts"], {})
@@ -363,6 +393,9 @@ class Alerts(unittest.TestCase):
         opened, closed = alerts.sync({"held": {}, "alerts": {"stale": "Old"}}, run=run, log=lambda *a: None)
         self.assertEqual((opened, closed), (["Data alert: archive stale"], ["Data held: 2026-11-20"]))
         self.assertIn(("issue", "close", "7", "--comment", "Resolved on the latest Data pass."), done)
+        created = next(args for args in done if args[1] == "create")     # without these GitHub sends no email
+        self.assertEqual(created[created.index("--assignee") + 1], "bgblackwell")
+        self.assertTrue(created[created.index("--body") + 1].startswith("@bgblackwell Old"))
         opened, closed = alerts.sync({"held": {"2026-11-20": "x"}, "alerts": {}}, run=run, log=lambda *a: None)
         self.assertEqual((opened, closed), ([], []))
 

@@ -2,6 +2,7 @@
 
 One line per published release, newest first. Versions follow RELEASING.md. Before v0.25.0 the numbers were two-part (v0.24 = 0.24.0).
 
+- **0.31.5** (2026-12-24): Shower cards keep their activity dates from 2027 on, now including the Quadrantids and other major showers
 - **0.31.4** (2026-12-24): Beta 2.2.4: one-sentence Usage analytics note in About
 - **0.31.3** (2026-12-24): Beta 2.2.3: shorter, clearer Usage analytics explanation in About
 - **0.31.2** (2026-12-24): Beta 2.2.2: Usage analytics gets its own full-width section in About, easier to read and tap on phones
