@@ -559,7 +559,10 @@ function setupCalendar(years, initialIndex, read) {
     if (dialog.parentElement.id === "skyspot") {
       const picker = dialog.parentElement;
       picker.style.height = "";
-      picker.querySelector(".night").hidden = false;
+      const panel = picker.querySelector(".night");
+      panel.hidden = false;
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+        panel.animate([{opacity:0.5,transform:"translateY(-5px)"},{opacity:1,transform:"none"}],{duration:170});
       el("archive-close").textContent = "×";
       el("archive-close").setAttribute("aria-label","Close calendar");
       document.body.append(dialog);
@@ -595,7 +598,7 @@ function setupCalendar(years, initialIndex, read) {
     featured = false;
     render();
     const picker = el("skyspot");
-    if (picker?.open && new URLSearchParams(location.search).get("calendar")==="inline") {
+    if (picker?.open && new URLSearchParams(location.search).get("calendar")!=="dialog") {
       picker.style.height = picker.offsetHeight+"px";
       el("archive-close").textContent = "‹";
       el("archive-close").setAttribute("aria-label","Back to map");

@@ -86,7 +86,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     exact = null,
     marks = [],
     dots = [],
-    w, h, s, sy, pt, north = 60, arr = new Uint16Array(43560), rendered = -1;
+    w, h, s, sy, pt, north = 60, south = -60, arr = new Uint16Array(43560), rendered = -1;
   if (day < 0) day = dates.indexOf('2026-12-13');
   const style = {
       accent: '#ff8b89',
@@ -150,7 +150,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
 
     c.globalAlpha = 1;
     for (const pole of [1,-1]) {
-      const edge = Y(pole>0 ? north+.5 : -60.5);
+      const edge = Y(pole>0 ? north+.5 : south-.5);
       if ((pole>0 && edge<0) || (pole<0 && edge>h)) continue;
       c.save();
       c.beginPath();
@@ -364,8 +364,14 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     q('.coords').hidden = false;
     q('.coords').textContent = coords(a, b);
     const stat = q('.stat span'), total = q('.stat strong'), panel = q('.options');
-    panel.replaceChildren();
-    q('h3').textContent = '';
+    panel.inert = true;
+    panel.setAttribute('aria-busy','true');
+    function clearOptions() {
+      panel.replaceChildren();
+      panel.inert = false;
+      panel.setAttribute('aria-busy','false');
+      q('h3').textContent = '';
+    }
     total.hidden = true;
     watch.disabled = true;
     watch.hidden = false;
@@ -374,20 +380,23 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     clearTimeout(delay);
     delay = setTimeout(()=>{stat.textContent='Checking this night…';},300);
     function explainEdge() {
-      q('.message').textContent = a>north || a< -60 ? 'Outside the coverage grid. Counts here use the replay.' : '';
+      q('.message').textContent = a>north || a<south ? 'Outside the coverage grid. Counts here use the replay.' : '';
     }
     explainEdge();
     map();
     let suggested = false;
     function rank() {
       if (suggested) return;
+      clearOptions();
       const ranked = [...leaders.values()].filter(i => i!==id && estimate(i)).sort((a,b)=>estimate(b)-estimate(a));
       if (ranked.length) q('h3').textContent = 'Top cities this night';
       for (const i of ranked.slice(0,3)) option(panel,cities[i][0],estimate(i),()=>choose(i));
     }
     timer = setTimeout(() => {
       if (gridDay === day) rank();
-      else coverage(key,signal).then(({counts,north:top,rows}) => {
+      else coverage(key,signal).then(({counts,north:top,south:bottom,rows,columns,step,west}) => {
+        if (columns!==360 || step!==1 || west!==-180) throw Error("Unsupported grid");
+        south=bottom;
         if (signal.aborted) return;
         if (gridDay>=0 && north===top && !reduce.matches) {
           previous.getContext('2d').drawImage(raster,0,0);
@@ -408,6 +417,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
       }).catch(() => {
         if (!signal.aborted) {
           cv.setAttribute('aria-busy','false');
+          if (!suggested) clearOptions();
           arr.fill(0); gridDay = rendered = -1; fadeStart = -Infinity; map();
           q('.message').textContent = 'Coverage map unavailable for this night';
         }
@@ -422,7 +432,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
           const better = history.picks.filter(p=>!p.fire && p.date!==key && p.count>=Math.max(10,3*n));
           if (!better.length) return;
           suggested = true;
-          panel.replaceChildren();
+          clearOptions();
           q('h3').textContent = 'Busier nights here';
           for (const pick of better.slice(0,3)) {
             const j = dates.indexOf(pick.date);
@@ -442,7 +452,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
         clearTimeout(delay);
         stat.textContent = ({
           NOT_SETTLED:'Recordings are still being processed',
-          NOT_BUILT:'This night is unavailable here',
+          NOT_BUILT:day>=dates.length-3 ? 'Recordings are still being processed' : 'This night is unavailable here',
           NO_SUNSET:'No sunset-to-sunrise replay here'
         })[e.code] || 'Couldn’t load this night. Try again.';
       });
@@ -504,10 +514,13 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     if (!q('.search').contains(e.target)) res.hidden = true;
     if (!q('.legend').contains(e.target)) showInfo(false)
   });
-  sel.onclick = () => calendar(dates[day], Promise.all([localHistory(pt), peakCalendar(cities[id] || pt)]), pt[0], pt[3], key => {
+  sel.onclick = () => {
+    stop();
+    calendar(dates[day], Promise.all([localHistory(pt), peakCalendar(cities[id] || pt)]), pt[0], pt[3], key => {
     day = dates.indexOf(key);
     render();
-  });
+    });
+  };
   prev.onclick = () => {
     day--;
     render()
@@ -620,7 +633,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     if (!pointers.size && e.pointerType === 'mouse') {
       let a = Math.round(lat - (e.offsetY - h / 2) / sy),
         b = wrap(Math.round(lng + (e.offsetX - w / 2) / s));
-      if (a >= -60 && a <= north) {
+      if (a >= south && a <= north) {
         let hit = dots.find(p => Math.hypot(e.offsetX - p.x, e.offsetY - p.y) < 9);
         tip.textContent = hit ? short(hit.i) + ' · ' + fmt(hit.v) + ' on grid' : fmt(arr[(north - a) * 360 + b + 180]) +
           ' on grid';

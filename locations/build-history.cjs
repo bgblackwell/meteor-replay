@@ -7,8 +7,11 @@ const grids = [];
 for (const date of dates) {
   const dir = path.join(source,date);
   const index = JSON.parse(z.gunzipSync(fs.readFileSync(path.join(dir,'index.json.gz'))));
-  if (!index.coverage || index.edge || !(Date.parse(date)+172800000 <= Date.parse(index.through))) continue;
-  const data = z.gunzipSync(fs.readFileSync(path.join(dir,'coverage.'+index.coverage+'.gz')));
+  if ((!index.grid && !index.coverage) || index.edge || !(Date.parse(date)+172800000 <= Date.parse(index.through))) continue;
+  const data = z.gunzipSync(fs.readFileSync(path.join(dir,(index.grid?'grid.'+index.grid.hash:'coverage.'+index.coverage)+'.gz')));
+  const g=index.grid;
+  if (g && (g.south!==-60 || g.west!==-180 || g.step!==1 || g.columns!==360 ||
+      g.rows!==g.north+61 || data.length!==g.rows*1080)) throw Error(date);
   if (![121,126].includes(data.length/1080)) throw Error(date);
   grids.push({date,data,cells:data.length/3});
 }

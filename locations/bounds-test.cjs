@@ -6,7 +6,8 @@ require('../global-night.js');
 for (const north of [60,65]) test('coverage through '+north+'°N',async t=>{
   const date='2026-12-13', cells=(north+61)*360;
   const index={format:2,evening:date,tiles:{},showers:{},coverage:'demo',through:'2026-12-16'};
-  if (north===65) index.coverageNorth=north;
+  const gridMeta={north,south:-60,west:-180,east:179,step:1,rows:north+61,columns:360,hash:'new'};
+  if (north===65) index.grid=gridMeta;
   const data=Buffer.alloc(3*cells);
   const i=(north-35)*360+73;
   data.writeUInt16LE(5449,2*i);
@@ -18,6 +19,7 @@ for (const north of [60,65]) test('coverage through '+north+'°N',async t=>{
   assert.equal(grid.rows,north+61);
   assert.equal(grid.counts[i],5449);
   assert.equal(grid.fireballs[i],60);
-  index.coverageNorth=north-1;
+  assert.ok(globalThis.fetch.mock.calls[1].arguments[0].endsWith(north===65?'grid.new.gz':'coverage.demo.gz'));
+  index.grid={...gridMeta,north:north-1};
   await assert.rejects(GlobalNight.coverage(date),{code:'UNAVAILABLE'});
 });
