@@ -137,10 +137,16 @@ function validateNight(data, key) {
   if (typeof STARS === "undefined" || typeof CONSTELLATIONS === "undefined")
     return fail("Couldn’t load the star map. Check your connection and refresh the page.");
   async function read(name, signal) {
-    const response = await fetch("nights/" + name + ".json?v=" + encodeURIComponent(DATA_VERSION), {signal});
+    // index.html has already requested the opening files. Each copy can be read once.
+    const early = window.earlyFiles?.[name];
+    if (early) delete window.earlyFiles[name];
+    const response = await (early ?? fetch("nights/" + name + ".json?v=" + encodeURIComponent(DATA_VERSION), {signal}));
     if (!response.ok) throw Error(response.status);
     return response.json();
   }
+  // Another place's night doesn't need the Albuquerque indexes, so start it alongside them.
+  const cityNight = previewCity ? loadPreviewCity(key) : null;
+  cityNight?.catch(() => {});  // reported below, after the date checks
   try {
     const years = await read("years");
     if (!Array.isArray(years) || !years.every(y => typeof y === "string" && /^\d{4}$/.test(y)))
@@ -154,7 +160,7 @@ function validateNight(data, key) {
       return fail(newest && key > newest ? "Recordings not yet available for " + key + "." : unavailable);
     }
     if (previewCity) status.textContent = "Preparing this sky…";
-    const data = previewCity ? await loadPreviewCity(key) :
+    const data = previewCity ? await cityNight :
       globalPilot && globalDates.has(key) ? await loadGlobalNight(key) : await read(key);
     if (previewCity) NIGHT_ZONE = data.observer.timeZone;
     validateNight(data, key);
