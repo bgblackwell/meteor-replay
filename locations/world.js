@@ -3,9 +3,33 @@ import {peakTimes} from './peak-times.js';
 import '../global-night.js';
 import '../place-zones.js';
 const base = 'https://pub-cde2597fb08a4fb391854e77f63a748f.r2.dev/v1/';
-export const dates = [];
-for (let t = Date.parse('2018-12-09'); t <= Date.parse('2026-12-23'); t += 86400000)
-  dates.push(new Date(t).toISOString().slice(0, 10));
+// Every evening offered, oldest first. datesReady() extends it to the newest one published.
+export const dates = ['2018-12-09'];
+const DAY = 86400000, dayKey = t => new Date(t).toISOString().slice(0, 10);
+
+// The archive has no list of its evenings, so look back from today, four at a time.
+async function newestNight() {
+  const today = Date.parse(dayKey(Date.now()));
+  for (let back = 0; back < 28; back += 4) {
+    const near = [0,1,2,3].map(n => dayKey(today - (back + n) * DAY));
+    const found = await Promise.all(near.map(async date => {
+      const {ok, status} = await fetch(base + date + '/index.json.gz', {method:'HEAD', cache:'no-cache'});
+      if (!ok && status !== 404) throw Error('HTTP ' + status);
+      return ok;
+    }));
+    if (found.includes(true)) return near[found.indexOf(true)];
+  }
+  throw Error('No recent evening in the archive');
+}
+let newest;
+export const datesReady = () => newest ??= newestNight().catch(e => {
+  // Offline: the picker still opens, and the next call asks again.
+  console.warn(e);
+  newest = null;
+  return dayKey(Date.now() - 2 * DAY);
+}).then(last => {
+  for (let t = Date.parse(dates.at(-1)) + DAY; t <= Date.parse(last); t += DAY) dates.push(dayKey(t));
+});
 
 async function unpack(file) {
   const response = await fetch(file);

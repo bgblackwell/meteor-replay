@@ -122,13 +122,15 @@ function validateNight(data, key) {
     const years = await read("years");
     if (!Array.isArray(years) || !years.every(y => typeof y === "string" && /^\d{4}$/.test(y)))
       throw Error("Invalid year list");
-    if (!years.includes(year)) return fail(unavailable);
-    const yearIndex = await read(year);
+    // Worldwide nights can start a new year before Albuquerque has one.
+    const listed = years.includes(year);
+    if (!listed && !locationPreview) return fail(unavailable);
+    const yearIndex = listed ? await read(year) : {nights:{}, peaks:{}};
     checkIndex(yearIndex, year);
     const nights = yearIndex.nights;
-    if (locationPreview && !previewCity && world.dates.includes(key) && !Object.hasOwn(nights,key)) {
-      selectedSite = (await world.catalogReady())[0];
-      previewCity = 0;
+    if (locationPreview && !previewCity && !Object.hasOwn(nights,key)) {
+      await world.datesReady();
+      if (world.dates.includes(key)) selectedSite = (await world.catalogReady())[0];
     }
     if (!previewCity && !selectedSite && !Object.hasOwn(nights, key)) {
       const newest = years[years.length - 1] === year && Object.keys(nights).sort().pop();
@@ -179,7 +181,8 @@ function setupCalendar(years, initialIndex, read) {
   const dialog = el("archive"), year = el("choose-year"), month = el("choose-month");
   const grid = el("month-grid"), list = el("night-list"), options = el("date-options");
   const current = NIGHT.date, cache = new Map([[current.slice(0, 4), initialIndex]]);
-  const sorted = [...years].sort();
+  let sorted = [...years].sort();
+  const ownYears = sorted;
   // The first GMN monthly file is December 2018 (GMN_START in trim.py).
   const firstMonth = sorted[0] === "2018" ? "2018-12" : sorted[0] + "-01";
   const months = Array.from({length:12}, (_, i) =>
@@ -548,6 +551,7 @@ function setupCalendar(years, initialIndex, read) {
   }
   el("choose-night").onclick = () => {
     window.replayMetric?.("calendar_opened");
+    sorted = ownYears;
     selectedDate = current; monthKey = current.slice(0,7);
     featured = false; render(); dialog.showModal(); dialog.scrollTop = 0;
   };
@@ -592,6 +596,7 @@ function setupCalendar(years, initialIndex, read) {
     checkedCount = count;
     mapHistory = history;
     mapName = name;
+    sorted = [...new Set([...ownYears, ...world.dates.map(d => d.slice(0,4))])].sort();
     onMapDate = select;
     selectedDate = date;
     monthKey = date.slice(0,7);

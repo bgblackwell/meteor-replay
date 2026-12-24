@@ -6,10 +6,10 @@ async function resource(file, type) {
   if (!response.ok) throw Error(file);
   return response[type]();
 }
-import {dates,catalogReady,coverage,point,load,watch as play} from './world.js';
+import {dates,datesReady,catalogReady,coverage,point,load,watch as play} from './world.js';
 export async function mount(root, current, currentId, currentSite, calendar, countVisible) {
   const [cities,[topo, states],html] = await Promise.all([
-    catalogReady(), resource('boundaries.json','json'), resource('picker.html','text')
+    catalogReady(), resource('boundaries.json','json'), resource('picker.html','text'), datesReady()
   ]);
   currentSite ||= cities[0];
   root.innerHTML = html;
@@ -707,7 +707,8 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     [lat,lng] = exact;
     input.value = '';
     res.hidden = true;
-    day = Math.max(0,dates.indexOf(current));
+    day = dates.indexOf(current);
+    if (day < 0) day = dates.length-1;
     showInfo(false);
     render();
     root.showModal();
