@@ -111,3 +111,21 @@ button#place::after { content:""; width:7px; height:7px; border:solid var(--pink
 }
 
 #skyspot .credits a{color:inherit}
+
+#skyspot .stat{min-height:37px}
+#skyspot .watch:disabled{opacity:.46;cursor:default}
+#skyspot .options{min-height:132px}
+#skyspot .credits{max-height:310px;overflow:auto}
+#skyspot .panel h2{overflow-wrap:anywhere}
+#skyspot canvas[aria-busy=true]{opacity:.68}
+#skyspot canvas{transition:opacity .15s}
+
+#skyspot:has(> #archive[open]){background:#0f1c20;min-height:min(540px,92dvh)}
+#skyspot > #archive[open]{position:static;margin:auto;max-height:none;border:0}
+#skyspot > .night[hidden]{display:none}
+@media(prefers-reduced-motion:no-preference){
+  #skyspot > #archive[open]{animation:calendar-in .2s ease-out}
+  @keyframes calendar-in{from{opacity:0;transform:translateY(8px)}}
+}
+
+#skyspot > #archive .archive-top{flex-direction:row-reverse}

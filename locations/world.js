@@ -7,35 +7,71 @@ export const dates = [];
 for (let t = Date.parse('2018-12-09'); t <= Date.parse('2026-12-23'); t += 86400000)
   dates.push(new Date(t).toISOString().slice(0, 10));
 
-async function catalog() {
-  const [sample, response] = await Promise.all([
-    fetch('locations/sample.json').then(r => r.json()), fetch('places.gz')
-  ]);
+async function unpack(file) {
+  const response = await fetch(file);
+  if (!response.ok) throw Error(file);
   let bytes = await response.arrayBuffer();
   if (new Uint8Array(bytes)[0] === 31)
     bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  const {places, zones} = JSON.parse(new TextDecoder().decode(bytes));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+let regions = [];
+async function catalog() {
+  const [sample, {places,zones}, shapes] = await Promise.all([
+    fetch('locations/sample.json').then(r=>r.json()), unpack('places.gz'),
+    unpack('locations/regions.gz').catch(()=>[])
+  ]);
+  regions = shapes;
   const countries = new Intl.DisplayNames(['en'], {type:'region'});
-  const cities = sample.cities;
-  const original = cities.slice();
-  for (const [name, lat, lon, m, cc, state, zone] of places) {
-    if (original.some(([n,a,b]) =>
-      n === name && Math.abs(a-lat)<.2 && Math.abs(b-lon)<.2)) continue;
-    cities.push([name, lat, lon, m/1000, [state, countries.of(cc)].filter(Boolean).join(', '), zones[zone]]);
+  const cities = sample.cities, original = new Map(cities.map(c=>[c[0],c]));
+  const labels = new Map();
+  for (const [name,lat,lon,m,cc,state,zone] of places) {
+    const old = original.get(name);
+    if (old && Math.abs(old[1]-lat)<.2 && Math.abs(old[2]-lon)<.2) continue;
+    const key = cc+state;
+    if (!labels.has(key)) labels.set(key,[state,countries.of(cc)].filter(Boolean).join(', '));
+    cities.push([name,lat,lon,m/1000,labels.get(key),zones[zone]]);
   }
   return cities;
 }
 let records, boundaries;
 export const catalogReady = () => records ??= catalog().catch(e => { records = null; throw e; });
-export function point(lat, lon, cities) {
-  let best = .28, near;
-  const scale = Math.cos(lat*Math.PI/180);
-  for (const city of cities) {
-    const d = Math.hypot(city[1]-lat, ((city[2]-lon+540)%360-180)*scale);
-    if (d < best) { best = d; near = city; }
+
+// Natural Earth polygons in hundredths of a degree, smallest regions first.
+function area(x,y) {
+  for (const shape of regions) {
+    const [,,,west,south,east,north,rings] = shape;
+    if (x<west || x>east || y<south || y>north) continue;
+    let inside = false;
+    for (const r of rings) {
+      for (let i=0,j=r.length-2;i<r.length;j=i,i+=2) {
+        if ((r[i+1]>y)!==(r[j+1]>y) &&
+            x < (r[j]-r[i])*(y-r[i+1])/(r[j+1]-r[i+1])+r[i]) inside = !inside;
+      }
+    }
+    if (inside) return shape;
   }
-  const label = Math.abs(lat).toFixed(2)+'° '+(lat<0?'S':'N')+', '+Math.abs(lon).toFixed(2)+'° '+(lon<0?'W':'E');
-  return [near ? 'Near '+near[0] : label, lat, lon, 0, near?.[4] || ''];
+}
+export function point(lat, lon, cities) {
+  const scale = Math.cos(lat*Math.PI/180);
+  let best = 101, near, bearing;
+  for (const city of cities) {
+    const dy = (lat-city[1])*111.2;
+    if (Math.abs(dy)>best) continue;
+    const dx = ((lon-city[2]+540)%360-180)*scale*111.2;
+    const d = Math.hypot(dx,dy);
+    if (d < best) { best=d; near=city; bearing=Math.atan2(dx,dy); }
+  }
+  const [areaName, country, water] = area(lon*100,lat*100) || [];
+  if (near && (best<5 || !water)) {
+    const dir = ['north','northeast','east','southeast','south','southwest','west','northwest']
+      [(Math.round(bearing*4/Math.PI)+8)%8];
+    const prefix = best<2 ? '' : best<20 ? 'Near ' : Math.round(best)+' km '+dir+' of ';
+    return [prefix+near[0],lat,lon,0,near[4]];
+  }
+  const ocean = ['Atlantic Ocean','Pacific Ocean'].includes(areaName) ?
+    (lat>=0?'North ':'South ')+areaName : areaName;
+  return [ocean || 'Selected location',lat,lon,0,country || ''];
 }
 export async function load(date, site, signal) {
   const [name, lat, lon, heightKm, region, zone] = site;

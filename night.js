@@ -556,6 +556,15 @@ function setupCalendar(years, initialIndex, read) {
     pending?.abort(); revision++;
     if (!onMapDate) el("choose-night").focus({preventScroll:true});
     onMapDate = null;
+    if (dialog.parentElement.id === "skyspot") {
+      const picker = dialog.parentElement;
+      picker.style.height = "";
+      picker.querySelector(".night").hidden = false;
+      el("archive-close").textContent = "×";
+      el("archive-close").setAttribute("aria-label","Close calendar");
+      document.body.append(dialog);
+      picker.querySelector(".calendar").focus({preventScroll:true});
+    }
     mapHistory = mapName = null;
   };
   dialog.onkeydown = e => {
@@ -564,6 +573,9 @@ function setupCalendar(years, initialIndex, read) {
       e.preventDefault();
       const trigger = year.getAttribute("aria-expanded") === "true" ? year : month;
       hideOptions(); trigger.focus();
+    } else if (e.key === "Escape" && dialog.parentElement.id === "skyspot") {
+      e.preventDefault();
+      dialog.close();
     }
   };
   el("month-back").onclick = () => shift(-1);
@@ -582,7 +594,16 @@ function setupCalendar(years, initialIndex, read) {
     monthKey = date.slice(0,7);
     featured = false;
     render();
-    dialog.showModal();
+    const picker = el("skyspot");
+    if (picker?.open && new URLSearchParams(location.search).get("calendar")==="inline") {
+      picker.style.height = picker.offsetHeight+"px";
+      el("archive-close").textContent = "‹";
+      el("archive-close").setAttribute("aria-label","Back to map");
+      picker.querySelector(".night").hidden = true;
+      picker.append(dialog);
+      dialog.show();
+      picker.scrollTop = 0;
+    } else dialog.showModal();
     dialog.scrollTop = 0;
   };
 }

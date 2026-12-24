@@ -5,10 +5,10 @@ async function read(file) {
   if (!response.ok) throw Error('Missing local history');
   return response;
 }
-async function historyFor(cell) {
-  manifest ??= read('dates.json').then(r=>r.json()).catch(e=>{manifest=null; throw e;});
+async function historyFor(cell, dates) {
+
   const strip = Math.floor(cell/36);
-  const [dates,response] = await Promise.all([manifest,read(strip+'.gz')]);
+  const response = await read(strip+'.gz');
   let bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes[0] === 31 && bytes[1] === 139)
     bytes = new Uint8Array(await new Response(new Blob([bytes]).stream()
@@ -39,11 +39,15 @@ export function selectHighlights(rows) {
   return picks;
 }
 
-export function localHistory([,lat,lon]) {
-  if (Math.abs(lat)>60) return Promise.resolve(null);
-  const cell = (60-Math.round(lat))*360+(Math.round(lon)+180)%360;
+export async function localHistory([,lat,lon]) {
+  manifest ??= read('dates.json').then(r=>r.json()).catch(()=>{manifest=null; return null;});
+  const info = await manifest;
+  if (!info) return null;
+  const {dates,north,limits} = Array.isArray(info) ? {dates:info,north:60} : info;
+  if (lat>north || lat< -60) return null;
+  const cell = (north-Math.round(lat))*360+(Math.round(lon)+180)%360;
   if (recent?.cell !== cell) {
-    const result = historyFor(cell).then(rows=>({
+    const result = historyFor(cell,dates).then(data=>data.filter((_,i)=>!limits || limits[i]>=Math.round(lat))).then(rows=>({
       byDate:new Map(rows.map(r=>[r.date,r])), picks:selectHighlights(rows)
     })).catch(()=>{ if (recent?.cell===cell) recent=null; return null; });
     recent = {cell,result};

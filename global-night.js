@@ -18,8 +18,8 @@
      UNAVAILABLE    a download failed, a file is damaged, or the browser is older than
                     Safari 16.4, Chrome 80 or Firefox 113 and cannot open gzip
    GlobalNight.coverage(date, { base, signal }) returns the map's grid for that evening:
-   { date, counts, fireballs, north: 60, west: -180, rows: 121, columns: 360 }. Cell
-   [row * 360 + column] is at latitude 60 - row, longitude column - 180. counts is how many
+   { date, counts, fireballs, north, west: -180, rows, columns: 360 }. Cell
+   [row * 360 + column] is at latitude north - row, longitude column - 180. counts is how many
    meteors the viewer would show there. fireballs is the brightest one's magnitude times
    -10, or 0 when none reached -4.5. It is an estimate: sea level, whole degrees, and
    dates by longitude rather than by the place's own clock.
@@ -289,7 +289,7 @@ async function load(request, { base = "global-nights/", signal } = {}) {
   };
 }
 
-const CELLS = 121 * 360;
+
 async function coverage(date, { base = "global-nights/", signal } = {}) {
   realDate(date);
   const notBuilt = fail("NOT_BUILT", "The night of " + date + " is not in the global archive");
@@ -298,10 +298,14 @@ async function coverage(date, { base = "global-nights/", signal } = {}) {
   if (Date.parse(date + "T00:00:00Z") + 2 * DAY > Date.parse(index.through))
     throw fail("NOT_SETTLED", "Recordings for " + date + " are not complete yet");
   const bytes = await read(base, date + "/coverage." + index.coverage + ".gz", signal);
-  if (bytes.length !== 3 * CELLS) throw fail("UNAVAILABLE", "Damaged coverage " + date);
+  // Legacy grids and the northward extension share the same southern edge.
+  const rows = bytes.length / (3 * 360);
+  const north = index.coverageNorth ?? rows - 61;
+  const CELLS = rows * 360;
+  if (![121,126].includes(rows) || north !== rows - 61) throw fail("UNAVAILABLE", "Damaged coverage " + date);
   const counts = new Uint16Array(CELLS);
   for (let i = 0; i < CELLS; i++) counts[i] = bytes[2 * i] | bytes[2 * i + 1] << 8;
-  return { date, counts, fireballs: bytes.slice(2 * CELLS), north: 60, west: -180, rows: 121, columns: 360 };
+  return { date, counts, fireballs: bytes.slice(2 * CELLS), north, west: -180, rows, columns: 360 };
 }
 
 // Match trim.peak_evening using the observer's own sunset and sunrise.

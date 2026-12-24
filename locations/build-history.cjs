@@ -9,23 +9,26 @@ for (const date of dates) {
   const index = JSON.parse(z.gunzipSync(fs.readFileSync(path.join(dir,'index.json.gz'))));
   if (!index.coverage || index.edge || !(Date.parse(date)+172800000 <= Date.parse(index.through))) continue;
   const data = z.gunzipSync(fs.readFileSync(path.join(dir,'coverage.'+index.coverage+'.gz')));
-  if (data.length !== 43560*3) throw Error(date);
-  grids.push({date,data});
+  if (![121,126].includes(data.length/1080)) throw Error(date);
+  grids.push({date,data,cells:data.length/3});
 }
 fs.mkdirSync(out,{recursive:true});
 const manifest = grids.map(g=>g.date);
-for (let strip=0; strip<1210; strip++) {
+const cells = Math.max(...grids.map(g=>g.cells));
+for (let strip=0; strip<cells/36; strip++) {
   const bytes = Buffer.alloc(grids.length*108);
   for (let j=0;j<36;j++) {
-    const cell = strip*36+j;
+    const offset = strip*36+j-cells;
     for (let k=0;k<grids.length;k++) {
       const data = grids[k].data, at = (j*grids.length+k)*3;
+      const cell = offset+grids[k].cells;
+      if (cell<0) continue;
       bytes[at]=data[cell*2];
       bytes[at+1]=data[cell*2+1];
-      bytes[at+2]=data[87120+cell];
+      bytes[at+2]=data[2*grids[k].cells+cell];
     }
   }
   fs.writeFileSync(out+'/'+strip+'.gz',z.gzipSync(bytes));
 }
-fs.writeFileSync(out+'/dates.json',JSON.stringify(manifest));
+fs.writeFileSync(out+'/dates.json',JSON.stringify({dates:manifest,north:cells/360-61,limits:grids.map(g=>g.cells/360-61)}));
 console.log(manifest.length,manifest[0],manifest.at(-1));
