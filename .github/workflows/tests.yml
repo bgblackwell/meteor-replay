@@ -1,0 +1,25 @@
+# Runs the pipeline and night-building tests on every push that touches them.
+name: Tests
+
+on:
+  push:
+    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "test_*.py", ".github/workflows/**"]
+  pull_request:
+    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "test_*.py", ".github/workflows/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 -B -m unittest pipeline/test_pipeline.py
+      - run: python3 -B test_featured.py
+      - name: Archive checks (the browser's validator, counts, Featured, shower examples)
+        run: python3 -B -c "import sys; sys.path[:0] = ['pipeline', '.']; import validate, trim; print(validate.check_archive('nights', trim), 'nights OK')"

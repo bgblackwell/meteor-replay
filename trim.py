@@ -531,21 +531,25 @@ def months_needed(days):
 
 
 def build(days, sources, output, catalog, allow_drops=False, log=print):
-    """Write every evening in days from sources ({"YYYYMM": path}).
+    """Write every evening in days.
 
-    One calendar month of evenings at a time, from the one or two GMN months it needs.
+    sources is {"YYYYMM": path} for GMN monthly summaries, read one calendar month of
+    evenings at a time from the one or two months it needs; or {day: [paths]} for
+    other GMN summaries (such as daily files), read one evening at a time.
     Returns ({day: "new" | "revised" | "same"}, {day: reason kept or skipped}).
     """
     # Check every source before writing anything, so a changed file stops the build cleanly.
-    for path in sources.values():
+    files = {p for v in sources.values() for p in (v if isinstance(v, list) else [v])}
+    for path in files:
         check_header(path)
+    monthly = all(isinstance(k, str) for k in sources)
     batches = {}
     for day in days:
-        batches.setdefault((day.year, day.month), []).append(day)
+        batches.setdefault((day.year, day.month) if monthly else day, []).append(day)
     failures, totals, written = {}, {}, {}
     for key in sorted(batches):
         group = sorted(batches[key])
-        paths = [sources[m] for m in months_needed(group)]
+        paths = [sources[m] for m in months_needed(group)] if monthly else sources[key]
         nights, failed, counts = collect(paths, group, settle=SETTLE)
         failures.update(failed)
         for reason, n in counts.items():
