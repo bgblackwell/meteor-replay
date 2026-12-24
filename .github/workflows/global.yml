@@ -1,0 +1,71 @@
+# Keeps the worldwide archive on Cloudflare R2 up to date with GMN. See pipeline/global_update.py.
+# NOT TURNED ON: it runs only by hand until Ben approves the schedule below. Uses the same
+# secrets and variables as r2.yml, and shares its queue so two uploads never overlap.
+# To pause it once on: Actions tab → Global data → ··· → Disable workflow.
+name: Global data
+
+on:
+  # schedule:
+  #   - cron: "47 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and compare, but send nothing
+        type: boolean
+        default: true
+      allow_drops:
+        description: Accept held evenings and recheck the newest months now
+        type: boolean
+        default: false
+      months:
+        description: Older months to rebuild in this pass
+        default: "3"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: r2
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Tests
+        run: |
+          python3 -B -m unittest pipeline/test_global_update.py
+          python3 -B -m unittest pipeline/test_r2.py
+      - name: Check GMN and send what changed
+        id: update
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ANALYTICS_TOKEN: ${{ secrets.R2_ANALYTICS_TOKEN }}
+          R2_BILLING_DAY: ${{ vars.R2_BILLING_DAY }}
+          MONTHS: ${{ inputs.months || '3' }}
+        run: |
+          python3 -B pipeline/global_update.py --report "$RUNNER_TEMP/report.json" --months "$MONTHS" \
+            ${{ inputs.dry_run && '--dry-run' || '' }} ${{ inputs.allow_drops && '--allow-drops' || '' }}
+          python3 -c "import json, sys; print('evening=' + (json.load(open(sys.argv[1]))['sent'] or [''])[-1])" \
+            "$RUNNER_TEMP/report.json" >> "$GITHUB_OUTPUT"
+      - name: Check the public address serves it
+        if: ${{ !inputs.dry_run && steps.update.outputs.evening != '' }}
+        env:
+          ADDRESS: ${{ vars.R2_PUBLIC_URL }}
+          EVENING: ${{ steps.update.outputs.evening }}
+        run: python3 -B pipeline/r2.py check "$ADDRESS" --evening "$EVENING"
+      - name: Open or close alert issues
+        if: ${{ always() && steps.update.outcome == 'success' && !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: python3 -B pipeline/alerts.py "$RUNNER_TEMP/report.json"

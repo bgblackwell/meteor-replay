@@ -3,3 +3,6 @@ raw/
 __pycache__/
 handoffs/
 handoff/
+global-nights/
+global-archive/
+geo-sources/

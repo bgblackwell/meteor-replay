@@ -3,9 +3,9 @@ name: Tests
 
 on:
   push:
-    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "test_*.py", ".github/workflows/**"]
+    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "global-night.js", "test_*.py", ".github/workflows/**"]
   pull_request:
-    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "test_*.py", ".github/workflows/**"]
+    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "global-night.js", "test_*.py", ".github/workflows/**"]
 
 permissions:
   contents: read
@@ -20,6 +20,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: python3 -B -m unittest pipeline/test_pipeline.py
+      - run: python3 -B -m unittest pipeline/test_global.py
+      - run: python3 -B -m unittest pipeline/test_coverage.py
+      - run: python3 -B -m unittest pipeline/test_r2.py
+      - run: python3 -B -m unittest pipeline/test_global_update.py
       - run: python3 -B -m unittest pipeline/test_r2_usage.py
       - run: python3 -B test_featured.py
       - name: Archive checks (the browser's validator, counts, Featured, shower examples)
