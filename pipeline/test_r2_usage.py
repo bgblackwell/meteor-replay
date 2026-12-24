@@ -41,6 +41,9 @@ class Usage(unittest.TestCase):
         calls, issues = [], []
         def gh(*args):
             calls.append(args[1])
+            if args[1] == "create":        # without these GitHub sends no email
+                self.assertEqual(args[args.index("--assignee") + 1], "bgblackwell")
+                self.assertIn("@bgblackwell", args[args.index("--body") + 1])
             return json.dumps(issues)
         r2_usage.alert(["half used"], run=gh)
         issues.append({"number": 7, "title": r2_usage.ISSUE})
