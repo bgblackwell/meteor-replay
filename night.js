@@ -1,37 +1,10 @@
 // The public archive uses Albuquerque evenings. The location pilot stays on loopback.
 const locationPreview = ["localhost", "127.0.0.1"].includes(location.hostname) &&
   new URLSearchParams(location.search).get("locations") === "1";
-const previewCity = locationPreview && new URLSearchParams(location.search).get("city") || null;
-// Opt in separately while Claude's data covers only four pilot dates.
-const globalPilot = locationPreview && new URLSearchParams(location.search).get("archive") === "global";
-const globalDates = new Set(["2026-08-12", "2026-12-12", "2026-12-13", "2026-12-14"]);
-async function loadGlobalNight(key) {
-  const [, response] = await Promise.all([import("./global-night.js"), fetch("locations/sample.json")]);
-  if (!response.ok) throw Error("Missing location catalog");
-  const city = (await response.json()).cities[Number(previewCity)];
-  if (!city) throw Error("Unknown city");
-  const [name, lat, lon, heightKm, region, timeZone] = city;
-  const base = location.origin === "http://127.0.0.1:8737" ? "http://127.0.0.1:8736/" : "global-nights/";
-  return GlobalNight.load({date: key, name: region ? name + ", " + region : name,
-    lat, lon, heightKm, timeZone}, {version: DATA_VERSION, base});
-}
+let previewCity = 0;
+let world, selectedSite;
 
-async function loadPreviewCity(key) {
-  if (!/^[1-9]\d{0,2}$/.test(previewCity)) throw Error("Unknown preview city");
-  if (globalPilot && globalDates.has(key)) return loadGlobalNight(key);
-  const response = await fetch(`/__pilot/${previewCity}/${key}`);
-  if (!response.ok) throw Error("Location unavailable");
-  const data = await response.json();
-  const site = data.observer;
-  if (!site || typeof site.name !== "string" || !site.name.trim() ||
-      !Number.isFinite(site.lat) || Math.abs(site.lat) > 60 ||
-      !Number.isFinite(site.lon) || Math.abs(site.lon) > 180 ||
-      !Number.isFinite(site.heightKm) || typeof site.timeZone !== "string" || !site.timeZone)
-    throw Error("Bad observer");
-  return data;
-}
-
-function enableLocations(key) {
+function enableLocations(key, calendar) {
   const dialog = document.createElement("dialog");
   dialog.id = "skyspot";
   dialog.setAttribute("aria-label", "Choose a location");
@@ -49,12 +22,12 @@ function enableLocations(key) {
   css.href = "locations/picker.css";
   document.head.append(css);
   let open, loading = false;
-  async function show() {
+  async function show(calendarOnly = false) {
     if (loading) return;
     loading = true;
     try {
-      open ??= await (await import("./locations/picker.js")).mount(dialog, key, Number(previewCity));
-      open();
+      open ??= await (await import("./locations/picker.js")).mount(dialog, key, previewCity, selectedSite, calendar, countVisible);
+      open(calendarOnly);
     } catch (err) {
       console.error(err);
       dialog.textContent = "Couldn’t load the map. ";
@@ -65,12 +38,12 @@ function enableLocations(key) {
       dialog.showModal();
     } finally { loading = false; }
   }
-  trigger.onclick = show;
+  trigger.onclick = () => show();
   // The existing calendar indexes and featured picks are Albuquerque-only.
   if (previewCity) {
     const date = document.getElementById("choose-night");
     date.setAttribute("aria-controls", dialog.id);
-    date.onclick = show;
+    date.onclick = () => show(true);
   }
 }
 
@@ -142,6 +115,10 @@ function validateNight(data, key) {
     return response.json();
   }
   try {
+    if (locationPreview) {
+      world = await import("./locations/world.js");
+      ({id:previewCity, site:selectedSite} = await world.initial());
+    }
     const years = await read("years");
     if (!Array.isArray(years) || !years.every(y => typeof y === "string" && /^\d{4}$/.test(y)))
       throw Error("Invalid year list");
@@ -149,19 +126,22 @@ function validateNight(data, key) {
     const yearIndex = await read(year);
     checkIndex(yearIndex, year);
     const nights = yearIndex.nights;
-    if (!previewCity && !Object.hasOwn(nights, key)) {
+    if (locationPreview && !previewCity && world.dates.includes(key) && !Object.hasOwn(nights,key)) {
+      selectedSite = (await world.catalogReady())[0];
+      previewCity = 0;
+    }
+    if (!previewCity && !selectedSite && !Object.hasOwn(nights, key)) {
       const newest = years[years.length - 1] === year && Object.keys(nights).sort().pop();
       return fail(newest && key > newest ? "Recordings not yet available for " + key + "." : unavailable);
     }
     if (previewCity) status.textContent = "Preparing this sky…";
-    const data = previewCity ? await loadPreviewCity(key) :
-      globalPilot && globalDates.has(key) ? await loadGlobalNight(key) : await read(key);
+    const data = previewCity || (selectedSite && !Object.hasOwn(nights,key)) ? await world.load(key, selectedSite) : await read(key);
     if (previewCity) NIGHT_ZONE = data.observer.timeZone;
     validateNight(data, key);
     NIGHT = data;
     NIGHT_PEAKS = previewCity ? {} : yearIndex.peaks;
-    if (!previewCity) setupCalendar(years, yearIndex, read);
-    if (locationPreview) enableLocations(key);
+    const calendar = setupCalendar(years, yearIndex, read);
+    if (locationPreview) enableLocations(key, calendar);
     const viewer = document.createElement("script");
     viewer.src = document.getElementById("viewer-source").dataset.src;
     viewer.onerror = () => fail(error);
@@ -173,7 +153,13 @@ function validateNight(data, key) {
       NOT_SETTLED: "Recordings for this night are still being processed.",
       UNAVAILABLE: "Couldn’t download this night. Check your connection and retry."
     };
-    fail(globalPilot && Object.hasOwn(messages, err.code) ? messages[err.code] : error);
+    fail(locationPreview && Object.hasOwn(messages, err.code) ? messages[err.code] : error);
+    if (locationPreview) {
+      const reset = document.createElement("a");
+      reset.href = "?locations=1&night=2026-12-13";
+      reset.textContent = "Open Albuquerque";
+      status.append(" ",reset);
+    }
   }
 })();
 
@@ -219,6 +205,7 @@ function setupCalendar(years, initialIndex, read) {
   }
   const eventLabel = ([name, type, magnitude, time]) => type === "fire"
     ? "Fireball (" + signed(magnitude) + " mag) at " + time : name + " peak";
+  let onMapDate;
   let counts = initialIndex.nights, events = eventsOf(initialIndex), picks;
   let selectedDate, monthKey, featured, revision = 0, pending;
   const awards = {
@@ -247,7 +234,7 @@ function setupCalendar(years, initialIndex, read) {
     year.setAttribute("aria-expanded", "false");
     month.setAttribute("aria-expanded", "false");
     grid.hidden = false;
-    el("calendar-key").hidden = false;
+    el("calendar-key").hidden = !!onMapDate;
   }
   function choose(field) {
     const open = field.getAttribute("aria-expanded") !== "true";
@@ -316,6 +303,12 @@ function setupCalendar(years, initialIndex, read) {
     list.append(details);
     const action = document.createElement("button");
     action.id = "watch-night";
+    if (onMapDate) {
+      action.textContent = "Show on map";
+      action.onclick = () => { const select = onMapDate; dialog.close(); select(key); };
+      list.append(action);
+      return;
+    }
     action.textContent = "Watch this night";
     action.onclick = () => go(key);
     if (key !== current) list.append(action);
@@ -368,7 +361,8 @@ function setupCalendar(years, initialIndex, read) {
     grid.replaceChildren(); list.textContent = "Loading nights…";
     let yearIndex;
     try {
-      yearIndex = await index(yr);
+      yearIndex = onMapDate ? {nights:Object.fromEntries(world.dates
+        .filter(d => d.startsWith(prefix)).map(d => [d, {}])), peaks:{}} : await index(yr);
       if (featured) await loadPicks();
 
     } catch {
@@ -408,7 +402,7 @@ function setupCalendar(years, initialIndex, read) {
           playable ? "Preview replay" : "No replay"].filter(Boolean).join(", "));
         grid.append(b);
       }
-      outlinePicks(token);
+      if (!onMapDate) outlinePicks(token);
       if (selectedDate?.startsWith(prefix)) preview(selectedDate, available.has(selectedDate));
       else monthSummary();
       return;
@@ -499,7 +493,13 @@ function setupCalendar(years, initialIndex, read) {
     featured = false; render(); dialog.showModal(); dialog.scrollTop = 0;
   };
   el("archive-close").onclick = () => dialog.close();
-  dialog.onclose = () => { pending?.abort(); revision++; el("choose-night").focus({preventScroll:true}); };
+  dialog.onclose = () => {
+    pending?.abort(); revision++;
+    if (!onMapDate) el("choose-night").focus({preventScroll:true});
+    onMapDate = null;
+    el("map-calendar-heading")?.remove();
+    el("calendar-mode").parentElement.style.display = "";
+  };
   dialog.onkeydown = e => {
     e.stopPropagation();
     if (e.key === "Escape" && !options.hidden) {
@@ -514,6 +514,20 @@ function setupCalendar(years, initialIndex, read) {
   month.onclick = () => choose(month);
   el("calendar-mode").onclick = () => { featured = false; render(); };
   el("featured-mode").onclick = () => { if (!featured) window.replayMetric?.("featured_opened"); featured = true; dialog.scrollTop = 0; render(); };
+  return (date, select) => {
+    onMapDate = select;
+    selectedDate = date;
+    monthKey = date.slice(0,7);
+    featured = false;
+    el("calendar-mode").parentElement.style.display = "none";
+    const heading = document.createElement("strong");
+    heading.id = "map-calendar-heading";
+    heading.textContent = "Map date";
+    dialog.querySelector(".archive-top").prepend(heading);
+    render();
+    dialog.showModal();
+    dialog.scrollTop = 0;
+  };
 }
 
 function checkIndex(index, year) {

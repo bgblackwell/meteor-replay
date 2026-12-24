@@ -48,7 +48,13 @@ const me = toXYZ(HERE.lat, HERE.lon, HERE.heightKm);
 const sLat = Math.sin(rad(HERE.lat)), cLat = Math.cos(rad(HERE.lat));
 const sLon = Math.sin(rad(HERE.lon)), cLon = Math.cos(rad(HERE.lon));
 
-function lookAt([x, y, z]) {
+const observerBasis = {me,sLat,cLat,sLon,cLon};
+function countVisible({observer:{lat,lon,heightKm}, meteors, dusk, dawn}) {
+  const basis = {me:toXYZ(lat,lon,heightKm), sLat:Math.sin(rad(lat)), cLat:Math.cos(rad(lat)),
+    sLon:Math.sin(rad(lon)), cLon:Math.cos(rad(lon))};
+  return meteors.filter(row => row[1] >= dusk && row[1] < dawn && visiblePath(row,true,basis)).length;
+}
+function lookAt([x, y, z], {me,sLat,cLat,sLon,cLon} = observerBasis) {
   const dx = x - me[0], dy = y - me[1], dz = z - me[2];
   const east = -sLon * dx + cLon * dy;
   const north = -sLat * cLon * dx - sLat * sLon * dy + cLat * dz;
@@ -119,13 +125,13 @@ function meteorTint(m, s, mag, delay, enhanced) {
 // ---------- 4. Prepare the night ----------
 const STEPS = 28;                                    // points along each path
 // Calendar previews use the same visibility cutoff as the replay.
-function visiblePath([, , , la1, lo1, h1, la2, lo2, h2, , peakMag, peakHt], visibleOnly = false) {
+function visiblePath([, , , la1, lo1, h1, la2, lo2, h2, , peakMag, peakHt], visibleOnly = false, basis) {
   const a = toXYZ(la1, lo1, h1), b = toXYZ(la2, lo2, h2);
   const peakAt = Math.max(0, Math.min(1, (h1 - peakHt) / (h1 - h2 || 1)));
   const path = [];
   for (let i = 0; i <= STEPS; i++) {
     const s = i / STEPS;
-    const at = lookAt(a.map((v, k) => v + (b[k] - v) * s));
+    const at = lookAt(a.map((v, k) => v + (b[k] - v) * s), basis);
     if (at.altitude <= 0) continue;                  // below your horizon
     const mag = apparentMag(lightCurve(s, peakAt, peakMag), at.km, at.altitude);
     const [x, y] = toDome(at.altitude, at.azimuth);

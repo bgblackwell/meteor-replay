@@ -4,19 +4,12 @@ async function resource(file, type) {
   if (!response.ok) throw Error(file);
   return response[type]();
 }
-export async function mount(root, current, currentId) {
-  const [{
-      dates,
-      cities,
-      counts: values
-    },
-    [topo, states], packed, html
-  ] = await Promise.all([
-    resource('sample.json', 'json'), resource('boundaries.json', 'json'), resource('grid.gz', 'blob'),
-    resource('picker.html', 'text')
+import {dates,catalogReady,coverage,point,load,watch as play} from './world.js';
+export async function mount(root, current, currentId, currentSite, calendar, countVisible) {
+  const [cities,[topo, states],html] = await Promise.all([
+    catalogReady(), resource('boundaries.json','json'), resource('picker.html','text')
   ]);
-  const all = new Uint16Array(await new Response(packed.stream().pipeThrough(new DecompressionStream(
-    'gzip'))).arrayBuffer());
+  currentSite ||= cities[0];
   root.innerHTML = html;
   const host = root;
 
@@ -63,26 +56,26 @@ export async function mount(root, current, currentId) {
     box = q('.night'),
     cv = q('canvas'),
     c = cv.getContext('2d'),
-    sel = q('select'),
+    sel = q('.calendar'),
     input = q('input'),
     res = q('.matches'),
     watch = q('.watch'),
-    [prev, next] = host.querySelectorAll('.dates button'),
+    [prev, next] = host.querySelectorAll('.dates button:not(.calendar)'),
     [reset, minus, plus] = host.querySelectorAll('nav button'),
     tip = q('output');
   q('.close').autofocus = true;
   q('.close').onclick = () => root.close();
   root.addEventListener('keydown', e => e.stopPropagation());
-  dates.forEach((_, j) => sel.add(new Option(date(j), j)));
+  const names = cities.map(c => norm(c[0]+' '+c[4]));
   let day = dates.indexOf(current),
     id = currentId,
     z = 7,
-    lng = cities[id][2],
-    lat = cities[id][1],
+    lng = currentSite[2],
+    lat = currentSite[1],
     exact = null,
     marks = [],
     dots = [],
-    w, h, s, sy, pt, arr, row, rendered = -1;
+    w, h, s, sy, pt, arr = new Uint16Array(43560), rendered = -1;
   if (day < 0) day = dates.indexOf('2026-12-13');
   const style = {
       accent: '#ff8b89',
@@ -113,7 +106,7 @@ export async function mount(root, current, currentId) {
   function updateProjection() {
     s = w / 360 * z;
     sy = s * 1.22;
-    const limit = Math.max(0, 60.5 - h / 2 / sy);
+    const limit = Math.max(0, 90 - h / 2 / sy);
     lat = Math.max(-limit, Math.min(limit, lat));
   }
 
@@ -143,7 +136,7 @@ export async function mount(root, current, currentId) {
         for (const [a, b] of line) {
           let x = X(a),
             y = Y(b);
-          if (Math.abs(b) > 60.5) {
+          if (Math.abs(b) > 90) {
             last = undefined;
             continue
           }
@@ -177,12 +170,12 @@ export async function mount(root, current, currentId) {
     const fits = (a, b, l, m) => a > 4 && b > 4 && a + l < w - 4 && b + m < h - 4 && !blocked.some(([u, v,
       r, f
     ]) => a < u + r + 4 && a + l > u - 4 && b < v + f + 4 && b + m > v - 4);
-    const points = cities.map(([name, a, b], i) => ({
+    const points = cities.slice(0,z > 24 ? 2500 : 500).map(([name, a, b], i) => ({
       x: X(b),
       y: Y(a),
       i,
       name: short(i),
-      v: values[i][day]
+      v: estimate(i)
     })).filter(p => p.i !== id && p.x > 4 && p.x < w - 4 && p.y > 4 && p.y < h - 4).sort((a, b) => b.v - a
       .v);
     if (visible) {
@@ -274,35 +267,29 @@ export async function mount(root, current, currentId) {
       label.append(sub)
     }
     let count = document.createElement('b');
-    count.textContent = fmt(n);
+    count.textContent = n == null ? '' : fmt(n);
     b.append(label, count, next.firstElementChild.cloneNode(true));
     b.onclick = fn;
     parent.append(b)
   }
 
+  let gridDay = -1, request, timer;
+  function estimate(i) {
+    const [,a,b] = cities[i];
+    return arr[(60-Math.round(a))*360 + wrap(Math.round(b))+180] || 0;
+  }
   function render() {
-    box.style.setProperty('--coral', style.accent);
-    sel.value = day;
+    request?.abort();
+    clearTimeout(timer);
+    request = new AbortController();
+    const {signal} = request, key = dates[day];
     q('.dates span').textContent = date(day);
     prev.disabled = day === 0;
-    next.disabled = day === dates.length - 1;
-    arr = all.subarray(day * 43560, (day + 1) * 43560);
-    let name, region = '',
-      a, b, n, remote = false;
-    if (id >= 0) {
-      [name, a, b, , region] = cities[id];
-      n = values[id][day]
-    } else {
-      [a, b] = exact;
-      row = (60 - Math.round(a)) * 360 + wrap(Math.round(b)) + 180;
-      n = arr[row];
-      let [dist, k] = cities.map((p, i) => [Math.hypot(p[1] - a, wrap(p[2] - b) * Math.cos(a * Math.PI /
-        180)), i]).sort((p, q) => p[0] - q[0])[0];
-      remote = dist > .28;
-      name = remote ? coords(a, b) : 'Near ' + cities[k][0];
-      if (!remote) region = cities[k][4]
-    }
-    pt = [name, a, b, n];
+    next.disabled = day === dates.length-1;
+    if (gridDay !== day) { arr.fill(0); rendered = gridDay = -1; }
+    const site = cities[id] || point(...exact,cities);
+    const [name,a,b,,region] = site, remote = !region;
+    pt = [name, a, b];
     q('h2').textContent = name.replace('Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch',
       'Llanfairpwllgwyngyll​gogerychwyrndrobwll​llantysiliogogogoch');
     q('h2').className = remote ? 'remote' : name.length > 18 ? 'long' : '';
@@ -310,53 +297,69 @@ export async function mount(root, current, currentId) {
     q('.region').hidden = !region;
     q('.coords').hidden = remote;
     q('.coords').textContent = coords(a, b);
-    q('.stat strong').textContent = n ? fmt(n) : '';
-    q('.stat strong').hidden = !n;
-    q('.stat span').textContent = n ? (id < 0 ? 'estimated' : 'recorded') + (n === 1 ? ' meteor' :
-      ' meteors') : (id < 0 ? 'No recordings on the coverage grid here' :
-      'No meteors recorded here that night');
-    watch.hidden = !n || id < 0;
-    q('.message').textContent = id < 0 ? 'Choose a city marker for playback in this preview.' : '';
-    watch.onclick = () => {
-      const url = new URL(location.href);
-      url.searchParams.set('night', dates[day]);
-      url.searchParams.delete('meteor');
-      if (id === 0) url.searchParams.delete('city');
-      else url.searchParams.set('city', id);
-      if (dates[day] === current && id === currentId) {
-        root.close();
-        return
-      }
-      root.close();
-      location.assign(url);
-    };
-    const panel = q('.options');
+    const stat = q('.stat span'), total = q('.stat strong'), panel = q('.options');
     panel.replaceChildren();
-    const at = j => id >= 0 ? values[id][j] : all[j * 43560 + row],
-      picks = dates.map((_, j) => j).filter(j => j !== day && at(j) > n).sort((a, b) => at(b) - at(a))
-      .slice(0, 3);
-    if (n < 50 && picks.length) {
-      q('h3').textContent = 'Busier nights here';
-      for (let j of picks) option(panel, date(j), at(j), () => {
-        day = j;
-        render()
-      })
-    } else {
-      q('h3').textContent = 'Top cities by meteor count';
-      for (let i of cities.map((_, j) => j).filter(j => j !== id && values[j][day] > 0).sort((a, b) =>
-          values[b][day] - values[a][day]).slice(0, 3)) option(panel, cities[i][0], values[i][day], () =>
-        choose(i))
+    q('h3').textContent = '';
+    total.hidden = watch.hidden = true;
+    stat.textContent = 'Checking this night…';
+    q('.message').textContent = Math.abs(a) > 60 ? 'The coverage map ends at 60° latitude. Counts here use the replay.' : '';
+    map();
+    function rank() {
+      // Keep the largest city in each grid cell so suburbs don't repeat the same reading.
+      const cells = new Map();
+      for (let i=0; i<cities.length; i++) {
+        const cell = Math.round(cities[i][1])*360 + wrap(Math.round(cities[i][2]));
+        if (estimate(i) && !cells.has(cell)) cells.set(cell,i);
+      }
+      const ranked = [...cells.values()].filter(i => i !== id).sort((a,b) => estimate(b)-estimate(a));
+      if (ranked.length) q('h3').textContent = 'Top cities by estimated meteor count';
+      for (const i of ranked.slice(0,3)) option(panel,cities[i][0],estimate(i),()=>choose(i));
     }
-    map()
+    timer = setTimeout(() => {
+      if (gridDay === day) rank();
+      else coverage(key,signal).then(({counts}) => {
+        if (signal.aborted) return;
+        arr = counts;
+        gridDay = day;
+        rendered = -1;
+        map();
+        rank();
+      }).catch(() => {
+        if (!signal.aborted) q('.message').textContent = 'Coverage map unavailable for this night';
+      });
+      load(key,site,signal).then(data => {
+        if (signal.aborted) return;
+        const n = countVisible(data);
+        total.textContent = fmt(n);
+        total.hidden = watch.hidden = !n;
+        stat.textContent = n ? (n === 1 ? 'recorded meteor' : 'recorded meteors') :
+          'No meteors recorded here that night';
+        watch.onclick = () => {
+          if (key === current && id === currentId && a === currentSite[1] && b === currentSite[2]) root.close();
+          else play(key,id,site);
+        };
+      }).catch(e => {
+        if (!signal.aborted) stat.textContent = ({
+          NOT_SETTLED:'Recordings are still being processed',
+          NOT_BUILT:'This night is unavailable here',
+          NO_SUNSET:'No sunset-to-sunrise replay here'
+        })[e.code] || 'Couldn’t load this night. Try again.';
+      });
+    },150);
   }
 
   function find() {
     res.replaceChildren();
-    let order = [0, 52, 53, 3, 4],
-      list = [...order, ...cities.map((_, j) => j).filter(j => !order.includes(j))].filter(i => norm(cities[
-        i][0] + ' ' + cities[i][4]).includes(norm(input.value.trim()))).slice(0, 5);
-    for (let i of list) option(res, cities[i][0], values[i][day], () => choose(i), cities[i][4]);
-    res.hidden = false
+    const search = norm(input.value.trim());
+    const matches = [];
+    for (let i=0;i<names.length;i++) if (names[i].includes(search)) matches.push(i);
+    if (search) {
+      const score = i => norm(cities[i][0]) === search ? 0 : names[i].startsWith(search) ? 1 : 2;
+      matches.sort((a,b) => score(a)-score(b));
+    }
+    for (const i of matches.slice(0,5)) option(res,cities[i][0],null,()=>choose(i),cities[i][4]);
+    if (!matches.length) res.textContent = 'No matches';
+    res.hidden = false;
   }
   input.oninput = input.onfocus = input.onclick = find;
   input.onkeydown = e => {
@@ -395,10 +398,10 @@ export async function mount(root, current, currentId) {
     if (!q('.search').contains(e.target)) res.hidden = true;
     if (!q('.legend').contains(e.target)) showInfo(false)
   });
-  sel.onchange = () => {
-    day = +sel.value;
-    render()
-  };
+  sel.onclick = () => calendar(dates[day], key => {
+    day = dates.indexOf(key);
+    render();
+  });
   prev.onclick = () => {
     day--;
     render()
@@ -541,7 +544,7 @@ export async function mount(root, current, currentId) {
     }
     let a = lat - (y - h / 2) / sy,
       b = wrap(lng + (x - w / 2) / s);
-    if (Math.abs(a) > 60) return;
+    if (Math.abs(a) > 90) return;
     if (Math.hypot(wrap(pt[2] - b) * s, (pt[1] - a) * sy) < 10) return;
     let dot = dots.slice().sort((p, q) => Math.hypot(x - p.x, y - p.y) - Math.hypot(x - q.x, y - q.y))[0];
     if (dot && Math.hypot(x - dot.x, y - dot.y) < (e.pointerType === 'touch' ? 14 : 8)) return choose(dot
@@ -553,14 +556,20 @@ export async function mount(root, current, currentId) {
   };
 
   new ResizeObserver(map).observe(cv);
-  return () => {
-    choose(currentId);
-    day = dates.indexOf(current);
-    if (day < 0) day = dates.indexOf('2026-12-13');
+  root.onclose = () => { clearTimeout(timer); request?.abort(); };
+  return calendarOnly => {
+
+    id = currentId;
+    exact = currentSite.slice(1,3);
+    [lat,lng] = exact;
+    input.value = '';
+    res.hidden = true;
+    day = Math.max(0,dates.indexOf(current));
     showInfo(false);
     render();
     root.showModal();
     root.scrollTop = 0;
+    if (calendarOnly) return sel.click();
     q('.close').focus({
       preventScroll: true
     })
