@@ -43,7 +43,8 @@
       if (event === "night_ready") night = fields.night;
       send(event, fields);
     };
-    send("visit_opened", {source});
+    // Request only the project-specific country lookup. Standard GeoIP stays disabled.
+    send("visit_opened", {source, mr_country_only: true});
     addEventListener("error", () => { if (!errors++) send("viewer_error"); });
     function finish() {
       if (visible === null) return;
