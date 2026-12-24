@@ -1,0 +1,44 @@
+# Watches Cloudflare R2 use against the free allowance, every 6 hours. It uploads nothing.
+# Needs repository secrets R2_ACCOUNT_ID and R2_ANALYTICS_TOKEN and variable R2_BILLING_DAY.
+# See pipeline/r2_usage.py. The website never depends on this workflow. If usage cannot be
+# read the run fails, and GitHub emails Ben.
+name: R2
+
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: usage reads usage; test-alert only opens a test issue
+        type: choice
+        options: [usage, test-alert]
+        default: usage
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: r2
+  cancel-in-progress: false
+
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the alert
+        if: inputs.mode == 'test-alert'
+        run: python3 -B pipeline/r2_usage.py --test-alert
+      - name: Usage this billing period
+        if: inputs.mode != 'test-alert'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ANALYTICS_TOKEN: ${{ secrets.R2_ANALYTICS_TOKEN }}
+          R2_BILLING_DAY: ${{ vars.R2_BILLING_DAY }}
+        run: python3 -B pipeline/r2_usage.py --alert
