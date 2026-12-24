@@ -110,19 +110,22 @@ export async function mount(root, current, currentId) {
     rendered = day
   }
 
+  function updateProjection() {
+    s = w / 360 * z;
+    sy = s * 1.22;
+    const limit = Math.max(0, 60.5 - h / 2 / sy);
+    lat = Math.max(-limit, Math.min(limit, lat));
+  }
+
   function map() {
     tip.hidden = true;
     w = cv.clientWidth;
     h = cv.clientHeight;
     if (!w || !h) return;
-    cv.width = w * 2;
-    cv.height = h * 2;
-    c.scale(2, 2);
-    s = w / 360 * z;
-    sy = s * (z === 1 ? 1.18 : 1.22);
-    let lim = Math.max(0, 60.5 - h / 2 / sy);
-    lat = Math.max(-lim, Math.min(lim, lat));
-    if (z === 1) lng = 0;
+    if (cv.width !== w * 2) cv.width = w * 2;
+    if (cv.height !== h * 2) cv.height = h * 2;
+    c.setTransform(2, 0, 0, 2, 0, 0);
+    updateProjection();
     const X = x => w / 2 + wrap(x - lng) * s,
       Y = y => h / 2 + (lat - y) * sy;
     if (rendered !== day) paint();
@@ -403,32 +406,102 @@ export async function mount(root, current, currentId) {
     day++;
     render()
   };
+  let frame = 0;
+  function scheduleMap() {
+    tip.hidden = true;
+    if (!frame) frame = requestAnimationFrame(() => {
+      frame = 0;
+      map();
+    });
+  }
+
+  // Keep the geographic point under the old midpoint under the new one.
+  // Update the scales immediately so a burst of events composes in one frame.
+  function transform(factor, from, to = from) {
+    if (!w || !h || !Number.isFinite(factor) || factor <= 0) return;
+    const anchorLon = lng + (from.x - w / 2) / s;
+    const anchorLat = lat - (from.y - h / 2) / sy;
+    z = Math.min(28, Math.max(1, z * factor));
+    lng = wrap(anchorLon - (to.x - w / 2) * 360 / (w * z));
+    lat = anchorLat + (to.y - h / 2) * 360 / (w * z * 1.22);
+    updateProjection();
+    scheduleMap();
+  }
+
   plus.onclick = () => {
     if (z === 1) {
       lat = pt[1];
-      lng = pt[2]
+      lng = pt[2];
     }
     z = Math.min(28, z * 1.7);
-    map()
+    map();
   };
   minus.onclick = () => {
     z = Math.max(1, z / 1.7);
-    map()
+    map();
   };
   reset.onclick = () => {
     z = 1;
-    map()
+    lat = lng = 0;
+    map();
   };
-  let drag = null,
-    frame = 0;
+
+  const pointers = new Map();
+  let tap = null, safari = null;
+  function position(e) {
+    const rect = cv.getBoundingClientRect();
+    return {x: e.clientX - rect.left, y: e.clientY - rect.top};
+  }
+
+  cv.addEventListener('wheel', e => {
+    // A regular scroll must still reach the controls in short windows.
+    if (!e.ctrlKey && root.scrollHeight > root.clientHeight + 1) return;
+    e.preventDefault();
+    if (safari || pointers.size) return;
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? h : 1;
+    transform(Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0015)), position(e));
+  }, {passive: false});
+
+  // macOS Safari reports trackpad magnification as cumulative gesture scale.
+  // iOS may also emit these events during an existing two-pointer pinch.
+  cv.addEventListener('gesturestart', e => {
+    e.preventDefault();
+    if (!pointers.size) safari = {anchor: position(e), scale: 1};
+  }, {passive: false});
+  cv.addEventListener('gesturechange', e => {
+    e.preventDefault();
+    if (!safari || pointers.size || !(e.scale > 0)) return;
+    transform(e.scale / safari.scale, safari.anchor);
+    safari.scale = e.scale;
+  }, {passive: false});
+  cv.addEventListener('gestureend', e => {
+    e.preventDefault();
+    safari = null;
+  }, {passive: false});
+
+  function midpoint() {
+    const [a, b] = pointers.values();
+    if (!b) return {...a, distance: 1};
+    return {
+      x: (a.x + b.x) / 2, y: (a.y + b.y) / 2,
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+    };
+  }
+  root.addEventListener('close', () => {
+    pointers.clear();
+    safari = tap = null;
+  });
   cv.onpointerdown = e => {
+    if (e.button !== 0) return;
     tip.hidden = true;
+    safari = null;
     cv.setPointerCapture(e.pointerId);
-    drag = [e.clientX, e.clientY, lng, lat]
+    pointers.set(e.pointerId, position(e));
+    tap = pointers.size === 1 ? position(e) : null;
   };
   cv.onpointermove = e => {
     tip.hidden = true;
-    if (!drag && e.pointerType === 'mouse') {
+    if (!pointers.size && e.pointerType === 'mouse') {
       let a = Math.round(lat - (e.offsetY - h / 2) / sy),
         b = wrap(Math.round(lng + (e.offsetX - w / 2) / s));
       if (Math.abs(a) <= 60) {
@@ -440,20 +513,24 @@ export async function mount(root, current, currentId) {
         tip.hidden = false
       }
     }
-    if (!drag || z === 1) return;
-    lng = wrap(drag[2] - (e.clientX - drag[0]) / s);
-    lat = drag[3] + (e.clientY - drag[1]) / sy;
-    if (!frame) frame = requestAnimationFrame(() => {
-      frame = 0;
-      map()
-    })
+    if (!pointers.has(e.pointerId)) return;
+    const point = position(e);
+    if (tap && Math.hypot(point.x - tap.x, point.y - tap.y) <= 6) return;
+    tap = null;
+    const from = midpoint();
+    pointers.set(e.pointerId, point);
+    const to = midpoint();
+    transform(to.distance / from.distance, from, to);
   };
   cv.onpointerleave = () => tip.hidden = true;
-  cv.onpointercancel = () => drag = null;
+  cv.onpointercancel = cv.onlostpointercapture = e => {
+    if (pointers.delete(e.pointerId)) tap = null;
+  };
   cv.onpointerup = e => {
-    let d = drag;
-    drag = null;
-    if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 6) return;
+    if (!pointers.delete(e.pointerId)) return;
+    const start = tap, end = position(e);
+    tap = null;
+    if (!start || Math.hypot(end.x - start.x, end.y - start.y) > 6) return;
     let x = e.offsetX,
       y = e.offsetY,
       hit = marks.find(([a, b, l, m]) => x >= a && x <= a + l && y >= b && y <= b + m);
