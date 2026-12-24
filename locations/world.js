@@ -39,27 +39,38 @@ async function unpack(file) {
     bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   return JSON.parse(new TextDecoder().decode(bytes));
 }
-let regions = [];
+let regions = [], add;
 async function catalog() {
-  const [sample, {places,zones}, shapes] = await Promise.all([
-    fetch('locations/sample.json').then(r=>r.json()), unpack('places.gz'),
-    unpack('locations/regions.gz').catch(()=>[])
+  const [sample, first] = await Promise.all([
+    fetch('locations/sample.json').then(r=>r.json()), unpack('places.gz')
   ]);
-  regions = shapes;
   const countries = new Intl.DisplayNames(['en'], {type:'region'});
   const cities = sample.cities, original = new Map(cities.map(c=>[c[0],c]));
-  const labels = new Map();
-  for (const [name,lat,lon,m,cc,state,zone] of places) {
-    const old = original.get(name);
-    if (old && Math.abs(old[1]-lat)<.2 && Math.abs(old[2]-lon)<.2) continue;
-    const key = cc+state;
-    if (!labels.has(key)) labels.set(key,[state,countries.of(cc)].filter(Boolean).join(', '));
-    cities.push([name,lat,lon,m/1000,labels.get(key),zones[zone]]);
-  }
+  // See pack-places.py for the columns.
+  add = ({areas,names,lat,lon,meters,area}) => {
+    const labels = areas.map(([cc,state])=>[state,countries.of(cc)].filter(Boolean).join(', '));
+    names.forEach((name,i) => {
+      const a = lat[i]/1000, b = lon[i]/1000, old = original.get(name);
+      if (old && Math.abs(old[1]-a)<.2 && Math.abs(old[2]-b)<.2) return;
+      cities.push([name,a,b,meters[i]/1000,labels[area[i]],areas[area[i]][2]]);
+    });
+  };
+  add(first);
   return cities;
 }
-let records, boundaries;
+let records, boundaries, others;
+// The largest places. allPlaces() adds the others to the same list, keeping these positions.
 export const catalogReady = () => records ??= catalog().catch(e => { records = null; throw e; });
+export const allPlaces = () => others ??= Promise.all([
+  catalogReady(), unpack('locations/places-more.gz'),
+  unpack('locations/regions.gz').catch(()=>[])
+]).then(([cities,more,shapes]) => {
+  for (const shape of shapes) for (const r of shape[7])
+    for (let i=2;i<r.length;i++) r[i] += r[i-2];
+  regions = shapes;
+  add(more);
+  return cities;
+}).catch(e => { others = null; throw e; });
 
 // Natural Earth polygons in hundredths of a degree, smallest regions first.
 function area(x,y) {
@@ -115,8 +126,14 @@ export async function initial() {
   const cities = await catalogReady();
   const [type, pair] = fragment.split('=');
   const [a,b] = (pair || '').split(',').map(Number);
-  const id = legacy ? Number(legacy) : type === 'point' ? -1 :
+  const find = () => legacy ? Number(legacy) : type === 'point' ? -1 :
     cities.findIndex(c => c[1] === a && c[2] === b);
+  let id = find();
+  // A small town, or the name of a point, needs the full list. Without it the replay still works.
+  if (id < 0) {
+    await allPlaces().catch(console.warn);
+    id = find();
+  }
   if (!Number.isInteger(id) || (!cities[id] && !(id === -1 && Math.abs(a)<=90 && Math.abs(b)<=180))) return {id:0};
   const site = cities[id] || point(a,b,cities);
   url.searchParams.delete('city');

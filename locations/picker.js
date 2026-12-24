@@ -6,7 +6,7 @@ async function resource(file, type) {
   if (!response.ok) throw Error(file);
   return response[type]();
 }
-import {dates,datesReady,catalogReady,coverage,point,load,watch as play} from './world.js';
+import {dates,datesReady,catalogReady,allPlaces,coverage,point,load,watch as play} from './world.js';
 export async function mount(root, current, currentId, currentSite, calendar, countVisible) {
   const [cities,[topo, states],html] = await Promise.all([
     catalogReady(), resource('boundaries.json','json'), resource('picker.html','text'), datesReady()
@@ -70,14 +70,29 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
   root.addEventListener('keydown', e => e.stopPropagation());
   // Bucket markers once. Only project the visible tiles during pan and zoom.
   const tiles = new Map(), leaders = new Map();
-  cities.forEach(([,a,b],i)=>{
-    const key = Math.floor(a/5)*72 + Math.floor((b+180)/5)%72;
-    if (!tiles.has(key)) tiles.set(key,[]);
-    tiles.get(key).push(i);
-    const cell = Math.round(a)*360+wrap(Math.round(b));
-    if (!leaders.has(cell)) leaders.set(cell,i);
+  const names = [];
+  let complete = false;
+  function indexPlaces() {
+    for (let i=names.length;i<cities.length;i++) {
+      const [name,a,b,,region] = cities[i];
+      names.push(norm(name+' '+region));
+      const key = Math.floor(a/5)*72 + Math.floor((b+180)/5)%72;
+      if (!tiles.has(key)) tiles.set(key,[]);
+      tiles.get(key).push(i);
+      const cell = Math.round(a)*360+wrap(Math.round(b));
+      if (!leaders.has(cell)) leaders.set(cell,i);
+    }
+  }
+  indexPlaces();
+  // Smaller places follow, so the map can open without waiting for them.
+  const placesReady = allPlaces().catch(console.warn).then(() => {
+    complete = true;
+    indexPlaces();
+    if (!w) return;
+    if (id < 0) render();
+    else map();
+    if (!res.hidden) find();
   });
-  const names = cities.map(c => norm(c[0]+' '+c[4]));
   let day = dates.indexOf(current),
     id = currentId,
     z = 7,
@@ -393,7 +408,8 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
       for (const i of ranked.slice(0,3)) option(panel,cities[i][0],estimate(i),()=>choose(i));
     }
     timer = setTimeout(() => {
-      if (gridDay === day) rank();
+      const rankAll = () => placesReady.then(() => { if (!signal.aborted) rank(); });
+      if (gridDay === day) rankAll();
       else coverage(key,signal).then(({counts,north:top,south:bottom,rows,columns,step,west}) => {
         if (columns!==360 || step!==1 || west!==-180) throw Error("Unsupported grid");
         south=bottom;
@@ -413,7 +429,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
         gridDay = day;
         rendered = -1;
         map();
-        rank();
+        rankAll();
       }).catch(() => {
         if (!signal.aborted) {
           cv.setAttribute('aria-busy','false');
@@ -474,7 +490,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     }
     matches.push(...prefix,...other);
     for (const i of matches.slice(0,5)) option(res,cities[i][0],null,()=>choose(i),cities[i][4]);
-    if (!matches.length) res.textContent = 'No matches';
+    if (!matches.length) res.textContent = complete ? 'No matches' : 'Searching…';
     res.hidden = false;
   }
   input.oninput = input.onfocus = input.onclick = find;
