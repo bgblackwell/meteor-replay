@@ -205,6 +205,11 @@
 <dialog id="about" aria-labelledby="about-title" tabindex="-1">
   <div id="about-head">
     <h2 id="about-title">About Meteor Replay</h2>
+    <details hidden>
+      <summary>Usage analytics</summary>
+      <p>We use PostHog to understand which nights, showers and controls people explore. A random ID connects activity in this tab. We measure time on screen and use broad device and referral categories. We don’t record your screen or send your chosen location. PostHog receives your IP address when your browser connects.</p>
+      <label><input type="checkbox" id="usage-enabled"> Share usage data on this browser (reloads the page)</label>
+    </details>
     <button id="about-close" type="button" aria-label="Close">×</button>
   </div>
   <p class="lead"><strong>Every streak you see is a real meteor recorded by cameras.</strong> This replay reconstructs the view from the ground at the time and place shown.</p>
@@ -235,6 +240,7 @@
     <p>Shower names from the <a href="https://iaumdc.astro.sk/downloads">IAU Meteor Data Center</a>. Perseid peak from the <a href="https://www.imo.net/files/meteor-shower/cal2026.pdf#page=11">2026 IMO calendar</a>. Other 2026 shower dates and speeds from the <a href="https://www.amsmeteors.org/">American Meteor Society</a>’s activity outlooks. Approximate ranges and speeds (≈) use the <a href="https://github.com/wmpg/WesternMeteorPyLib/blob/master/wmpl/share/gmn_shower_table_20230518.txt">GMN shower table</a>.</p>
   </details>
 </dialog>
+<script src="insights.js"></script>
 <script src="stars.js?v=0.30.0"></script>
 <script id="viewer-source" type="text/plain" data-src="sky.js?v=0.30.0"></script>
 <script src="night.js?v=0.30.0" onerror="document.getElementById('night-status').textContent = 'Couldn’t load Meteor Replay. Check your connection and refresh the page.'"></script>
