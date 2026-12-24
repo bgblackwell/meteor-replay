@@ -49,7 +49,7 @@ function validateNight(data, key) {
   const status = document.getElementById("night-status");
   const keys = new URLSearchParams(location.search).getAll("night");
   const key = keys[0] ?? "2026-12-13";
-  const fail = message => { status.textContent = message; };
+  const fail = message => { window.replayMetric?.("night_load_failed"); status.textContent = message; };
   if (keys.length > 1 || !validNightKey(key))
     return fail("Invalid night. Use an evening date in YYYY-MM-DD format.");
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: NIGHT_ZONE }).format(new Date());
@@ -140,6 +140,7 @@ function setupCalendar(years, initialIndex, read) {
   const go = key => {
     dialog.close();
     if (key === current) return;
+    window.replayMetric?.("night_chosen", {destination: key, source: featured ? "featured" : "calendar"});
     const url = new URL(location.href);
     url.searchParams.set("night", key);
     url.searchParams.delete("meteor");
@@ -372,6 +373,7 @@ function setupCalendar(years, initialIndex, read) {
         watch.textContent = "Watch fireball";
         watch.className = "watch-fire";
         watch.onclick = () => {
+          window.replayMetric?.("featured_example", {destination: key});
           if (key === current) {
             dialog.close();
             playFeatured(pick.id);
@@ -404,6 +406,7 @@ function setupCalendar(years, initialIndex, read) {
     }
   }
   el("choose-night").onclick = () => {
+    window.replayMetric?.("calendar_opened");
     selectedDate = current; monthKey = current.slice(0,7);
     featured = false; render(); dialog.showModal(); dialog.scrollTop = 0;
   };
@@ -422,7 +425,7 @@ function setupCalendar(years, initialIndex, read) {
   year.onclick = () => choose(year);
   month.onclick = () => choose(month);
   el("calendar-mode").onclick = () => { featured = false; render(); };
-  el("featured-mode").onclick = () => { featured = true; dialog.scrollTop = 0; render(); };
+  el("featured-mode").onclick = () => { if (!featured) window.replayMetric?.("featured_opened"); featured = true; dialog.scrollTop = 0; render(); };
 }
 
 function checkIndex(index, year) {

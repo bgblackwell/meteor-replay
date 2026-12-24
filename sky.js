@@ -410,9 +410,11 @@ function applyView() {
   $("zoom-slider").setAttribute("aria-valuetext", `${zoom.toFixed(1)} times`);
 }
 // Zoom by a factor, keeping the sky under the point (x, y) in place (px from the canvas center).
+let countedZoom = false;
 function zoomAt(factor, x, y) {
   const before = zoom;
   zoom = Math.max(1, Math.min(8, zoom * factor));
+  if (!countedZoom && zoom !== before) { countedZoom = true; window.replayMetric?.("sky_zoomed"); }
   panX = x - (x - panX) * zoom / before;
   panY = y - (y - panY) * zoom / before;
   applyView();
@@ -817,7 +819,11 @@ function showerTag(s) {
   b.type = "button"; b.className = s.peak ? "tag peak" : "tag"; b.dataset.shower = s.code;
   b.textContent = s.peak ? `✦ ${s.name} at peak` : `${s.name} active`;
   b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "shower-info");
-  b.onclick = () => showShower(b.getAttribute("aria-expanded") === "true" ? null : b);
+  b.onclick = () => {
+    const opening = b.getAttribute("aria-expanded") !== "true";
+    showShower(opening ? b : null);
+    if (opening) window.replayMetric?.("shower_opened", {shower: s.code, source: b.closest("#shower-more") ? "other_tag" : "main_tag"});
+  };
   return b;
 }
 function showTitleCard() {
@@ -854,11 +860,16 @@ function showTitleCard() {
     t.type = "button"; t.className = "tag more"; t.setAttribute("aria-controls", "shower-more"); t.setAttribute("aria-expanded", "false");
     const label = () => t.textContent = more.hidden ? `+ ${rest.length} other shower${rest.length > 1 ? "s" : ""} ⌄` : "Show fewer ⌃";
     t.onclick = () => {
+      if (more.hidden) window.replayMetric?.("other_showers_expanded", {showers: rest.map(s => s.code)});
+      toggleOtherShowers();
+    };
+    function toggleOtherShowers() {
       const closing = !more.hidden, hadFocus = more.contains(document.activeElement);
       if (closing && document.querySelector('#shower-more .tag[aria-expanded="true"]')) showShower(null);
       more.hidden = closing; t.setAttribute("aria-expanded", String(!closing)); label();
       if (hadFocus) t.focus();
-    };
+    }
+    t.expandForRestore = toggleOtherShowers;
     label(); row.append(t, more);
   }
   $("showers").hidden = false;
@@ -895,7 +906,10 @@ function exampleButton(code, pick) {
   const name = SHOWERS[code] || "meteor";
   const article = /^[aeiou]/i.test(name) ? "an" : "a";
   button.append("Watch " + article + " " + name, day);
-  button.onclick = () => watchExample(pick);
+  button.onclick = () => {
+    window.replayMetric?.("shower_example_requested", {shower: code, destination: pick.date});
+    watchExample(pick);
+  };
   return button;
 }
 
@@ -995,6 +1009,7 @@ function nextSkipIndex() {
 skipMeteor.onclick = () => {
   const index = nextSkipIndex(), target = meteors[index];
   if (!target || replay) return;
+  window.replayMetric?.("meteor_skipped_to");
   const start = Math.max(now, target.t - 0.5);
   if (start > now) jump(start);
   skip = { index, until: Math.min(DAWN, target.t + Math.max(2, target.duration)) };
@@ -1053,7 +1068,8 @@ const feedNotes = {
   long: "Longest by recorded duration across the whole night",
   arc: "Farthest across the sky by angular distance"
 };
-function showFeed(mode) {
+function showFeed(mode, restoring = false) {
+  if (!restoring && mode !== feedMode) window.replayMetric?.("table_changed", {mode});
   feedMode = mode;
   for (const id of Object.keys(feedNotes))
     $(id + "-mode").setAttribute("aria-pressed", id === mode);
@@ -1271,6 +1287,7 @@ track.onpointermove = e => {
 track.onpointerleave = () => { if (!scrub) hideTip(); };
 track.onpointerup = track.onpointercancel = track.onlostpointercapture = e => {
   if (scrub?.id !== e.pointerId) return;
+  if (e.type === "pointerup") window.replayMetric?.("timeline_scrubbed");
   const resume = scrub.resume;
   scrub = null;
   hideTip();
@@ -1281,6 +1298,7 @@ track.onkeydown = (e) => {
   let t = step != null ? now + step * (e.shiftKey && Math.abs(step) === 60 ? 10 : 1)
     : e.key === "Home" ? DUSK : e.key === "End" ? DAWN : null;
   if (t == null) return;
+  window.replayMetric?.("timeline_scrubbed");
   e.preventDefault();
   userTook();
   jump(Math.max(DUSK, Math.min(DAWN, Math.round(t / 60) * 60)));
@@ -1294,7 +1312,7 @@ for (let i = 0; i <= 4; i++) {
   tick.style.left = (100 * (t - DUSK) / (DAWN - DUSK)) + "%";
   $("hours").append(tick);
 }
-$("play").onclick = $("fs-play").onclick = () => { userTook(); setPlaying(!playing); };
+$("play").onclick = $("fs-play").onclick = () => { userTook(); setPlaying(!playing); window.replayMetric?.("playback_changed", {playing}); };
 
 // Pointer release already handles these surfaces. Suppress the extra click
 // that can otherwise land on a newly opened sheet directly under the finger.
@@ -1411,7 +1429,7 @@ document.addEventListener("keydown", e => {
   else desktopActivity();
 });
 smallScreen.addEventListener("change", () => { if (fullscreenOn()) syncToolbar(); });
-$("fs-rate").onchange = (e) => { userTook(); setSpeed(Number(e.target.value)); };
+$("fs-rate").onchange = (e) => { userTook(); setSpeed(Number(e.target.value)); window.replayMetric?.("speed_chosen", {speed}); };
 // iPadOS can present a desktop user agent. Installation still requires the Share menu.
 const appleMobile = /iPhone|iPod|iPad/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -1429,6 +1447,7 @@ guide.onclick = e => {
 };
 guide.onclose = () => install.focus({ preventScroll: true });
 function setFull(on) {
+  if (on !== fullscreenOn()) window.replayMetric?.("fullscreen_changed", {enabled: on});
   openMenu(false);
   dome.classList.toggle("full", on);
   document.body.classList.toggle("full", on);
@@ -1462,7 +1481,7 @@ for (const group of [$("speeds"), $("fs-speeds")]) {
     b.textContent = value + "×";
     b.dataset.speed = value;
     b.setAttribute("aria-pressed", value === speed);
-    b.onclick = () => { userTook(); setSpeed(value); };
+    b.onclick = () => { userTook(); setSpeed(value); window.replayMetric?.("speed_chosen", {speed: value}); };
     group.append(b);
   }
 }
@@ -1551,8 +1570,9 @@ function drawSelected(m) {
 }
 
 const phone = matchMedia("(max-width: 820px) and (orientation: portrait), (max-width: 560px)");     // on phones the details slide up from the bottom
-function select(m) {
+function select(m, source = feedMode) {
   if (m === selected) return;
+  if (m) window.replayMetric?.("meteor_selected", {source, meteor: m.id});
   if (replay) m ? stopReplay() : returnFromReplay();  // a new meteor stops a replay; closing goes back
   redraw = true;
   // Recover keyboard focus before hiding the inspector or clearing aria-current.
@@ -1633,7 +1653,7 @@ function skyTap(hit, e) {
   }
   lastTap = e.pointerType === "touch" ? e : null;
   if (!hit) revealControls();
-  select(hit);
+  select(hit, "sky");
 }
 function resetZoom() {
   lastTap = null;
@@ -1702,6 +1722,7 @@ function showMeteorShower(open) {
   $("mi-shower").setAttribute("aria-expanded", String(open));
   if (selected) $("mi-shower").textContent = `${showerPlural(selected.shower)} ${open ? "−" : "+"}`;
   if (open) {
+    window.replayMetric?.("shower_opened", {shower: selected.shower, source: "meteor_details"});
     const card = $("mi-shower-info");
     card.replaceChildren(...showerInfoNodes(selected.shower));
     card.scrollIntoView({ block: "nearest" });
@@ -1722,7 +1743,11 @@ function showSection(id) {
   $("details").scrollTop = 0;
 }
 for (const button of detailButtons) {
-  button.onclick = () => showSection(button.getAttribute("aria-controls"));
+  button.onclick = () => {
+    const section = button.getAttribute("aria-controls");
+    if (button.getAttribute("aria-pressed") !== "true") window.replayMetric?.("meteor_section", {section});
+    showSection(section);
+  };
 }
 function showDetails(m) {
   const compass = COMPASS[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8];
@@ -1831,12 +1856,12 @@ function watchExample(pick) {
   location.reload();
 }
 function restoreSource(source) {
-  showFeed(source.feedMode);
+  showFeed(source.feedMode, true);
   foldFeed(source.folded);
   for (const [id, checked] of source.display) if ($(id)) $(id).checked = checked;
   if (source.shower) {
     const tag = document.querySelector('.tag[data-shower="' + source.shower + '"]');
-    if (tag?.closest("#shower-more") && $("shower-more").hidden) document.querySelector(".tag.more").click();
+    if (tag?.closest("#shower-more") && $("shower-more").hidden) document.querySelector(".tag.more").expandForRestore();
     if (tag) showShower(tag);
   }
   restoreView(source);
@@ -1896,6 +1921,7 @@ function framing(m) {
 
 function startReplay(m) {
   if (!m || !(m.duration > 0)) return;
+  window.replayMetric?.("meteor_replay_requested", {meteor: m.id});
   cancelTimers();
   if (skip) setSpeed(speed);
   const snap = replay?.snap ?? viewSnapshot();
@@ -2011,13 +2037,15 @@ resize();
 showTitleCard();
 setPlaying(playing);
 jump(now);
+window.replayMetric?.("night_ready", {night: NIGHT.date, load_ms: Math.round(performance.now()),
+  main_shower: nightShowers[0]?.code, other_showers: nightShowers.slice(1).map(s => s.code)});
 requestAnimationFrame(frame);
 
 // Start only a visible trajectory in the requested observing night.
 function playFeatured(id) {
   const target = meteors.find(m => m.id === id);
   if (!target) return;
-  select(target);
+  select(target, "example_or_link");
   startReplay(target);
 }
 const requestedMeteor = new URLSearchParams(location.search).get("meteor");
