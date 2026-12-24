@@ -4,12 +4,16 @@ Nothing here knows about Albuquerque: it lists GMN's files, says which changed s
 a manifest, and downloads them completely or not at all. Building nights for a
 place is the caller's job (pipeline/update.py with trim.py today).
 """
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import gzip
+from http.client import HTTPException
 import re
 import shutil
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+import zlib
 
 BASE = "https://globalmeteornetwork.org/data/traj_summary_data/"
 AGENT = "meteor-replay-data (+https://github.com/bgblackwell/meteor-replay)"
@@ -22,6 +26,18 @@ class Offline(Exception):
     """GMN could not be reached, or a file changed under us. Try again next pass."""
 
 
+def retry_after(value):
+    """Seconds to wait from a Retry-After header, which may be a number or a date. 1 to 300."""
+    try:
+        seconds = int(value)
+    except (TypeError, ValueError):
+        try:
+            seconds = (parsedate_to_datetime(value) - datetime.now(timezone.utc)).total_seconds()
+        except (TypeError, ValueError):
+            seconds = 60
+    return max(1, min(seconds, 300))
+
+
 def request(url, method="GET", headers=None, timeout=60):
     time.sleep(PAUSE)
     headers = {"User-Agent": AGENT, **(headers or {})}
@@ -32,19 +48,22 @@ def request(url, method="GET", headers=None, timeout=60):
             if (error.code < 500 and error.code != 429) or attempt == 3:
                 raise Offline(f"{url}: HTTP {error.code}") from error
             if error.code == 429:
-                time.sleep(min(int(error.headers.get("Retry-After") or 60), 300))
+                time.sleep(retry_after(error.headers.get("Retry-After")))
                 continue
-        except (URLError, OSError) as error:
+        except (URLError, OSError, HTTPException) as error:
             if attempt == 3:
                 raise Offline(f"{url}: {error}") from error
         time.sleep(10 * 2 ** attempt)
 
 
 def _index(url):
-    with request(url, headers={"Accept-Encoding": "gzip"}) as response:
-        body = response.read()
-        if response.headers.get("Content-Encoding") == "gzip":
-            body = gzip.decompress(body)
+    try:
+        with request(url, headers={"Accept-Encoding": "gzip"}) as response:
+            body = response.read()
+            if response.headers.get("Content-Encoding") == "gzip":
+                body = gzip.decompress(body)
+    except (OSError, EOFError, HTTPException, zlib.error) as error:   # cut off partway
+        raise Offline(f"{url}: {error}") from error
     return body.decode("utf-8", "replace")
 
 
@@ -81,7 +100,7 @@ def download(url, path, expected=None):
             with request(url, headers={"Accept-Encoding": "gzip"}, timeout=300) as src, path.open("wb") as dst:
                 body = gzip.GzipFile(fileobj=src) if src.headers.get("Content-Encoding") == "gzip" else src
                 shutil.copyfileobj(body, dst, 1 << 20)
-        except (OSError, EOFError) as error:
+        except (OSError, EOFError, HTTPException, zlib.error) as error:
             if attempt == 2:
                 raise Offline(f"{path.name}: {error}") from error
             time.sleep(30)
