@@ -80,12 +80,15 @@ ISSUE = "R2 usage warning"
 
 
 def alert(warnings, title=ISSUE, run=None):
-    """Keep one GitHub issue open while there are warnings. GitHub emails Ben when it opens."""
+    """Keep one GitHub issue open while there are warnings.
+
+    GitHub emails only people who watch the repository, are assigned or are mentioned, so it assigns and mentions Ben."""
+    owner = os.environ.get("GITHUB_REPOSITORY_OWNER") or "bgblackwell"
     run = run or (lambda *a: subprocess.run(["gh", *a], check=True, capture_output=True, text=True).stdout)
     issues = json.loads(run("issue", "list", "--state", "open", "--limit", "200", "--json", "number,title"))
     numbers = [str(i["number"]) for i in issues if i["title"] == title]
     if warnings and not numbers:
-        run("issue", "create", "--title", title, "--body", "\n".join(warnings) + "\n\nTo stop all public reads: "
+        run("issue", "create", "--title", title, "--assignee", owner, "--body", f"@{owner} " + "\n".join(warnings) + "\n\nTo stop all public reads: "
             "Cloudflare dashboard, R2, the bucket, Settings, disable the Public Development URL (and any custom domain).")
     elif not warnings:
         for number in numbers:
