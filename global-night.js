@@ -18,8 +18,9 @@
      UNAVAILABLE    a download failed, a file is damaged, or the browser is older than
                     Safari 16.4, Chrome 80 or Firefox 113 and cannot open gzip
    GlobalNight.coverage(date, { base, signal }) returns the map's grid for that evening:
-   { date, counts, fireballs, north: 60, west: -180, rows: 121, columns: 360 }. Cell
-   [row * 360 + column] is at latitude 60 - row, longitude column - 180. counts is how many
+   { date, counts, fireballs, north, south, west, east, step, rows, columns }. Cell
+   [row * columns + column] is at latitude north - row * step, longitude west + column * step.
+   Always read the bounds: nights published earlier stop at 60, later ones at 65. counts is how many
    meteors the viewer would show there. fireballs is the brightest one's magnitude times
    -10, or 0 when none reached -4.5. It is an estimate: sea level, whole degrees, and
    dates by longitude rather than by the place's own clock.
@@ -289,19 +290,23 @@ async function load(request, { base = "global-nights/", signal } = {}) {
   };
 }
 
-const CELLS = 121 * 360;
+// Evenings published before indexes had a "grid" have only this one, at index.coverage.
+const LEGACY = { north: 60, south: -60, west: -180, east: 179, step: 1, rows: 121, columns: 360 };
 async function coverage(date, { base = "global-nights/", signal } = {}) {
   realDate(date);
   const notBuilt = fail("NOT_BUILT", "The night of " + date + " is not in the global archive");
   const index = await readIndex(base, date, signal, notBuilt);
-  if (index.edge || !index.coverage) throw notBuilt;
+  if (index.edge || !index.grid && !index.coverage) throw notBuilt;
   if (Date.parse(date + "T00:00:00Z") + 2 * DAY > Date.parse(index.through))
     throw fail("NOT_SETTLED", "Recordings for " + date + " are not complete yet");
-  const bytes = await read(base, date + "/coverage." + index.coverage + ".gz", signal);
-  if (bytes.length !== 3 * CELLS) throw fail("UNAVAILABLE", "Damaged coverage " + date);
-  const counts = new Uint16Array(CELLS);
-  for (let i = 0; i < CELLS; i++) counts[i] = bytes[2 * i] | bytes[2 * i + 1] << 8;
-  return { date, counts, fireballs: bytes.slice(2 * CELLS), north: 60, west: -180, rows: 121, columns: 360 };
+  const { hash, north, south, west, east, step, rows, columns } = index.grid || { ...LEGACY, hash: index.coverage };
+  const bytes = await read(base, date + (index.grid ? "/grid." : "/coverage.") + hash + ".gz", signal);
+  const cells = rows * columns;
+  if (!(cells > 0) || bytes.length !== 3 * cells || north - (rows - 1) * step !== south || west + (columns - 1) * step !== east)
+    throw fail("UNAVAILABLE", "Damaged coverage " + date);
+  const counts = new Uint16Array(cells);
+  for (let i = 0; i < cells; i++) counts[i] = bytes[2 * i] | bytes[2 * i + 1] << 8;
+  return { date, counts, fireballs: bytes.slice(2 * cells), north, south, west, east, step, rows, columns };
 }
 
 root.GlobalNight = { load, coverage };

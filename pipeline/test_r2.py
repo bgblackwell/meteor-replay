@@ -61,7 +61,7 @@ class R2(unittest.TestCase):
         self.assertEqual(self.cloud.objects, {})
         self.push()
         keys = self.puts()
-        self.assertEqual(len([k for k in keys if "index" not in k and k != r2.STATE]), 5)      # 4 tiles, 1 coverage
+        self.assertEqual(len([k for k in keys if "index" not in k and k != r2.STATE]), 6)      # 4 tiles, 2 grids
         self.assertEqual(keys[-1], r2.STATE)
         last_tile = max(i for i, k in enumerate(keys) if k.startswith("v1/") and "index" not in k)
         self.assertLess(last_tile, min(i for i, k in enumerate(keys) if "index" in k))

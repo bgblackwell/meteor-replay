@@ -62,7 +62,7 @@ def measure(output):
         total = 0
         for path in folder.iterdir():
             size = path.stat().st_size
-            kind = path.name.split(".")[0] if path.name[0] in "ic" else "tile"
+            kind = path.name.split(".")[0] if path.name[0] in "icg" else "tile"
             kinds[kind] += 1
             sizes[kind] += size
             total += size

@@ -9,7 +9,8 @@ file (r2.py) says what is published, and under "gmn" what this job last saw. One
 2. Revisions: a month whose ETag changed is downloaded and the evenings that read it are
    rebuilt. The two newest months change every hour, so they are checked every HOT_HOURS.
    Older ones are taken as they change, newest first, at most --months in a pass; the rest
-   wait for the next pass. An empty bucket is therefore filled by the same passes.
+   wait for the next pass. An empty bucket is therefore filled by the same passes, and a month
+   with evenings from before indexes had a "grid" is rebuilt as if it had changed.
 3. Recent evenings that are not complete yet are rebuilt from the few daily files that cover
    them, every pass, so each place gets its night as soon as GMN has settled it there.
 4. Every Albuquerque night in what was built must equal the one trim.py builds.
@@ -143,20 +144,22 @@ def _pass(old, seen, folder, tiles, result, allow_drops, limit, now, jobs, log):
     files, hot = dict(seen["files"]), sorted(monthly)[-2:]
     hot_due = (allow_drops or not seen["hot_built"]
                or now - datetime.fromisoformat(seen["hot_built"]) >= timedelta(hours=HOT_HOURS))
+    outdated = {d[:4] + d[5:7] for d, e in old["evenings"].items()
+                if e.get("settled") and "grid" not in e and d not in seen["held"]}
     changed, current = {}, {}
     for month in sorted(monthly, reverse=True):
         before, item = files.get(month), monthly[month]
         if month in hot:
-            if not hot_due:
+            if not hot_due and month not in outdated:
                 continue
-        elif before and before["listed"] == item["listed"]:
+        elif before and before["listed"] == item["listed"] and month not in outdated:
             continue
         elif len(changed.keys() - set(hot)) >= limit:
             result["waiting"] += 1
             continue
         entry = dict(gmn.head(gmn.BASE + "monthly/" + item["name"]), listed=item["listed"])
         files[month] = current[month] = entry
-        if before and before["etag"] == entry["etag"]:
+        if before and before["etag"] == entry["etag"] and month not in outdated:
             continue
         if (before and before["length"] > 1 << 20 and entry["length"] < before["length"] / 2 and not allow_drops):
             raise ValueError(f"GMN's {month} summary shrank from {before['length']} to {entry['length']} bytes")

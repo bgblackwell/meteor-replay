@@ -93,7 +93,8 @@ class Updates(unittest.TestCase):
             if key.endswith("/index.json.gz"):
                 index = json.loads(gzip.decompress(body))
                 out[key] = index
-                names = [f"{n}.{v[-1]}.json.gz" for n, v in index["tiles"].items()] + [f"coverage.{index['coverage']}.gz"]
+                names = [f"{n}.{v[-1]}.json.gz" for n, v in index["tiles"].items()] + [f"coverage.{index['coverage']}.gz",
+                                                                                         f"grid.{index['grid']['hash']}.gz"]
                 for name in names:
                     out[key.replace("index.json.gz", name)] = objects[key.replace("index.json.gz", name)][0]
         return out
@@ -153,7 +154,7 @@ class Updates(unittest.TestCase):
             global_update.global_tiles.build([date(2026, 12, 1)], sources, out, catalog, edges=False, log=lambda *a: None)
             found.append({p.name: p.read_bytes() for p in out.glob("*/*")})
         self.assertEqual(*found)
-        counts, _ = coverage.read(gzip.decompress(next(v for k, v in found[0].items() if k.startswith("coverage"))))
+        counts, _ = coverage.read(gzip.decompress(next(v for k, v in found[0].items() if k.startswith("grid"))))
         self.assertGreater(max(counts), 0)
 
     def test_missing_daily_file_waits(self):
@@ -172,7 +173,7 @@ class Updates(unittest.TestCase):
         self.gmn.publish(self.rows, NOW - HOUR)
         result = self.run_pass(NOW + HOUR)
         self.assertEqual((result["changed"], result["sent"]), (["202610"], [str(OLD)]))
-        self.assertEqual(len(self.puts()), 4)                 # London's tile, coverage, index, state
+        self.assertEqual(len(self.puts()), 5)                 # London's tile, both grids, index, state
 
     def test_backlog_is_taken_newest_first_and_ends_the_same(self):
         first = self.run_pass(months=2)
@@ -183,6 +184,26 @@ class Updates(unittest.TestCase):
         other = self.new_cloud()
         self.run_pass(cloud=other)
         self.assertEqual(self.served(), self.served(other))
+
+    def test_evenings_from_before_the_taller_grid_are_rebuilt_once(self):
+        self.run_pass()
+        after = self.served()
+        state, _ = r2.read_state(self.cloud.bucket)
+        for day, entry in state["evenings"].items():          # as published before the change
+            del self.cloud.objects[f"v1/{day}/grid.{entry.pop('grid')}.gz"]
+            key = f"v1/{day}/index.json.gz"
+            index = json.loads(gzip.decompress(self.cloud.objects[key][0]))
+            del index["grid"]
+            entry["index"] = "before"
+            self.cloud.objects[key] = gzip.compress(json.dumps(index).encode()), {"ETag": '"x"'}
+        self.cloud.objects[r2.STATE] = gzip.compress(json.dumps(state).encode()), {"ETag": '"y"'}
+        first = self.run_pass(NOW + HOUR, months=0)           # newest months at once, though not due
+        self.assertEqual((first["waiting"], first["sent"][0]), (1, "2026-10-31"))
+        self.assertFalse([k for k in self.puts() if "/coverage." in k or "_" in k])      # nothing old is sent again
+        self.assertEqual(self.run_pass(NOW + 2 * HOUR)["changed"], ["202610"])
+        self.assertEqual(self.served(), after)
+        self.run_pass(NOW + 3 * HOUR)
+        self.assertEqual(self.puts(), [])
 
     def test_drop_is_held_reported_and_accepted(self):
         self.run_pass()
