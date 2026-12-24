@@ -25,9 +25,14 @@
 </nav>
 </div>
 <div class="legend">
-<div class="caption">Recorded meteors <button class="about" aria-label="Map data and credits" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button></div>
+<div class="caption">Recorded meteors <button class="about" aria-label="How camera coverage works" aria-controls="coverage-help" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></svg></button></div>
 <div class="scale"><div class="bar"></div><div class="ticks"></div></div>
-<div class="credits" hidden>City counts use the selected city’s coordinates. Elsewhere, estimates use the nearest point on a 1° grid. This sample covers 60° south to 60° north.<br><br>Global Meteor Network trajectories, CC BY 4.0. Boundaries from Natural Earth 1:110m and US Census 2017.</div>
+<div class="credits" id="coverage-help" hidden>
+  <strong>Why are some areas dark?</strong>
+  <p>At least two cameras in the Global Meteor Network need to capture the same meteor for us to trace its path.</p>
+  <p>Where few cameras overlap, or clouds block their view, we have fewer meteors to replay. A dark area can still have a busy sky.</p>
+  <small>Global Meteor Network (CC BY 4.0)<br>Map boundaries from Natural Earth and the US Census Bureau</small>
+</div>
 </div>
 </div>
 <div class="panel">

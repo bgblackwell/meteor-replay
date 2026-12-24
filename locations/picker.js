@@ -342,7 +342,7 @@ export async function mount(root, current, currentId) {
         render()
       })
     } else {
-      q('h3').textContent = 'Other cities this night';
+      q('h3').textContent = 'Top cities by meteor count';
       for (let i of cities.map((_, j) => j).filter(j => j !== id && values[j][day] > 0).sort((a, b) =>
           values[b][day] - values[a][day]).slice(0, 3)) option(panel, cities[i][0], values[i][day], () =>
         choose(i))
@@ -380,6 +380,7 @@ export async function mount(root, current, currentId) {
   about.onclick = () => showInfo(credits.hidden);
   box.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
+      if (!credits.hidden) e.preventDefault();
       showInfo(false);
       res.hidden = true
     }
