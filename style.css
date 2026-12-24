@@ -180,9 +180,11 @@ summary { cursor: pointer; min-height: 32px; }
 #about .actions dt { color: #edf4f1; }
 #about .actions dd { margin: 0; color: #a6b9b9; }
 #about details { margin-top: 14px; border-top: 1px solid #293b40; }
-#about details:last-of-type { border-bottom: 1px solid #293b40; }
+#about details:last-of-type, #about details:has(+ #usage-options[hidden]) { border-bottom: 1px solid #293b40; }
 #about summary { padding: 11px 0; cursor: pointer; font-weight: 600; color: #edf4f1; }
 #about summary:focus-visible { outline: 2px solid #ff8b89; outline-offset: 2px; }
+#usage-options label { min-height: 44px; font-weight: 600; }
+#about #usage-note { font-size: 14px; }
 #about details p { margin-top: 0; }
 @media (max-width: 480px) { #about { padding: 16px; } #about .actions div { grid-template-columns: 1fr; gap: 0; } }
 #menu .opt { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

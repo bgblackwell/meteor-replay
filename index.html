@@ -205,11 +205,6 @@
 <dialog id="about" aria-labelledby="about-title" tabindex="-1">
   <div id="about-head">
     <h2 id="about-title">About Meteor Replay</h2>
-    <details hidden>
-      <summary>Usage analytics</summary>
-      <p>We use PostHog to understand which nights, showers and controls people explore. A random ID connects activity in this tab. We measure time on screen and use broad device and referral categories. We don’t record your screen or send your chosen location. On page loads, PostHog uses your IP address to estimate your country. Only the country code is added to analytics. PostHog discards the IP address before storing events.</p>
-      <label><input type="checkbox" id="usage-enabled"> Share usage data on this browser (reloads the page)</label>
-    </details>
     <button id="about-close" type="button" aria-label="Close">×</button>
   </div>
   <p class="lead"><strong>Every streak you see is a real meteor recorded by cameras.</strong> This replay reconstructs the view from the ground at the time and place shown.</p>
@@ -238,6 +233,13 @@
     <p>Meteor observations from the <a href="https://globalmeteornetwork.org/data/">Global Meteor Network</a> (CC BY 4.0), trimmed and reprojected for this replay.</p>
     <p>Stars and constellations from <a href="https://github.com/ofrohn/d3-celestial">d3-celestial</a> by Olaf Frohn (BSD-3-Clause), with star data from Hipparcos.</p>
     <p>Shower names from the <a href="https://iaumdc.astro.sk/downloads">IAU Meteor Data Center</a>. Perseid peak from the <a href="https://www.imo.net/files/meteor-shower/cal2026.pdf#page=11">2026 IMO calendar</a>. Other 2026 shower dates and speeds from the <a href="https://www.amsmeteors.org/">American Meteor Society</a>’s activity outlooks. Approximate ranges and speeds (≈) use the <a href="https://github.com/wmpg/WesternMeteorPyLib/blob/master/wmpl/share/gmn_shower_table_20230518.txt">GMN shower table</a>.</p>
+  </details>
+  <details id="usage-options" hidden>
+    <summary>Usage analytics</summary>
+    <label><input type="checkbox" id="usage-enabled" aria-describedby="usage-note"> Share usage data</label>
+    <p id="usage-note">Changing this setting reloads the page and saves your choice in this browser.</p>
+    <p>We use PostHog to see which nights, showers and controls people explore. A random ID links activity in this tab, including time on screen, device type and referral source.</p>
+    <p>On page loads, PostHog estimates your country from your IP address. It keeps only the country code and discards the IP address before storing events. We don’t record your screen or send your chosen location.</p>
   </details>
 </dialog>
 <script src="insights.js"></script>

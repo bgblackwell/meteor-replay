@@ -10,7 +10,11 @@
     const allowed = () => !restricted && localStorage.getItem(disabled) !== "1";
     control.checked = allowed();
     control.disabled = !!restricted;
-    control.closest("details").hidden = false;
+    const options = control.closest("details");
+    options.hidden = false;
+    options.addEventListener("toggle", () => {
+      if (options.open) options.scrollIntoView({block: "start"});
+    });
     control.onchange = () => {
       if (control.checked) localStorage.removeItem(disabled);
       else { localStorage.setItem(disabled, "1"); sessionStorage.removeItem(visit); }
