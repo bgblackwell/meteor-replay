@@ -98,14 +98,7 @@ function lightCurve(s, peakAt, peakMag) {
 
 // Magnitude -> 0..1 on screen. A screen cannot show a 1000x range, so this squeezes it.
 const FAINTEST = 5.5;                                // about the naked-eye limit for a moving streak
-// Keep every sample admitted by visiblePath above the canvas stroke cutoff.
-const glow = (mag) => mag > FAINTEST ? 0 : Math.max(0.025, Math.min(1, (FAINTEST - mag) / 6.5));
-
-// A display-only exposure adjustment for inspecting a faint meteor. Preserve
-// its light curve, coordinates, timing, rankings and reported magnitude.
-function replayLift(m) {
-  return m.best.mag > 4 ? m.best.mag - 1.5 : 0;
-}
+const glow = (mag) => Math.max(0, Math.min(1, (FAINTEST - mag) / 6.5));
 
 
 // Illustrative colors, not measured spectra. Use the same hue on every replay.
@@ -590,7 +583,6 @@ function drawMeteor(m, age, strength = 1, fade = true) {
   const head = age / m.duration;
   const enhanced = $("enhanced").checked;
   const bright = unit((2 - m.best.mag) / 7);
-  const lift = replay?.m === m && fade && strength === 1 ? replayLift(m) : 0;
   const moving = fade && age !== Infinity;          // a streak in flight, not a long exposure trail
   for (let i = 1; i < m.path.length; i++) {
     const p = m.path[i - 1], q = m.path[i];
@@ -600,9 +592,15 @@ function drawMeteor(m, age, strength = 1, fade = true) {
     const lag = moving ? Math.max(0, age - q.s * m.duration) : 0;
     const left = moving ? lightAt(m, q.s, age) *
       (0.21 + 0.28 * bright + (0.79 - 0.28 * bright) * Math.exp(-lag / 0.075)) : 1;
-    const light = (lift ? glow(q.mag - lift) : q.glow) * strength * left;
-    if (light < 0.01) continue;
-    const part = Math.min(1, (head - p.s) / (q.s - p.s));  // smooth motion between points
+    // Clip the segment at the same visibility limit as its head.
+    if (p.mag > FAINTEST && q.mag > FAINTEST) continue;
+    const crossing = (FAINTEST - p.mag) / (q.mag - p.mag);
+    const start = p.mag > FAINTEST ? crossing : 0;
+    const end = q.mag > FAINTEST ? crossing : 1;
+    const light = (q.mag > FAINTEST ? p.glow : q.glow) * strength * left;
+    if (light <= 0) continue;
+    const part = Math.min(end, (head - p.s) / (q.s - p.s));
+    if (part <= start) continue;  // smooth motion between points
     // Long exposures reuse the instantaneous color without a delayed wake.
     const color = moving
       ? meteorTint(m, q.s, q.mag, lag, enhanced)
@@ -610,9 +608,9 @@ function drawMeteor(m, age, strength = 1, fade = true) {
                  : (q.naturalTint ??= meteorTint(m, q.s, q.mag, 0, false));
     const taper = moving ? 0.20 + 0.42 * left + 0.38 * Math.exp(-lag / 0.065) : 1;   // the tail narrows behind the head
     ctx.beginPath();
-    ctx.moveTo(p.x * R, p.y * R);
+    ctx.moveTo((p.x + (q.x - p.x) * start) * R, (p.y + (q.y - p.y) * start) * R);
     ctx.lineTo((p.x + (q.x - p.x) * part) * R, (p.y + (q.y - p.y) * part) * R);
-    const width = Math.max(0.7, 1.4 * pointSize(q.mag - lift) - 0.4) * strength;  // as wide as the head there
+    const width = Math.max(0.7, 1.4 * pointSize(q.mag) - 0.4) * strength;  // as wide as the head there
     if (strength === 1) {                            // a thin, faint halo hugging the streak
       ctx.strokeStyle = `rgba(${color},${light * 0.1})`;
       ctx.lineWidth = width * 3.2 * taper; ctx.stroke();
@@ -620,7 +618,7 @@ function drawMeteor(m, age, strength = 1, fade = true) {
     ctx.strokeStyle = `rgba(${color},${light})`;
     ctx.lineWidth = width * taper; ctx.stroke();
   }
-  if (moving && strength === 1) drawHead(m, age, enhanced, lift);
+  if (moving && strength === 1) drawHead(m, age, enhanced);
 }
 
 // Where the head is right now, with its brightness, or null once it has burned out.
@@ -631,7 +629,7 @@ function headAt(m, age) {
     if (head < p.s || head > q.s) continue;
     const f = (head - p.s) / (q.s - p.s);
     return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f,
-      mag: p.mag + (q.mag - p.mag) * f, glow: p.glow + (q.glow - p.glow) * f };
+      mag: p.mag + (q.mag - p.mag) * f };
   }
   return null;
 }
@@ -639,13 +637,13 @@ function headAt(m, age) {
 // The head: a point of light sized like a star of the same brightness, white-hot in the middle
 // and fading fast at the edge, with a faint, short glow around it. Only the brightest add a
 // slightly wider, very faint wing, as a camera shows.
-function drawHead(m, age, enhanced, lift) {
+function drawHead(m, age, enhanced) {
   const h = headAt(m, age);
-  if (!h) return;
-  const intensity = lift ? glow(h.mag - lift) : h.glow;
-  if (intensity <= 0.01) return;
+  // Visibility is decided by apparent magnitude, just as in visiblePath.
+  // The wake can be imperceptible while the moving point is still visible.
+  if (!h || h.mag > FAINTEST) return;
   const x = h.x * R, y = h.y * R, c = meteorTint(m, age / m.duration, h.mag, 0, enhanced);
-  const r = pointSize(h.mag - lift), a = Math.min(1, 0.3 + intensity);
+  const r = pointSize(h.mag), a = Math.min(1, 0.3 + glow(h.mag));
   const core = "255,255,255";
   const g = ctx.createRadialGradient(x, y, 0, x, y, r * 2.5);
   g.addColorStop(0, `rgba(${core},${a})`);
@@ -1818,8 +1816,8 @@ function showDetails(m) {
   $("mi-cams").textContent = known(m.cameras) ? `Recorded by ${m.cameras} camera${m.cameras === 1 ? "" : "s"}${where}` : "";
   const canReplay = known(m.duration) && m.duration > 0 && known(m.t);
   $("replay").disabled = !canReplay;
-  $("replay-note").hidden = canReplay && !replayLift(m);
-  $("replay-note").textContent = canReplay ? "This faint meteor is brightened for replay." : "No timing available for replay.";
+  $("replay-note").hidden = canReplay;
+  $("replay-note").textContent = canReplay ? "" : "Replay isn't available: this meteor has no timing.";
   showReplayButtons();
 }
 
