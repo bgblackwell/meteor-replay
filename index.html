@@ -31,6 +31,26 @@
 <meta name="claude:search" content="An interactive replay of real recorded meteors from sunset to sunrise. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
 <link rel="stylesheet" href="style.css?v=0.31.5">
+<!-- Request the opening night's files together, instead of one after another. night.js picks
+     these up in read(). A plain fetch, because Safari downloads fetch preloads a second time. -->
+<link rel="preload" as="script" href="sky.js?v=0.31.5">
+<script>
+(() => {
+  const params = new URLSearchParams(location.search), nights = params.getAll("night");
+  const night = nights[0] ?? "2026-12-13";  // night.js's default
+  if (nights.length > 1 || !/^\d{4}-\d\d-\d\d$/.test(night)) return;
+  const names = ["years", night.slice(0, 4)];
+  // Another place's night comes from the worldwide archive, not from nights/.
+  let place = params.has("city") || /^#(city|point)=/.test(location.hash);
+  try { place ||= !nights.length && !!localStorage.getItem("replay-location"); } catch {}
+  if (!place) names.push(night);
+  window.earlyFiles = {};
+  for (const name of names) {
+    const file = window.earlyFiles[name] = fetch("nights/" + name + ".json?v=0.31.5");
+    file.catch(() => {});  // night.js reports a failure when it uses the file
+  }
+})();
+</script>
 </head>
 <body>
 <p id="night-status" role="status">Loading the night sky…</p>
