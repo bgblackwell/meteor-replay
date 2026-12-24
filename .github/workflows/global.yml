@@ -1,12 +1,12 @@
 # Keeps the worldwide archive on Cloudflare R2 up to date with GMN. See pipeline/global_update.py.
-# NOT TURNED ON: it runs only by hand until Ben approves the schedule below. Uses the same
-# secrets and variables as r2.yml, and shares its queue so two uploads never overlap.
-# To pause it once on: Actions tab → Global data → ··· → Disable workflow.
+# Uses the same secrets and variables as r2.yml, and shares its queue so two uploads never overlap.
+# To pause it: Actions tab → Global data → ··· → Disable workflow.
 name: Global data
 
 on:
-  # schedule:
-  #   - cron: "47 * * * *"
+  schedule:
+    # Every hour at :47. GitHub starts many scheduled runs late and skips some.
+    - cron: "47 * * * *"
   workflow_dispatch:
     inputs:
       dry_run:
