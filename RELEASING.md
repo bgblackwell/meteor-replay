@@ -51,7 +51,7 @@ Ben's standing decision (2026-12-21): a handoff batch that passes review and tes
    git push origin main v0.27.2
    ```
 
-6. Verify the live site. https://bgblackwell.github.io/meteor-replay/ should serve files stamped with the new version after a normal refresh, with no console errors. Pages can take a minute or two.
+6. Verify the live site. https://meteorreplay.com/ should serve files stamped with the new version after a normal refresh, with no console errors. Pages can take a minute or two.
 
 At any time, `python3 release.py check` confirms that all stamps in index.html match VERSION.
 
