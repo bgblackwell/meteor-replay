@@ -1,0 +1,64 @@
+# Four-night pilot of the global archive on Cloudflare R2. Runs only when started by hand.
+# Needs repository secrets R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY and
+# R2_ANALYTICS_TOKEN, and repository variables R2_BUCKET and R2_PUBLIC_URL.
+# See pipeline/r2.py. The website never depends on this workflow.
+name: R2 pilot
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: plan shows what would be sent; push sends it and tests the public address
+        type: choice
+        options: [plan, push]
+        default: plan
+      evenings:
+        description: Evenings to build
+        default: 2026-08-12 2026-12-12 2026-12-13 2026-12-14
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r2
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET: ${{ vars.R2_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tests
+        run: |
+          python3 -B -m unittest pipeline/test_global.py
+          python3 -B -m unittest pipeline/test_r2.py
+      - name: Build tiles from GMN's monthly files
+        env:
+          EVENINGS: ${{ inputs.evenings }}
+        run: |
+          read -ra evenings <<< "$EVENINGS"
+          python3 -B pipeline/global_tiles.py --cache "$RUNNER_TEMP/gmn" --output "$RUNNER_TEMP/tiles" "${evenings[@]}"
+      - name: Plan or push
+        env:
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          MODE: ${{ inputs.mode }}
+        run: python3 -B pipeline/r2.py "$MODE" "$RUNNER_TEMP/tiles"
+      - name: Test the public address
+        if: inputs.mode == 'push'
+        env:
+          ADDRESS: ${{ vars.R2_PUBLIC_URL }}
+        run: |
+          case "$ADDRESS" in *.r2.dev*) cached="" ;; *) cached="--cached" ;; esac
+          python3 -B pipeline/r2.py check "$ADDRESS" $cached
+      - name: Usage this month
+        env:
+          R2_ANALYTICS_TOKEN: ${{ secrets.R2_ANALYTICS_TOKEN }}
+        run: python3 -B pipeline/r2.py usage
