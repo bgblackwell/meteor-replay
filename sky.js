@@ -843,6 +843,11 @@ function showTitleCard() {
   more.hidden = true; more.replaceChildren(); row.replaceChildren();
   if (!nightShowers.length) {
     if (!meteors.length) $("count-total").textContent = " recorded";
+    if (previewCity && !meteors.length) {
+      $("showers").hidden = false;
+      row.textContent = "No meteors recorded here that night. Choose another date or location.";
+      return;
+    }
     const mostlySporadic = showerCounts[""] > meteors.length / 2;
     $("showers").hidden = !mostlySporadic;
     if (mostlySporadic) {

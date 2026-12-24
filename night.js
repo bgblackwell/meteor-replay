@@ -2,8 +2,23 @@
 const locationPreview = ["localhost", "127.0.0.1"].includes(location.hostname) &&
   new URLSearchParams(location.search).get("locations") === "1";
 const previewCity = locationPreview && new URLSearchParams(location.search).get("city") || null;
+// Opt in separately while Claude's data covers only four pilot dates.
+const globalPilot = locationPreview && new URLSearchParams(location.search).get("archive") === "global";
+const globalDates = new Set(["2026-08-12", "2026-12-12", "2026-12-13", "2026-12-14"]);
+async function loadGlobalNight(key) {
+  const [, response] = await Promise.all([import("./global-night.js"), fetch("locations/sample.json")]);
+  if (!response.ok) throw Error("Missing location catalog");
+  const city = (await response.json()).cities[Number(previewCity)];
+  if (!city) throw Error("Unknown city");
+  const [name, lat, lon, heightKm, region, timeZone] = city;
+  const base = location.origin === "http://127.0.0.1:8737" ? "http://127.0.0.1:8736/" : "global-nights/";
+  return GlobalNight.load({date: key, name: region ? name + ", " + region : name,
+    lat, lon, heightKm, timeZone}, {version: DATA_VERSION, base});
+}
+
 async function loadPreviewCity(key) {
   if (!/^[1-9]\d{0,2}$/.test(previewCity)) throw Error("Unknown preview city");
+  if (globalPilot && globalDates.has(key)) return loadGlobalNight(key);
   const response = await fetch(`/__pilot/${previewCity}/${key}`);
   if (!response.ok) throw Error("Location unavailable");
   const data = await response.json();
@@ -78,7 +93,8 @@ function validateNight(data, key) {
   if (data.date !== key || typeof start !== "string" || !Number.isFinite(noon) ||
       new Intl.DateTimeFormat("sv-SE", {timeZone: NIGHT_ZONE}).format(noon) !== key || localHour.format(noon) !== "12:00:00" ||
       !Number.isInteger(dusk) || !Number.isInteger(dawn) || dusk % 60 || dawn % 60 ||
-      dusk <= 0 || dusk >= 36000 || dawn <= 36000 || dawn > 25 * 3600 ||
+      dusk <= 0 || dusk >= dawn || dawn > 25 * 3600 ||
+      (!data.observer && (dusk >= 36000 || dawn <= 36000)) ||
       !showers || Array.isArray(showers) || typeof showers !== "object" ||
       !Object.entries(showers).every(([code, name]) => /^[A-Za-z0-9]{1,12}$/.test(code) &&
         typeof name === "string" && name.trim()) || !Array.isArray(meteors))
@@ -138,7 +154,8 @@ function validateNight(data, key) {
       return fail(newest && key > newest ? "Recordings not yet available for " + key + "." : unavailable);
     }
     if (previewCity) status.textContent = "Preparing this sky…";
-    const data = previewCity ? await loadPreviewCity(key) : await read(key);
+    const data = previewCity ? await loadPreviewCity(key) :
+      globalPilot && globalDates.has(key) ? await loadGlobalNight(key) : await read(key);
     if (previewCity) NIGHT_ZONE = data.observer.timeZone;
     validateNight(data, key);
     NIGHT = data;
@@ -149,7 +166,15 @@ function validateNight(data, key) {
     viewer.src = document.getElementById("viewer-source").dataset.src;
     viewer.onerror = () => fail(error);
     document.body.append(viewer);
-  } catch { fail(error); }
+  } catch (err) {
+    const messages = {
+      NO_SUNSET: "This date has no sunset-to-sunrise replay at this location.",
+      NOT_BUILT: "This night is not in the global archive yet.",
+      NOT_SETTLED: "Recordings for this night are still being processed.",
+      UNAVAILABLE: "Couldn’t download this night. Check your connection and retry."
+    };
+    fail(globalPilot && Object.hasOwn(messages, err.code) ? messages[err.code] : error);
+  }
 })();
 
 // Shower peaks and fireball markers come from each year's index (trim.py SHOWER_PEAKS and
