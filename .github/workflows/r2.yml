@@ -1,7 +1,7 @@
 # Cloudflare R2: usage watch every 6 hours, and the four-night upload when started by hand.
 # Needs repository secrets R2_ACCOUNT_ID and R2_ANALYTICS_TOKEN (usage), R2_ACCESS_KEY_ID and
 # R2_SECRET_ACCESS_KEY (upload), and variables R2_BUCKET, R2_PUBLIC_URL and R2_BILLING_DAY.
-# See pipeline/r2.py. The website never depends on this workflow. If usage cannot be read
+# See pipeline/r2.py and pipeline/r2_usage.py. The website never depends on this workflow. If usage cannot be read
 # the run fails, and GitHub emails Ben.
 name: R2
 
@@ -40,13 +40,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test the alert
         if: inputs.mode == 'test-alert'
-        run: python3 -B pipeline/r2.py test-alert
+        run: python3 -B pipeline/r2_usage.py --test-alert
       - name: Usage this billing period
+        if: inputs.mode != 'test-alert'
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ANALYTICS_TOKEN: ${{ secrets.R2_ANALYTICS_TOKEN }}
           R2_BILLING_DAY: ${{ vars.R2_BILLING_DAY }}
-        run: python3 -B pipeline/r2.py usage --alert
+        run: python3 -B pipeline/r2_usage.py --alert
 
   upload:
     needs: usage        # no reading, no upload

@@ -153,33 +153,6 @@ class R2(unittest.TestCase):
         self.assertTrue(any("CORS" in p for p in ask()))
         self.assertTrue(any("cache" in p for p in r2.check(self.cloud.url, "x", "2022-11-30", True, log=quiet)))
 
-    def test_usage(self):
-        answer = lambda reads, size: {"data": {"viewer": {"accounts": [{
-            "ops": [{"sum": {"requests": reads}, "dimensions": {"actionType": "GetObject"}},
-                    {"sum": {"requests": 300}, "dimensions": {"actionType": "PutObject"}},
-                    {"sum": {"requests": 9e9}, "dimensions": {"actionType": "DeleteObject"}}],
-            "storage": [{"max": {"payloadSize": size, "metadataSize": 0, "objectCount": 9},
-                         "dimensions": {"bucketName": "b", "datetime": "x"}}] * 2}]}}}
-        now = datetime(2026, 12, 11, tzinfo=timezone.utc)
-        calm = r2.usage(answer(1000, 5e6), now)
-        self.assertEqual((calm["warnings"], calm["cost"], calm["used"]["writes"]), ([], 0, 300))
-        self.assertAlmostEqual(calm["projected"]["reads"], 3100)
-        # Warned at half used, or sooner when heading past the whole allowance.
-        self.assertEqual(len(r2.usage(answer(5_000_000, 5e6), datetime(2026, 12, 31, tzinfo=timezone.utc))["warnings"]), 1)
-        self.assertEqual(len(r2.usage(answer(1000, 5e9), now)["warnings"]), 1)
-        self.assertEqual(r2.usage(answer(3_000_000, 5e6), now)["warnings"], [])
-        busy = r2.usage(answer(10_000_000, 12e9), now)
-        self.assertEqual(len(busy["warnings"]), 2)
-        self.assertAlmostEqual(busy["cost"], round(21 * 0.36 + 2 * 0.0185, 2))
-        with self.assertRaises(r2.Failed):
-            r2.usage({"errors": [{"message": "no access"}]}, now)
-
-    def test_billing_period(self):
-        at = lambda *a: datetime(*a, tzinfo=timezone.utc)
-        self.assertEqual(r2.period(at(2026, 12, 24, 1), 24), (at(2026, 12, 24), at(2027, 1, 24)))
-        self.assertEqual(r2.period(at(2027, 1, 23), 24), (at(2026, 12, 24), at(2027, 1, 24)))
-        self.assertEqual(r2.period(at(2027, 3, 5), 31), (at(2027, 2, 28), at(2027, 3, 31)))
-
     def test_nothing_is_sent_without_room_or_without_a_reading(self):
         def broken():
             raise r2.Failed("no reading")
@@ -190,16 +163,6 @@ class R2(unittest.TestCase):
                 self.push(usage_now=lambda: {"used": {**IDLE["used"], **used}})
         self.assertEqual(self.cloud.objects, {})
 
-    def test_alert_keeps_one_issue(self):
-        calls, issues = [], []
-        def gh(*args):
-            calls.append(args[1])
-            return __import__("json").dumps(issues)
-        r2.alert(["half used"], run=gh)
-        issues.append({"number": 7, "title": r2.ISSUE})
-        r2.alert(["half used"], run=gh)
-        r2.alert([], run=gh)
-        self.assertEqual(calls, ["list", "create", "list", "list", "close"])
 
 
 if __name__ == "__main__":
