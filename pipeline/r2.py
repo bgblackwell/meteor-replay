@@ -154,11 +154,12 @@ def local(folder):
         entry = dict(index=global_tiles.digest(text), tiles=tiles, edge="edge" in index,
                      count=sum(listed[0] for listed in index["tiles"].values()),
                      settled=datetime.fromisoformat(index["through"]) >= datetime.fromisoformat(evening + "T00:00:00+00:00") + timedelta(days=2))
-        if "coverage" in index:
-            body = path.parent / f"coverage.{index['coverage']}.gz"
-            if not body.exists() or global_tiles.digest(gzip.decompress(body.read_bytes())) != index["coverage"]:
-                raise Failed(f"{body}: missing or damaged")
-            entry["coverage"] = index["coverage"]
+        for kind, key in (("grid", index.get("grid", {}).get("hash")), ("coverage", index.get("coverage"))):
+            if key:
+                body = path.parent / f"{kind}.{key}.gz"
+                if not body.exists() or global_tiles.digest(gzip.decompress(body.read_bytes())) != key:
+                    raise Failed(f"{body}: missing or damaged")
+                entry[kind] = key
         found[evening] = entry
     if not found:
         raise Failed(f"No evenings in {folder}")
@@ -167,8 +168,7 @@ def local(folder):
 
 def tile_keys(evening, entry):
     keys = {f"{PREFIX}{evening}/{name}.{key}.json.gz" for name, key in entry["tiles"].items()}
-    if "coverage" in entry:
-        keys.add(f"{PREFIX}{evening}/coverage.{entry['coverage']}.gz")
+    keys |= {f"{PREFIX}{evening}/{kind}.{entry[kind]}.gz" for kind in ("grid", "coverage") if kind in entry}
     return keys
 
 

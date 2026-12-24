@@ -2,7 +2,8 @@
 // Runs in node or the engine built into macOS (jsc), on one core.
 const inNode = typeof process !== "undefined" && process.versions && process.versions.node;
 const input = JSON.parse(inNode ? require("fs").readFileSync(ARGS[0], "utf8") : readFile(ARGS[0]));
-const NORTH = 60, WEST = -180, ROWS = 121, COLUMNS = 360, STEPS = 28, FAINTEST = 5.5, FIREBALL = -4.5;
+const { north: NORTH, west: WEST, rows: ROWS, columns: COLUMNS } = input.grid;
+const STEPS = 28, FAINTEST = 5.5, FIREBALL = -4.5;
 const DAY = 86400e3, rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
 
 // trim.solar for any place, in ms.

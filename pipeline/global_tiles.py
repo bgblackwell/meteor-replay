@@ -21,7 +21,8 @@ small index changes when GMN revises a night. pipeline/r2.py uploads them.
 - Tile columns are the 28 values of a nights/ row (see trim.trim), stored as whole
   numbers (SCALES) and as differences where that compresses better.
 
-- <evening>/coverage.<hash>.gz is the map's grid of counts (coverage.py), named in the index.
+- <evening>/grid.<hash>.gz is the map's grid of counts (coverage.py). The index's "grid" gives its
+  hash and bounds. coverage.<hash>.gz is the same without the rows north of 60°N, for older readers.
 
 Rows are parsed and rejected exactly as in trim.collect (trim.trim, the US0009 fault,
 the -10 limit, position checks), and the newest source wins when an ID repeats.
@@ -239,14 +240,16 @@ def build(evenings, sources, output, catalog, log=print, edges=True):
             index["edge"] = EDGE_LONGITUDE
         else:
             body = grids[evening]
-            index["coverage"] = digest(body)
-            path = folder / f"coverage.{index['coverage']}.gz"
-            if not path.exists():
-                write(path, gzip.compress(body, 9, mtime=0))
+            old_body = coverage.legacy(body)
+            index["grid"] = dict(hash=digest(body), **coverage.GRID)
+            index["coverage"] = digest(old_body)
+            for name, data in ((f"grid.{digest(body)}.gz", body), (f"coverage.{digest(old_body)}.gz", old_body)):
+                if not (folder / name).exists():
+                    write(folder / name, gzip.compress(data, 9, mtime=0))
         write(old, pack(index)[0])
         keep = {"index.json.gz"} | {f"{name}.{v[-1]}.json.gz" for name, v in listing.items()}
         if not edge:
-            keep.add(f"coverage.{index['coverage']}.gz")
+            keep |= {f"grid.{index['grid']['hash']}.gz", f"coverage.{index['coverage']}.gz"}
         for path in folder.glob("*.gz"):
             if path.name not in keep:
                 path.unlink()

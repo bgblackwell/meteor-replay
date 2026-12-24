@@ -31,8 +31,8 @@ globalThis.fetch = async url => {
     try {
       const from = clock();
       if (request.coverage) {
-        const { counts, fireballs } = await GlobalNight.coverage(request.coverage, { base: ARGS[1] });
-        line = { coverage: { counts: Array.from(counts), fireballs: Array.from(fireballs) } };
+        const { counts, fireballs, ...grid } = await GlobalNight.coverage(request.coverage, { base: ARGS[1] });
+        line = { coverage: { counts: Array.from(counts), fireballs: Array.from(fireballs), ...grid } };
         (inNode ? console.log : print)(JSON.stringify(line));
         continue;
       }
