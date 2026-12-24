@@ -1,10 +1,12 @@
 """Keep one GitHub issue open per problem the last pass reported, and close it when it clears.
 
-GitHub emails Ben when an issue opens. Titles are the key: "Data held: DATE" for a
+GitHub emails only people who watch the repository, are assigned or are mentioned, so each
+issue assigns and mentions Ben. Titles are the key: "Data held: DATE" for a
 held night, "Data alert: GMN unreachable" and "Data alert: archive stale".
 """
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 
@@ -40,8 +42,9 @@ def sync(report, run=gh, log=print):
     have = {i["title"]: i["number"] for i in issues if i["title"].startswith(PREFIXES)}
     opened = [t for t in want if t not in have]
     closed = [t for t in have if t not in want]
+    owner = os.environ.get("GITHUB_REPOSITORY_OWNER") or "bgblackwell"
     for title in opened:
-        run("issue", "create", "--title", title, "--body", want[title])
+        run("issue", "create", "--title", title, "--assignee", owner, "--body", f"@{owner} {want[title]}")
         log("Opened issue:", title)
     for title in closed:
         run("issue", "close", str(have[title]), "--comment", "Resolved on the latest Data pass.")

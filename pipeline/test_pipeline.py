@@ -363,6 +363,9 @@ class Alerts(unittest.TestCase):
         opened, closed = alerts.sync({"held": {}, "alerts": {"stale": "Old"}}, run=run, log=lambda *a: None)
         self.assertEqual((opened, closed), (["Data alert: archive stale"], ["Data held: 2026-11-20"]))
         self.assertIn(("issue", "close", "7", "--comment", "Resolved on the latest Data pass."), done)
+        created = next(args for args in done if args[1] == "create")     # without these GitHub sends no email
+        self.assertEqual(created[created.index("--assignee") + 1], "bgblackwell")
+        self.assertTrue(created[created.index("--body") + 1].startswith("@bgblackwell Old"))
         opened, closed = alerts.sync({"held": {"2026-11-20": "x"}, "alerts": {}}, run=run, log=lambda *a: None)
         self.assertEqual((opened, closed), ([], []))
 
