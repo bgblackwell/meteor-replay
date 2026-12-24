@@ -379,7 +379,7 @@ function resize() {
   const w = Math.round(sizeW * dpr), h = Math.round(sizeH * dpr);
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
-  if (replay && replay.phase !== "framing") {
+  if (replay && !replay.manualView && replay.phase !== "framing") {
     const view = framing(replay.m);
     zoom = view.zoom; panX = view.panX; panY = view.panY;
   }
@@ -404,12 +404,12 @@ function applyView() {
   canvas.style.touchAction = zoom === 1 && !fullscreenOn() ? "pan-y" : "none";
   R = baseR * zoom;
   // Allow the horizon to move past an overlay during automatic framing.
-  const room = replay ? Infinity : R - baseR;
+  const room = replay && !replay.manualView ? Infinity : R - baseR;
   panX = Math.max(-room, Math.min(room, panX));
   panY = Math.max(-room, Math.min(room, panY));
   // Put the dome's center at 0,0. The shift is in physical pixels, so it needs the dpr too.
   ctx.setTransform(dpr, 0, 0, dpr, dpr * (sizeW / 2 + panX), dpr * (sizeH / 2 + panY));
-  $("zoom-reset").hidden = zoom <= 1.001 || !!replay;
+  $("zoom-reset").hidden = zoom <= 1.001 || (replay && !replay.manualView);
   $("zoom-reset").textContent = zoom.toFixed(1) + "×";
   if (!$("zoom-reset").hidden) revealZoom();
   $("zoom-slider").value = Math.log(zoom) / Math.log(8);  // the slider is even in steps of doubling
@@ -418,6 +418,7 @@ function applyView() {
 // Zoom by a factor, keeping the sky under the point (x, y) in place (px from the canvas center).
 let countedZoom = false;
 function zoomAt(factor, x, y) {
+  manualCamera();
   const before = zoom;
   zoom = Math.max(1, Math.min(8, zoom * factor));
   if (!countedZoom && zoom !== before) { countedZoom = true; window.replayMetric?.("sky_zoomed"); }
@@ -1231,7 +1232,7 @@ function drawSky() {
     }
   }
   for (const x of live) drawMeteor(x.m, x.age);
-  if (selected && !replay) drawSelected(selected);
+  if (selected && (!replay || replay.phase === "done")) drawSelected(selected);
 }
 
 function setSpeed(value) {
@@ -1634,7 +1635,7 @@ canvas.onpointermove = (e) => {
   if (pointers.size === 2) {
     const [a, b] = pointers.values(), gap = Math.hypot(a.x - b.x, a.y - b.y);
     const box = canvas.getBoundingClientRect();
-    userTook();
+    manualCamera();
     if (pinchGap) zoomAt(gap / pinchGap, (a.x + b.x) / 2 - box.left - sizeW / 2, (a.y + b.y) / 2 - box.top - sizeH / 2);
     panX += dx / 2; panY += dy / 2; applyView();
     pinchGap = gap;
@@ -1642,7 +1643,7 @@ canvas.onpointermove = (e) => {
   }
   if (zoom === 1 && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 8) pickOnRelease = false;
   if (zoom > 1 && (dragged || Math.hypot(e.clientX - p.x0, e.clientY - p.y0) > 5)) {
-    if (!dragged) userTook();
+    if (!dragged) manualCamera();
     dragged = true; pickOnRelease = false;
     canvas.style.cursor = "grabbing";
     panX += dx; panY += dy; applyView();
@@ -1660,11 +1661,10 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
 };
 canvas.addEventListener("wheel", (e) => {
   e.preventDefault();
-  userTook();
   const [x, y] = fromCenter(e);
   zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), x, y);  // ctrlKey = trackpad pinch
 }, { passive: false });
-let lastTap;
+let lastTap, clearPick;
 function skyTap(hit, e) {
   if (e.pointerType === "touch" && zoom > 1 && lastTap && e.timeStamp - lastTap.timeStamp < 320 &&
       Math.hypot(e.clientX - lastTap.clientX, e.clientY - lastTap.clientY) < 28) {
@@ -1673,14 +1673,22 @@ function skyTap(hit, e) {
   }
   lastTap = e.pointerType === "touch" ? e : null;
   if (!hit) revealControls();
+  if (replay && !hit) {
+    // Let the second press of a double tap/click reset zoom before deselecting.
+    const current = replay;
+    clearTimeout(clearPick);
+    clearPick = setTimeout(() => { if (replay === current) select(null); }, 330);
+    return;
+  }
   select(hit, "sky");
 }
 function resetZoom() {
+  clearTimeout(clearPick);
   lastTap = null;
-  userTook(); zoom = 1; panX = panY = 0; applyView();
+  manualCamera(); zoom = 1; panX = panY = 0; applyView();
 }
 $("zoom-reset").onclick = canvas.ondblclick = resetZoom;
-$("zoom-slider").oninput = (e) => userTook() || zoomAt(8 ** Number(e.target.value) / zoom, 0, 0);  // toward the middle of the view
+$("zoom-slider").oninput = (e) => zoomAt(8 ** Number(e.target.value) / zoom, 0, 0);  // toward the middle of the view
 $("zoom-slider").onpointerdown = (e) => e.stopPropagation();
 
 // About: tucked into a small link at the bottom; opens over the page.
@@ -1824,7 +1832,7 @@ function showDetails(m) {
 // ---------- Replay this meteor ----------
 // Zoom the sky onto the meteor, go back to just before it, play it at real speed, then wait.
 // The view from before is kept, once, so "Return to previous view" can put everything back.
-// Anything the person does with the sky or the clock hands control back to them.
+// Camera gestures leave the replay clock and return snapshot intact.
 let replay = null;                                   // { m, snap, phase: framing|playing|done, endAt }
 let tween = 0, settleTimer = 0;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -1834,12 +1842,21 @@ function cancelTimers() { cancelAnimationFrame(tween); clearTimeout(settleTimer)
 function showReplayButtons() {
   skipMeteor.disabled = !!replay || nextSkipIndex() >= meteors.length;
   redraw = true;
-  $("zoom-reset").hidden = zoom <= 1.001 || !!replay;
+  $("zoom-reset").hidden = zoom <= 1.001 || (replay && !replay.manualView);
   revealZoom();
   $("return").hidden = !replay;
   $("details").classList.toggle("compact", !!replay && phone.matches);
 }
-// The person scrubbed, panned, zoomed or changed playback: stop steering, don't snap back.
+function manualCamera() {
+  clearTimeout(clearPick);
+  if (!replay) return;
+  replay.manualView = true;
+  if (replay.phase === "framing") {
+    cancelTimers();
+    replay.play();
+  }
+}
+// A change to the clock hands playback back to the viewer.
 function userTook() {
   if (!replay) return;
   cancelTimers();
@@ -1970,9 +1987,11 @@ function startReplay(m) {
     if (m.t === DUSK) next = meteors.indexOf(m);
     replay.endAt = Math.min(DAWN, m.t + m.out);
     replay.phase = "playing";
+    delete replay.play;
     setSpeed(1);
     setPlaying(true);
   };
+  mine.play = play;
 }
 
 function moveCamera(to, then) {
