@@ -19,6 +19,7 @@ import test_global  # noqa: E402
 
 NOW = datetime(2026, 12, 24, 20, tzinfo=timezone.utc)
 quiet = lambda *a: None
+IDLE = {"used": {"storage_gb": 0, "writes": 0, "reads": 0}}
 
 
 class R2(unittest.TestCase):
@@ -40,7 +41,8 @@ class R2(unittest.TestCase):
 
     def push(self, now=NOW, **options):
         self.cloud.log.clear()
-        return r2.push(self.cloud.bucket, self.tiles, options.pop("apply", True), now=now, log=quiet, **options)
+        return r2.push(self.cloud.bucket, self.tiles, options.pop("apply", True), now=now, log=quiet,
+                       usage_now=options.pop("usage_now", lambda: IDLE), **options)
 
     def puts(self):
         return [key for method, key in self.cloud.log if method == "PUT"]
@@ -162,11 +164,42 @@ class R2(unittest.TestCase):
         calm = r2.usage(answer(1000, 5e6), now)
         self.assertEqual((calm["warnings"], calm["cost"], calm["used"]["writes"]), ([], 0, 300))
         self.assertAlmostEqual(calm["projected"]["reads"], 3100)
+        # Warned at half used, or sooner when heading past the whole allowance.
+        self.assertEqual(len(r2.usage(answer(5_000_000, 5e6), datetime(2026, 12, 31, tzinfo=timezone.utc))["warnings"]), 1)
+        self.assertEqual(len(r2.usage(answer(1000, 5e9), now)["warnings"]), 1)
+        self.assertEqual(r2.usage(answer(3_000_000, 5e6), now)["warnings"], [])
         busy = r2.usage(answer(10_000_000, 12e9), now)
         self.assertEqual(len(busy["warnings"]), 2)
         self.assertAlmostEqual(busy["cost"], round(21 * 0.36 + 2 * 0.0185, 2))
         with self.assertRaises(r2.Failed):
             r2.usage({"errors": [{"message": "no access"}]}, now)
+
+    def test_billing_period(self):
+        at = lambda *a: datetime(*a, tzinfo=timezone.utc)
+        self.assertEqual(r2.period(at(2026, 12, 24, 1), 24), (at(2026, 12, 24), at(2027, 1, 24)))
+        self.assertEqual(r2.period(at(2027, 1, 23), 24), (at(2026, 12, 24), at(2027, 1, 24)))
+        self.assertEqual(r2.period(at(2027, 3, 5), 31), (at(2027, 2, 28), at(2027, 3, 31)))
+
+    def test_nothing_is_sent_without_room_or_without_a_reading(self):
+        def broken():
+            raise r2.Failed("no reading")
+        with self.assertRaisesRegex(r2.Failed, "no reading"):
+            self.push(usage_now=broken)
+        for used in ({"writes": 499_995}, {"storage_gb": 5}, {"reads": 5_000_000}):
+            with self.assertRaisesRegex(r2.Failed, "free allowance"):
+                self.push(usage_now=lambda: {"used": {**IDLE["used"], **used}})
+        self.assertEqual(self.cloud.objects, {})
+
+    def test_alert_keeps_one_issue(self):
+        calls, issues = [], []
+        def gh(*args):
+            calls.append(args[1])
+            return __import__("json").dumps(issues)
+        r2.alert(["half used"], run=gh)
+        issues.append({"number": 7, "title": r2.ISSUE})
+        r2.alert(["half used"], run=gh)
+        r2.alert([], run=gh)
+        self.assertEqual(calls, ["list", "create", "list", "list", "close"])
 
 
 if __name__ == "__main__":

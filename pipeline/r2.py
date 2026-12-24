@@ -3,11 +3,15 @@
     python3 pipeline/r2.py plan   <tiles folder>     what would be sent (writes nothing)
     python3 pipeline/r2.py push   <tiles folder>     send it
     python3 pipeline/r2.py check  <public address>   test caching, CORS and contents as a browser would
-    python3 pipeline/r2.py usage  [--report FILE]    this month's R2 use against the free allowance
+    python3 pipeline/r2.py usage  [--report FILE]    this billing period's R2 use against the free allowance
 
 plan and push read R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY from the
 environment (an Object Read & Write token for this one bucket). usage reads R2_ACCOUNT_ID
-and R2_ANALYTICS_TOKEN (Account Analytics: Read). Nothing prints a secret.
+and R2_ANALYTICS_TOKEN (Account Analytics: Read), and R2_BILLING_DAY, the day of the month
+the Cloudflare billing period starts. Nothing prints a secret.
+
+push reads usage first and sends nothing if that fails, or if usage plus this upload would
+pass half of any free allowance. There is no way to skip it.
 
 What a push does, in order:
 1. Tiles that are new. Their names carry a hash of their contents, so they never change
@@ -25,6 +29,7 @@ meteors is held, as in update.py, unless --allow-drops. A push of more than MAX_
 files stops first unless --max-puts allows it.
 """
 import argparse
+import calendar
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 import gzip
@@ -33,6 +38,7 @@ import hmac
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import time
 from urllib.error import HTTPError, URLError
@@ -52,7 +58,7 @@ AGENT = "meteor-replay-data"
 # https://developers.cloudflare.com/r2/pricing/ (2026-12-24). Standard storage.
 FREE = {"storage_gb": 10, "writes": 1_000_000, "reads": 10_000_000}
 PRICE = {"storage_gb": 0.0185, "writes": 4.50 / 1e6, "reads": 0.36 / 1e6}
-WARN = 0.5                           # share of a free allowance, projected to month end
+WARN = 0.5                           # share of a free allowance already used
 FREE_ACTIONS = {"DeleteObject", "DeleteBucket", "AbortMultipartUpload"}
 READ_ACTIONS = {"HeadBucket", "HeadObject", "GetObject", "UsageSummary", "GetBucketEncryption",
                 "GetBucketLocation", "GetBucketCors", "GetBucketLifecycleConfiguration"}
@@ -196,7 +202,16 @@ def plan(state, mine, now, allow_drops=False):
                 state=dict(evenings=evenings, retired=retired))
 
 
-def push(bucket, folder, apply, allow_drops=False, max_puts=MAX_PUTS, now=None, log=print):
+def over_budget(used, puts, size):
+    """Why this upload must not run, or None."""
+    after = dict(used, writes=used["writes"] + puts, storage_gb=used["storage_gb"] + size / 1e9)
+    for k in FREE:
+        if after[k] >= WARN * FREE[k]:
+            return f"{k} would reach {after[k]:,.2f}, over half of the free {FREE[k]:,}"
+
+
+def push(bucket, folder, apply, allow_drops=False, max_puts=MAX_PUTS, now=None, log=print, usage_now=None):
+    """usage_now() returns this period's use (see usage). It is required to apply."""
     now = now or datetime.now(timezone.utc).replace(microsecond=0)
     state, etag = read_state(bucket)
     todo = plan(state, local(folder), now, allow_drops)
@@ -212,6 +227,10 @@ def push(bucket, folder, apply, allow_drops=False, max_puts=MAX_PUTS, now=None, 
         return todo
     if len(todo["tiles"]) + len(todo["indexes"]) > max_puts:
         raise Failed(f"More than {max_puts} files. Raise --max-puts if that is expected.")
+    # The state file and one retry of everything are allowed for.
+    problem = over_budget(usage_now()["used"], 2 * (len(todo["tiles"]) + len(todo["indexes"]) + 1), size)
+    if problem:
+        raise Failed("Not sent, to stay inside the free allowance: " + problem)
     with ThreadPoolExecutor(8) as pool:
         for keys, cache in ((todo["tiles"], FOREVER), (todo["indexes"], BRIEFLY)):
             list(pool.map(lambda key: bucket.put(key, path(key).read_bytes(), cache), keys))
@@ -265,6 +284,15 @@ def check(address, origin, evening, cached, log=print):
         if cached:
             expect(headers.get("CF-Cache-Status") == "HIT", f"{tile}: Cloudflare cache {headers.get('CF-Cache-Status')}")
     expect(get(f"{PREFIX}{evening}/missing.json.gz", **browser)[0] == 404, "a missing file is a 404")
+    for method in ("PUT", "DELETE"):          # a name nothing uses, in case a write ever got through
+        request = Request(address.rstrip("/") + "/anonymous-write-test", method=method, data=b"x",
+                          headers={"User-Agent": AGENT})
+        try:
+            with urlopen(request, timeout=30) as response:
+                status = response.status
+        except HTTPError as error:
+            status = error.code
+        expect(400 <= status < 500, f"anonymous {method} is refused: HTTP {status}")
     return problems
 
 
@@ -276,8 +304,20 @@ QUERY = """query($account: string!, $from: Time!, $to: Time!) { viewer { account
     max { payloadSize metadataSize objectCount } dimensions { bucketName datetime } } } } }"""
 
 
-def usage(answer, now):
-    """Month to date, projection to month end, and warnings, from Cloudflare's analytics answer."""
+def period(now, day):
+    """(start, end) of the billing period holding now. Cloudflare bills from the day of the
+    month R2 was turned on, not from the 1st."""
+    def on(year, month):
+        year, month = year + (month - 1) // 12, (month - 1) % 12 + 1
+        return datetime(year, month, min(day, calendar.monthrange(year, month)[1]), tzinfo=timezone.utc)
+    start = on(now.year, now.month)
+    if start > now:
+        return on(now.year, now.month - 1), start
+    return start, on(now.year, now.month + 1)
+
+
+def usage(answer, now, day=1):
+    """Period to date, projection to its end, and warnings, from Cloudflare's analytics answer."""
     if answer.get("errors"):
         raise Failed("Cloudflare analytics: " + str(answer["errors"][0].get("message")))
     account = answer["data"]["viewer"]["accounts"][0]
@@ -291,22 +331,47 @@ def usage(answer, now):
         name = group["dimensions"]["bucketName"]
         largest[name] = max(largest.get(name, 0), group["max"]["payloadSize"] + group["max"]["metadataSize"])
     used["storage_gb"] = sum(largest.values()) / 1e9
-    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    month = ((start + timedelta(days=32)).replace(day=1) - start) / timedelta(days=1)
+    start, end = period(now, day)
     elapsed = max((now - start) / timedelta(days=1), 1)
-    projected = {k: v if k == "storage_gb" else v * month / elapsed for k, v in used.items()}
+    projected = {k: v if k == "storage_gb" else v * ((end - start) / timedelta(days=1)) / elapsed
+                 for k, v in used.items()}
     cost = sum(max(0, projected[k] - FREE[k]) * PRICE[k] for k in FREE)
-    warnings = [f"R2 {k.replace('_gb', ' (GB)')} is heading for {projected[k]:,.2f} this month, "
-                f"{projected[k] / FREE[k]:.0%} of the free {FREE[k]:,}" for k in FREE if projected[k] >= WARN * FREE[k]]
-    return dict(used=used, projected=projected, cost=round(cost, 2), warnings=warnings)
+    warnings = [f"R2 {k.replace('_gb', ' (GB)')}: {used[k]:,.2f} used, {used[k] / FREE[k]:.0%} of the free {FREE[k]:,}. "
+                f"Heading for {projected[k]:,.2f} by {end:%b %d}." for k in FREE
+                if used[k] >= WARN * FREE[k] or projected[k] >= FREE[k]]
+    return dict(period=[start.isoformat(), end.isoformat()], used=used, projected=projected,
+                cost=round(cost, 2), warnings=warnings)
 
 
-def fetch_usage(now):
+ISSUE = "R2 usage warning"
+
+
+def alert(warnings, title=ISSUE, run=None):
+    """Keep one GitHub issue open while there are warnings. GitHub emails Ben when it opens."""
+    run = run or (lambda *a: subprocess.run(["gh", *a], check=True, capture_output=True, text=True).stdout)
+    issues = json.loads(run("issue", "list", "--state", "open", "--limit", "200", "--json", "number,title"))
+    numbers = [str(i["number"]) for i in issues if i["title"] == title]
+    if warnings and not numbers:
+        run("issue", "create", "--title", title, "--body", "\n".join(warnings) + "\n\nTo stop all public reads: "
+            "Cloudflare dashboard, R2, the bucket, Settings, disable the Public Development URL (and any custom domain).")
+    elif not warnings:
+        for number in numbers:
+            run("issue", "close", number, "--comment", "Back under the warning level.")
+
+
+def current_usage():
+    now = datetime.now(timezone.utc)
+    day = int(os.environ.get("R2_BILLING_DAY") or 0)
+    if not 1 <= day <= 31:
+        raise Failed("Set R2_BILLING_DAY to the day the Cloudflare billing period starts")
+    return usage(fetch_usage(now, period(now, day)[0]), now, day)
+
+
+def fetch_usage(now, start):
     account, token = os.environ.get("R2_ACCOUNT_ID"), os.environ.get("R2_ANALYTICS_TOKEN")
     if not account or not token:
         raise Failed("Set R2_ACCOUNT_ID and R2_ANALYTICS_TOKEN")
     iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
-    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     body = json.dumps(dict(query=QUERY, variables={"account": account.strip(), "from": iso(start), "to": iso(now)})).encode()
     request = Request("https://api.cloudflare.com/client/v4/graphql", data=body, headers={
         "Authorization": "Bearer " + token.strip(), "Content-Type": "application/json", "User-Agent": AGENT})
@@ -332,19 +397,25 @@ def main():
     sub.add_argument("--cached", action="store_true", help="custom domain: expect Cloudflare's cache")
     sub = commands.add_parser("usage")
     sub.add_argument("--report", type=Path)
+    sub.add_argument("--alert", action="store_true", help="open or close the GitHub issue (needs gh)")
+    commands.add_parser("test-alert", help="open a test GitHub issue, to prove the email arrives")
     args = parser.parse_args()
     try:
         if args.command in ("plan", "push"):
-            push(Bucket.from_environment(), args.tiles, args.command == "push", args.allow_drops, args.max_puts)
+            push(Bucket.from_environment(), args.tiles, args.command == "push", args.allow_drops, args.max_puts,
+                 usage_now=current_usage)
         elif args.command == "check":
             return bool(check(args.address, args.origin, args.evening, args.cached))
+        elif args.command == "test-alert":
+            alert(["This is a test. A real warning looks like this and arrives the same way. Close this issue."],
+                  ISSUE + " (test)")
         else:
-            now = datetime.now(timezone.utc)
-            result = usage(fetch_usage(now), now)
+            result = current_usage()
             print(json.dumps(result, indent=1))
             if args.report:
                 args.report.write_text(json.dumps(result) + "\n")
-            return bool(result["warnings"])
+            if args.alert:
+                alert(result["warnings"])
     except Failed as error:
         print("FAILED:", error, file=sys.stderr)
         return 1
