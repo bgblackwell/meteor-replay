@@ -992,7 +992,7 @@ addEventListener("keydown", (e) => {
 }, true);
 
 // ---------- 7. Clock and controls ----------
-let now = 10 * HOUR;                                 // 10 PM, in seconds after noon
+let now = Math.max(DUSK, Math.min(DAWN, 10 * HOUR)); // 10 PM, in seconds after noon, or sunset if later
 let speed = 60, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 let next = 0;                                        // index of the next meteor to light up
 let latest = null;

@@ -134,11 +134,22 @@ export function watch(date,id,site) {
   url.searchParams.delete('city');
   url.hash = token(id,site);
   try { localStorage.setItem(storageKey,url.hash.slice(1)); } catch {}
-  if (url.search === location.search) {
-    history.replaceState(history.state,'',url);
+  // Name the night being left, so Back doesn't open the place just saved instead.
+  const here = new URL(location.href);
+  if (!here.searchParams.has('night') && !placeHash.test(here.hash)) {
+    here.searchParams.set('night',NIGHT.date);
+    history.replaceState(history.state,'',here);
+  }
+  if (url.search === here.search) {
+    history.pushState(null,'',url);
     location.reload();
   } else location.assign(url);
 }
+// Only the part after # differs between two places on one date, so the browser keeps the page.
+const placeHash = /^#(city|point)=/;
+addEventListener('hashchange', e => {
+  if (placeHash.test(new URL(e.oldURL).hash) || placeHash.test(new URL(e.newURL).hash)) location.reload();
+});
 
 async function zoneFor([,lat,lon,,,zone]) {
   if (zone) return zone;
