@@ -1,3 +1,4 @@
+import {localHistory} from './highlights.js';
 // Local pilot only. No coordinates or search strings are sent to analytics.
 async function resource(file, type) {
   const response = await fetch('locations/' + file);
@@ -304,7 +305,9 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     stat.textContent = 'Checking this night…';
     q('.message').textContent = Math.abs(a) > 60 ? 'The coverage map ends at 60° latitude. Counts here use the replay.' : '';
     map();
+    let suggested = false;
     function rank() {
+      if (suggested) return;
       // Keep the largest city in each grid cell so suburbs don't repeat the same reading.
       const cells = new Map();
       for (let i=0; i<cities.length; i++) {
@@ -330,6 +333,19 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
       load(key,site,signal).then(data => {
         if (signal.aborted) return;
         const n = countVisible(data);
+        pt[3] = n;
+        if (n < 10) localHistory(site).then(history => {
+          if (signal.aborted || !history) return;
+          const better = history.picks.filter(p=>!p.fire && p.date!==key && p.count>=Math.max(10,3*n));
+          if (!better.length) return;
+          suggested = true;
+          panel.replaceChildren();
+          q('h3').textContent = 'Busier nights here by estimated count';
+          for (const pick of better.slice(0,3)) {
+            const j = dates.indexOf(pick.date);
+            if (j >= 0) option(panel,date(j),pick.count,()=>{day=j; render();});
+          }
+        });
         total.textContent = fmt(n);
         total.hidden = watch.hidden = !n;
         stat.textContent = n ? (n === 1 ? 'recorded meteor' : 'recorded meteors') :
@@ -398,7 +414,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     if (!q('.search').contains(e.target)) res.hidden = true;
     if (!q('.legend').contains(e.target)) showInfo(false)
   });
-  sel.onclick = () => calendar(dates[day], key => {
+  sel.onclick = () => calendar(dates[day], localHistory(pt), pt[0], pt[3], key => {
     day = dates.indexOf(key);
     render();
   });

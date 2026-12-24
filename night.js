@@ -204,8 +204,9 @@ function setupCalendar(years, initialIndex, read) {
     label.prepend(marker(label.dataset.marker));
   }
   const eventLabel = ([name, type, magnitude, time]) => type === "fire"
-    ? "Fireball (" + signed(magnitude) + " mag) at " + time : name + " peak";
-  let onMapDate;
+    ? (time ? "Fireball (" + signed(magnitude) + " mag) at " + time :
+      "Fireball (estimated " + signed(magnitude) + " mag)") : name + " peak";
+  let onMapDate, mapHistory, mapName, checkedDay, checkedCount;
   let counts = initialIndex.nights, events = eventsOf(initialIndex), picks;
   let selectedDate, monthKey, featured, revision = 0, pending;
   const awards = {
@@ -234,7 +235,7 @@ function setupCalendar(years, initialIndex, read) {
     year.setAttribute("aria-expanded", "false");
     month.setAttribute("aria-expanded", "false");
     grid.hidden = false;
-    el("calendar-key").hidden = !!onMapDate;
+    el("calendar-key").hidden = false;
   }
   function choose(field) {
     const open = field.getAttribute("aria-expanded") !== "true";
@@ -304,6 +305,11 @@ function setupCalendar(years, initialIndex, read) {
     const action = document.createElement("button");
     action.id = "watch-night";
     if (onMapDate) {
+      const estimate = counts[key].estimate;
+      details.textContent = key === checkedDay && checkedCount != null ?
+        checkedCount.toLocaleString("en-US") + (checkedCount === 1 ? " recorded meteor" : " recorded meteors") :
+        estimate ? "Estimated meteors near " + mapName + " · " +
+        estimate.count.toLocaleString("en-US") : mapName;
       action.textContent = "Show on map";
       action.onclick = () => { const select = onMapDate; dialog.close(); select(key); };
       list.append(action);
@@ -359,11 +365,13 @@ function setupCalendar(years, initialIndex, read) {
     el("month-back").disabled = monthKey <= firstMonth;
     el("month-next").disabled = monthKey === sorted[sorted.length - 1] + "-12";
     grid.replaceChildren(); list.textContent = "Loading nights…";
-    let yearIndex;
+    let yearIndex, local;
     try {
+      if (onMapDate) local = await mapHistory;
+      if (token !== revision) return;
       yearIndex = onMapDate ? {nights:Object.fromEntries(world.dates
         .filter(d => d.startsWith(prefix)).map(d => [d, {}])), peaks:{}} : await index(yr);
-      if (featured) await loadPicks();
+      if (featured && !onMapDate) await loadPicks();
 
     } catch {
       if (token !== revision) return;
@@ -374,6 +382,44 @@ function setupCalendar(years, initialIndex, read) {
     list.replaceChildren();
     const available = new Set(Object.keys(yearIndex.nights));
     counts = yearIndex.nights; events = eventsOf(yearIndex);
+    if (onMapDate) {
+      for (const key of available) {
+        const estimate = local?.byDate.get(key);
+        counts[key].estimate = estimate;
+        if (estimate?.mag <= -4.5) events[key] = ["Fireball","fire",estimate.mag,null];
+      }
+      el("featured-key").hidden = !local?.picks.length;
+      if (featured) {
+        const heading = document.createElement("h3");
+        heading.className = "featured-group";
+        heading.textContent = "Highlights near " + mapName;
+        list.append(heading);
+        if (!local?.picks.length) {
+          const message = document.createElement("p");
+          message.textContent = "No local highlights available. Try a different location.";
+          list.append(message);
+        }
+        for (const pick of local?.picks || []) {
+          const row = document.createElement("button");
+          row.className = "archive-event";
+          row.dataset.date = pick.date;
+          const icon = document.createElement("span"), title = document.createElement("strong"),
+            meta = document.createElement("small"), arrow = document.createElement("span");
+          icon.textContent = "☆";
+          if (pick.fire) icon.replaceChildren(marker("fire"));
+          title.textContent = format(pick.date) + ", " + pick.date.slice(0,4);
+          meta.textContent = pick.fire ? "Fireball (estimated " + signed(pick.mag) + " mag)" :
+            pick.date === checkedDay && checkedCount != null ? checkedCount.toLocaleString("en-US") + " recorded meteors" :
+            "Estimated meteors · " + pick.count.toLocaleString("en-US");
+          arrow.className = "pick-chevron";
+          arrow.textContent = "›";
+          row.append(icon,title,meta,arrow);
+          row.onclick = () => { const select = onMapDate; dialog.close(); select(pick.date); };
+          list.append(row);
+        }
+        return;
+      }
+    }
     if (!featured) {
       const start = new Date(prefix + "01T00:00:00Z");
       const length = new Date(Date.UTC(+yr, +monthKey.slice(5), 0)).getUTCDate();
@@ -403,6 +449,12 @@ function setupCalendar(years, initialIndex, read) {
         grid.append(b);
       }
       if (!onMapDate) outlinePicks(token);
+      else for (const pick of local?.picks || []) {
+        const button = grid.querySelector('[data-key="' + pick.date + '"]');
+        if (!button) continue;
+        button.classList.add("featured-date");
+        button.setAttribute("aria-label",button.getAttribute("aria-label") + ", Featured");
+      }
       if (selectedDate?.startsWith(prefix)) preview(selectedDate, available.has(selectedDate));
       else monthSummary();
       return;
@@ -497,8 +549,8 @@ function setupCalendar(years, initialIndex, read) {
     pending?.abort(); revision++;
     if (!onMapDate) el("choose-night").focus({preventScroll:true});
     onMapDate = null;
-    el("map-calendar-heading")?.remove();
-    el("calendar-mode").parentElement.style.display = "";
+    mapHistory = mapName = null;
+    el("calendar-key").querySelector('[data-marker="peak"]').hidden = false;
   };
   dialog.onkeydown = e => {
     e.stopPropagation();
@@ -514,16 +566,16 @@ function setupCalendar(years, initialIndex, read) {
   month.onclick = () => choose(month);
   el("calendar-mode").onclick = () => { featured = false; render(); };
   el("featured-mode").onclick = () => { if (!featured) window.replayMetric?.("featured_opened"); featured = true; dialog.scrollTop = 0; render(); };
-  return (date, select) => {
+  return (date, history, name, count, select) => {
+    checkedDay = date;
+    checkedCount = count;
+    mapHistory = history;
+    mapName = name;
     onMapDate = select;
     selectedDate = date;
     monthKey = date.slice(0,7);
     featured = false;
-    el("calendar-mode").parentElement.style.display = "none";
-    const heading = document.createElement("strong");
-    heading.id = "map-calendar-heading";
-    heading.textContent = "Map date";
-    dialog.querySelector(".archive-top").prepend(heading);
+    el("calendar-key").querySelector('[data-marker="peak"]').hidden = true;
     render();
     dialog.showModal();
     dialog.scrollTop = 0;
