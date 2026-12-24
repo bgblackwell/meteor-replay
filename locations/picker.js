@@ -1,3 +1,4 @@
+import {peakCalendar} from './world.js';
 import {localHistory} from './highlights.js';
 // Local pilot only. No coordinates or search strings are sent to analytics.
 async function resource(file, type) {
@@ -414,7 +415,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     if (!q('.search').contains(e.target)) res.hidden = true;
     if (!q('.legend').contains(e.target)) showInfo(false)
   });
-  sel.onclick = () => calendar(dates[day], localHistory(pt), pt[0], pt[3], key => {
+  sel.onclick = () => calendar(dates[day], Promise.all([localHistory(pt), peakCalendar(cities[id] || pt)]), pt[0], pt[3], key => {
     day = dates.indexOf(key);
     render();
   });

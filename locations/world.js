@@ -1,3 +1,4 @@
+import {peakTimes} from './peak-times.js';
 // Loopback preview only. Coordinates stay in the fragment, outside HTTP requests.
 import '../global-night.js';
 import '../place-zones.js';
@@ -38,8 +39,7 @@ export function point(lat, lon, cities) {
 }
 export async function load(date, site, signal) {
   const [name, lat, lon, heightKm, region, zone] = site;
-  if (!zone) boundaries ??= PlaceZones.load('timezones.gz').catch(e => { boundaries=null; throw e; });
-  const timeZone = zone || (await boundaries).at(lat, lon);
+  const timeZone = await zoneFor(site);
   return GlobalNight.load({date, name:[name,region].filter(Boolean).join(', '), lat, lon, heightKm, timeZone}, {base,signal});
 }
 export const coverage = (date,signal) => GlobalNight.coverage(date,{base,signal});
@@ -78,4 +78,29 @@ export function watch(date,id,site) {
     history.replaceState(history.state,'',url);
     location.reload();
   } else location.assign(url);
+}
+
+async function zoneFor([,lat,lon,,,zone]) {
+  if (zone) return zone;
+  boundaries ??= PlaceZones.load('timezones.gz').catch(e => { boundaries=null; throw e; });
+  return (await boundaries).at(lat,lon);
+}
+
+export async function peakCalendar(site) {
+  const timeZone = await zoneFor(site);
+  const years = new Map();
+  return year => {
+    year = Number(year);
+    if (!years.has(year)) {
+      const peaks = {};
+      for (const [name,times] of Object.entries(peakTimes)) {
+        const instant = times[year-2018];
+        if (!instant) continue;
+        const key = GlobalNight.peakEvening(instant,site[1],site[2],timeZone);
+        if (key && key >= dates[0]) peaks[key] = name;
+      }
+      years.set(year,peaks);
+    }
+    return years.get(year);
+  };
 }

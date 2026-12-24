@@ -304,5 +304,23 @@ async function coverage(date, { base = "global-nights/", signal } = {}) {
   return { date, counts, fireballs: bytes.slice(2 * CELLS), north: 60, west: -180, rows: 121, columns: 360 };
 }
 
-root.GlobalNight = { load, coverage };
+// Match trim.peak_evening using the observer's own sunset and sunrise.
+function peakEvening(instant, lat, lon, timeZone) {
+  const local = new Intl.DateTimeFormat("sv-SE", {timeZone}).format(instant);
+  let closest, gap = DAY;
+  for (const offset of [-2,-1,0,1]) {
+    const date = dayKey(Date.parse(local) + offset * DAY);
+    try {
+      const {dawn} = nightOf({date,lat,lon,timeZone});
+      if (Math.abs(dawn - instant) < gap) {
+        gap = Math.abs(dawn - instant);
+        closest = date;
+      }
+    } catch (error) {
+      if (error.code !== "NO_SUNSET") throw error;
+    }
+  }
+  return closest;
+}
+root.GlobalNight = { load, coverage, peakEvening };
 })(typeof globalThis === "undefined" ? self : globalThis);

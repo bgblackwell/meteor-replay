@@ -139,7 +139,7 @@ function validateNight(data, key) {
     if (previewCity) NIGHT_ZONE = data.observer.timeZone;
     validateNight(data, key);
     NIGHT = data;
-    NIGHT_PEAKS = previewCity ? {} : yearIndex.peaks;
+    NIGHT_PEAKS = previewCity ? (await world.peakCalendar(selectedSite))(year) : yearIndex.peaks;
     const calendar = setupCalendar(years, yearIndex, read);
     if (locationPreview) enableLocations(key, calendar);
     const viewer = document.createElement("script");
@@ -294,7 +294,10 @@ function setupCalendar(years, initialIndex, read) {
     const title = document.createElement("h3"), details = document.createElement("p");
     title.textContent = nightText(+date, +date + 86400000, "UTC");
     list.replaceChildren(title);
-    if (event) {
+    const fire = onMapDate && counts[key]?.estimate?.mag;
+    const labels = event ? [event] : [];
+    if (event?.[1] === "peak" && fire <= -4.5) labels.push(["Fireball","fire",fire,null]);
+    for (const event of labels) {
       const highlight = document.createElement("div");
       highlight.className = "night-highlight";
       highlight.replaceChildren(marker(event[1]), eventLabel(event));
@@ -365,12 +368,12 @@ function setupCalendar(years, initialIndex, read) {
     el("month-back").disabled = monthKey <= firstMonth;
     el("month-next").disabled = monthKey === sorted[sorted.length - 1] + "-12";
     grid.replaceChildren(); list.textContent = "Loading nights…";
-    let yearIndex, local;
+    let yearIndex, local, peaksFor;
     try {
-      if (onMapDate) local = await mapHistory;
+      if (onMapDate) [local,peaksFor] = await mapHistory;
       if (token !== revision) return;
       yearIndex = onMapDate ? {nights:Object.fromEntries(world.dates
-        .filter(d => d.startsWith(prefix)).map(d => [d, {}])), peaks:{}} : await index(yr);
+        .filter(d => d.startsWith(prefix)).map(d => [d, {}])), peaks:peaksFor(yr)} : await index(yr);
       if (featured && !onMapDate) await loadPicks();
 
     } catch {
@@ -386,7 +389,7 @@ function setupCalendar(years, initialIndex, read) {
       for (const key of available) {
         const estimate = local?.byDate.get(key);
         counts[key].estimate = estimate;
-        if (estimate?.mag <= -4.5) events[key] = ["Fireball","fire",estimate.mag,null];
+        if (!events[key] && estimate?.mag <= -4.5) events[key] = ["Fireball","fire",estimate.mag,null];
       }
       el("featured-key").hidden = !local?.picks.length;
       if (featured) {
@@ -405,12 +408,16 @@ function setupCalendar(years, initialIndex, read) {
           row.dataset.date = pick.date;
           const icon = document.createElement("span"), title = document.createElement("strong"),
             meta = document.createElement("small"), arrow = document.createElement("span");
+          const peak = peaksFor(pick.date.slice(0,4))[pick.date];
           icon.textContent = "☆";
-          if (pick.fire) icon.replaceChildren(marker("fire"));
-          title.textContent = format(pick.date) + ", " + pick.date.slice(0,4);
+          if (peak) icon.replaceChildren(marker("peak"));
+          if (!peak && pick.fire) icon.replaceChildren(marker("fire"));
+          const dateLabel = format(pick.date) + ", " + pick.date.slice(0,4);
+          title.textContent = peak ? peak + " peak" : dateLabel;
           meta.textContent = pick.fire ? "Fireball (estimated " + signed(pick.mag) + " mag)" :
             pick.date === checkedDay && checkedCount != null ? checkedCount.toLocaleString("en-US") + " recorded meteors" :
             "Estimated meteors · " + pick.count.toLocaleString("en-US");
+          if (peak) meta.textContent = dateLabel + " · " + meta.textContent;
           arrow.className = "pick-chevron";
           arrow.textContent = "›";
           row.append(icon,title,meta,arrow);
@@ -550,7 +557,6 @@ function setupCalendar(years, initialIndex, read) {
     if (!onMapDate) el("choose-night").focus({preventScroll:true});
     onMapDate = null;
     mapHistory = mapName = null;
-    el("calendar-key").querySelector('[data-marker="peak"]').hidden = false;
   };
   dialog.onkeydown = e => {
     e.stopPropagation();
@@ -575,7 +581,6 @@ function setupCalendar(years, initialIndex, read) {
     selectedDate = date;
     monthKey = date.slice(0,7);
     featured = false;
-    el("calendar-key").querySelector('[data-marker="peak"]').hidden = true;
     render();
     dialog.showModal();
     dialog.scrollTop = 0;
