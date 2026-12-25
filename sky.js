@@ -663,16 +663,35 @@ function drawHead(m, age, enhanced) {
   }
 }
 
-// Only a real fireball, brighter than about magnitude −6, lights up the whole sky a little.
+// A fireball brighter than about magnitude −6 lights the sky around it. Glare is
+// strongest near the head and fades with angular distance, with a weak broad wash
+// for light scattered across the sky. It illustrates glare and scatter under a
+// clear dark sky; it is not a measured radiance. The response keeps growing past
+// −8 but softly, so the brightest fireballs never wash out the whole dome.
+const FLASH_STOPS = [0, 1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 45, 60, 75, 90];
 function skyFlash() {
-  let flash = 0;
   for (const x of live) {
-    const h = headAt(x.m, x.age);
-    if (h && h.mag < -6) flash = Math.max(flash, Math.min(0.12, 0.02 * 10 ** (-0.4 * (h.mag + 6))));
+    const head = headAt(x.m, x.age);
+    if (!head || head.mag >= -6) continue;
+    const flux = Math.expm1(-0.4 * Math.LN10 * (head.mag + 6));
+    const amount = 0.23 * flux / (flux + 15);
+    const hx = head.x * R, hy = head.y * R;
+    // On the azimuthal equidistant dome the radial direction is true to angle,
+    // but the tangential direction stretches by θ / sin θ.
+    const theta = Math.hypot(head.x, head.y) * Math.PI / 2;
+    const stretch = theta > 0 ? theta / Math.sin(theta) : 1;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.clip();
+    ctx.translate(hx, hy); ctx.rotate(Math.atan2(hy, hx)); ctx.scale(1, stretch);
+    const light = ctx.createRadialGradient(0, 0, 0, 0, 0, R);
+    for (const deg of FLASH_STOPS) {
+      const glare = 1 / (1 + (deg / 4) ** 2), haze = 0.14 * Math.exp(-deg / 35);
+      light.addColorStop(deg / 90, `rgba(232,235,235,${amount * (glare + haze) * (1 - (deg / 90) ** 4)})`);
+    }
+    ctx.fillStyle = light;
+    ctx.fillRect(-R, -R, 2 * R, 2 * R);
+    ctx.restore();
   }
-  if (!flash) return;
-  ctx.fillStyle = `rgba(150,165,190,${flash})`;
-  ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
 }
 
 
