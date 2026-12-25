@@ -700,14 +700,44 @@ function skyFlash() {
 
 // The observing night as dates in the place's own time zone: "December 13–14, 2026",
 // "January 31–February 1, 2026", "December 31, 2026–January 1, 2027", or one date.
-function nightText(fromMs, toMs, timeZone) {
-  const parts = (ms) => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "long", day: "numeric" })
+function nightText(fromMs, toMs, timeZone, month = "long") {
+  const parts = (ms) => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month, day: "numeric" })
     .formatToParts(ms).map((p) => [p.type, p.value]));
   const a = parts(fromMs), b = parts(toMs);
   if (a.year !== b.year) return `${a.month} ${a.day}, ${a.year}–${b.month} ${b.day}, ${b.year}`;
   if (a.month !== b.month) return `${a.month} ${a.day}–${b.month} ${b.day}, ${b.year}`;
   if (a.day !== b.day) return `${a.month} ${a.day}–${b.day}, ${b.year}`;
   return `${a.month} ${a.day}, ${a.year}`;
+}
+// Keep a night's date on one line. Shrink it a little if that is enough, otherwise use short
+// month names, and shrink those as far as they need. box is the element whose width it must fit,
+// and beside is what else sits on the line.
+function fitNight(label, box, beside, ...night) {
+  const write = month => {
+    // The range dash gets its own span so it can have a little room on each side.
+    const [a, b] = nightText(...night, month).split("–");
+    label.replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
+  };
+  let fitted;
+  const fit = () => {
+    const room = box.clientWidth - beside;
+    if (room <= 0 || room === fitted) return;
+    fitted = room;
+    label.style.whiteSpace = "nowrap";
+    for (const [month, least] of [["long", .82], ["short", 0]]) {
+      write(month);
+      label.style.fontSize = "";
+      const all = document.createRange();
+      all.selectNodeContents(label);
+      const scale = (room - 1) / all.getBoundingClientRect().width;
+      if (scale < least) continue;
+      if (scale < 1) label.style.fontSize = parseFloat(getComputedStyle(label).fontSize) * scale + "px";
+      break;
+    }
+  };
+  write("long");
+  fit();
+  new ResizeObserver(() => setTimeout(fit)).observe(box);
 }
 // "MST" or "MDT", from the moment itself, so daylight saving changes are handled.
 const zoneFormat = new Intl.DateTimeFormat("en-US", { timeZone: HERE.timeZone, timeZoneName: "short" });
@@ -873,9 +903,7 @@ function showerTag(s) {
 }
 function showTitleCard() {
   const from = START + DUSK * 1000, to = START + DAWN * 1000;
-  // The range dash gets its own span so it can have a little room on each side.
-  const [a, b] = nightText(from, to, HERE.timeZone).split("–");
-  $("night-label").replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
+  fitNight($("night-label"), $("night"), 30, from, to, HERE.timeZone);  // 30 px for the calendar icon
   $("place").textContent = HERE.name;
   // Keep the fallback title short for iOS Home Screen bookmarks.
   if (!appleMobile) document.title = `Meteor Replay · ${nightText(from, to, HERE.timeZone)} · ${HERE.name}`;

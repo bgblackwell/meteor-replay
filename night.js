@@ -322,8 +322,8 @@ function setupCalendar(years, initialIndex, read) {
     const event = events[key];
     const date = new Date(key + "T12:00:00Z");
     const title = document.createElement("h3"), details = document.createElement("p");
-    title.textContent = nightText(+date, +date + 86400000, "UTC");
     list.replaceChildren(title);
+    fitNight(title, title, 0, +date, +date + 86400000, "UTC");
     showMapName();
     const fire = onMapDate && counts[key]?.estimate?.mag;
     const labels = event ? [event] : [];
