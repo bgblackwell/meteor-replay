@@ -38,7 +38,7 @@
 #skyspot .credits p{margin:7px 0}
 #skyspot .credits small{display:block;font-size:11px;line-height:1.35;color:var(--mut)}
 @container(max-width:690px){#skyspot .credits{position:static;width:auto;margin-top:12px;box-shadow:none}}
-@media(max-height:500px){#skyspot .credits{position:static;width:auto;margin-top:10px;box-shadow:none}#skyspot .atlas:has(.credits:not([hidden])){height:auto}}
+@media(max-height:500px){#skyspot .credits{position:static;width:auto;margin-top:10px;box-shadow:none}}
 #skyspot output{position:absolute;pointer-events:none;background:#0b1519;color:#fff;font-size:12px;font-weight:600;padding:5px 9px;border-radius:7px}
 #skyspot .panel{padding:7px 0 0;display:flex;flex-direction:column}
 #skyspot h2,#skyspot h3{margin:0;letter-spacing:normal;text-transform:none;color:var(--ink)}
@@ -104,7 +104,7 @@ button#place::after { content:""; width:7px; height:7px; border:solid var(--pink
   #skyspot .tools { padding-block:10px }
   #skyspot .close { top:10px }
   #skyspot .plot { min-height:185px }
-  #skyspot .atlas { align-self:start; height:max(265px,calc(95dvh - 82px)) }
+  #skyspot .atlas { min-height:max(265px,calc(95dvh - 82px)) }
   #skyspot .panel { padding-top:0 }
   #skyspot .stat { margin:12px 0 }
   #skyspot .alternatives { margin-top:14px; padding-top:10px }
