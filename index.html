@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Meteor Replay">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="manifest" href="app.webmanifest">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.31.5">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.32.0">
 <title>Meteor Replay</title>
 <link rel="canonical" href="https://meteorreplay.com/">
 <meta name="description" content="Pick a night and replay real meteors captured by cameras. Speed up the sky or select a streak to see how fast it traveled and how brightly it shone.">
@@ -30,10 +30,10 @@
 <meta name="twitter:image:alt" content="Meteor Replay. The night sky has a rewind button. A blue meteor streaks behind the words.">
 <meta name="claude:search" content="An interactive replay of real recorded meteors from sunset to sunrise. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
-<link rel="stylesheet" href="style.css?v=0.31.5">
+<link rel="stylesheet" href="style.css?v=0.32.0">
 <!-- Request the opening night's files together, instead of one after another. night.js picks
      these up in read(). A plain fetch, because Safari downloads fetch preloads a second time. -->
-<link rel="preload" as="script" href="sky.js?v=0.31.5">
+<link rel="preload" as="script" href="sky.js?v=0.32.0">
 <script>
 (() => {
   const params = new URLSearchParams(location.search), nights = params.getAll("night");
@@ -46,7 +46,7 @@
   if (!place) names.push(night);
   window.earlyFiles = {};
   for (const name of names) {
-    const file = window.earlyFiles[name] = fetch("nights/" + name + ".json?v=0.31.5");
+    const file = window.earlyFiles[name] = fetch("nights/" + name + ".json?v=0.32.0");
     file.catch(() => {});  // night.js reports a failure when it uses the file
   }
 })();
@@ -186,7 +186,7 @@
     </button>
     <footer id="app-links">
       <button id="about-open" type="button">About Meteor Replay</button>
-      <a href="https://docs.google.com/forms/d/e/1FAIpQLScJy4w6mAa0l6PaVImCqaoQ-bMkpGq8jLT2J0ejBcV2-kYS5g/viewform?usp=pp_url&amp;entry.1559686126=v0.31.5" target="_blank" rel="noopener noreferrer" aria-label="Send feedback (Google Form, opens in a new tab)"><span>Send feedback</span> <span aria-hidden="true">↗</span></a>
+      <a href="https://docs.google.com/forms/d/e/1FAIpQLScJy4w6mAa0l6PaVImCqaoQ-bMkpGq8jLT2J0ejBcV2-kYS5g/viewform?usp=pp_url&amp;entry.1559686126=v0.32.0" target="_blank" rel="noopener noreferrer" aria-label="Send feedback (Google Form, opens in a new tab)"><span>Send feedback</span> <span aria-hidden="true">↗</span></a>
     </footer>
   </section>
 </main>
@@ -263,9 +263,9 @@
     <p id="usage-note">Changing this setting reloads the page. This browser remembers your choice.</p>
   </details>
 </dialog>
-<script src="insights.js?v=0.31.5"></script>
-<script src="stars.js?v=0.31.5"></script>
-<script id="viewer-source" type="text/plain" data-src="sky.js?v=0.31.5"></script>
-<script src="night.js?v=0.31.5" onerror="document.getElementById('night-status').textContent = 'Couldn’t load Meteor Replay. Check your connection and refresh the page.'"></script>
+<script src="insights.js?v=0.32.0"></script>
+<script src="stars.js?v=0.32.0"></script>
+<script id="viewer-source" type="text/plain" data-src="sky.js?v=0.32.0"></script>
+<script src="night.js?v=0.32.0" onerror="document.getElementById('night-status').textContent = 'Couldn’t load Meteor Replay. Check your connection and refresh the page.'"></script>
 </body>
 </html>
