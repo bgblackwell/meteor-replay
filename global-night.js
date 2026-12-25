@@ -223,12 +223,19 @@ async function unpack(response) {
 // One file, unpacked. missing is the error for a 404.
 async function read(base, path, signal, missing) {
   let response;
-  try {
-    response = await fetch(base + path, { signal });
-    if (response.ok) return await unpack(response);
-  } catch (error) {
-    if (error && error.name === "AbortError") throw error;
-    throw fail("UNAVAILABLE", "Could not load " + path);
+  // Cloudflare refuses a visitor for 10 seconds after 100 requests in 10 seconds, which flipping
+  // through nights can reach. The browser reports that as a failed request, so wait it out.
+  for (const wait of [1500, 9500, 0]) {
+    try {
+      response = await fetch(base + path, { signal });
+      if (response.ok) return await unpack(response);
+      if (response.status !== 429 && response.status < 500 || !wait) break;
+    } catch (error) {
+      if (error && error.name === "AbortError") throw error;
+      if (!wait) throw fail("UNAVAILABLE", "Could not load " + path);
+    }
+    await new Promise(resolve => setTimeout(resolve, wait));
+    if (signal && signal.aborted) throw signal.reason;
   }
   throw missing && response.status === 404 ? missing : fail("UNAVAILABLE", path + ": HTTP " + response.status);
 }
