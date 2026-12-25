@@ -412,34 +412,43 @@ function setupCalendar(years, initialIndex, read) {
       }
       el("featured-key").hidden = !local?.picks.length;
       if (featured) {
-        const heading = document.createElement("h3");
-        heading.className = "featured-group";
-        heading.textContent = "Highlights near " + mapName;
-        list.append(heading);
-        if (!local?.picks.length) {
+        const picks = local?.picks || [];
+        const place = document.createElement("p");
+        place.className = "local-place";
+        place.textContent = mapName;
+        list.append(place);
+        if (!picks.length) {
           const message = document.createElement("p");
-          message.textContent = "No local highlights available. Try a different location.";
+          message.textContent = local ? "No featured nights near this location." : "Local highlights are unavailable. You can still browse the calendar.";
           list.append(message);
         }
-        for (const pick of local?.picks || []) {
+        for (const pick of picks) {
+          if (pick === picks[0] || pick.fire) {
+            const heading = document.createElement("h3");
+            heading.className = "featured-group";
+            heading.textContent = pick.fire ? "Fireball" : "Busiest nights";
+            if (pick.fire) heading.prepend(marker("fire"), " ");
+            list.append(heading);
+          }
           const row = document.createElement("button");
-          row.className = "archive-event";
+          row.className = "archive-event local-pick";
           row.dataset.date = pick.date;
-          const icon = document.createElement("span"), title = document.createElement("strong"),
-            meta = document.createElement("small"), arrow = document.createElement("span");
-          const peak = peaksFor(pick.date.slice(0,4))[pick.date];
-          icon.textContent = "☆";
-          if (peak) icon.replaceChildren(marker("peak"));
-          if (!peak && pick.fire) icon.replaceChildren(marker("fire"));
-          const dateLabel = format(pick.date) + ", " + pick.date.slice(0,4);
-          title.textContent = peak ? peak + " peak" : dateLabel;
-          meta.textContent = pick.fire ? "Fireball (estimated " + signed(pick.mag) + " mag)" :
-            pick.date === checkedDay && checkedCount != null ? checkedCount.toLocaleString("en-US") + " recorded meteors" :
-            "Estimated meteors · " + pick.count.toLocaleString("en-US");
-          if (peak) meta.textContent = dateLabel + " · " + meta.textContent;
+          const title = document.createElement("strong"), meta = document.createElement("small"),
+            value = document.createElement("b"), arrow = document.createElement("span");
+          const year = pick.date.slice(0,4);
+          const peak = peaksFor(year)[pick.date];
+          title.textContent = format(pick.date) + ", " + year;
+          if (peak) {
+            meta.append(marker("peak"), " " + peak + " peak");
+          }
+          const checked = pick.date === checkedDay && checkedCount != null;
+          value.textContent = pick.fire ? signed(pick.mag) + " mag" :
+            (checked ? checkedCount : pick.count).toLocaleString("en-US");
+          const label = document.createElement("em");
+          label.textContent = pick.fire ? "Estimated brightness" : checked ? "Recorded meteors" : "Estimated meteors";
           arrow.className = "pick-chevron";
           arrow.textContent = "›";
-          row.append(icon,title,meta,arrow);
+          row.append(title,meta,value,label,arrow);
           row.onclick = () => { const select = onMapDate; dialog.close(); select(pick.date); };
           list.append(row);
         }
