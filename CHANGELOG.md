@@ -2,6 +2,7 @@
 
 One line per published release, newest first. Versions follow RELEASING.md. Before v0.25.0 the numbers were two-part (v0.24 = 0.24.0).
 
+- **0.32.2** (2026-12-25): Shorter About panel
 - **0.32.1** (2026-12-25): Closer map zoom, dates on one line, and a tidier map panel
 - **0.32.0** (2026-12-24): Beta 3: choose any place on Earth on a map and replay the meteors recorded there, with each place's busiest nights, faster first load, and a fireball flash that lights the sky around it
 - **0.31.5** (2026-12-24): Shower cards keep their activity dates from 2027 on, now including the Quadrantids and other major showers
