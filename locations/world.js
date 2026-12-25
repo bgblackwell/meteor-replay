@@ -4,7 +4,7 @@ const V = new URL(import.meta.url).search;
 const [{peakTimes}] = await Promise.all([import('./peak-times.js'+V),
   import('../global-night.js'+V), import('../place-zones.js'+V)]);
 // The worldwide archive. Everything read from Cloudflare uses this address.
-export const base = 'https://pub-cde2597fb08a4fb391854e77f63a748f.r2.dev/v1/';
+export const base = 'https://data.meteorreplay.com/v1/';
 // Every evening offered, oldest first. datesReady() extends it to the newest one published.
 export const dates = ['2018-12-09'];
 const DAY = 86400000, dayKey = t => new Date(t).toISOString().slice(0, 10);
