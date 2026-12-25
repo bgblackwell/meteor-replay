@@ -1,18 +1,16 @@
-// Only the local preview reads this derived archive. Grid values are estimates.
+// Every evening's count for one place, from pipeline/history.py. Grid values are estimates.
 let manifest, recent;
-async function read(file) {
-  const response = await fetch('locations/history/'+file);
-  if (!response.ok) throw Error('Missing local history');
-  return response;
-}
-async function historyFor(cell, dates) {
-
-  const strip = Math.floor(cell/36);
-  const response = await read(strip+'.gz');
+async function read(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error('Missing history');
   let bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes[0] === 31 && bytes[1] === 139)
     bytes = new Uint8Array(await new Response(new Blob([bytes]).stream()
       .pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  return bytes;
+}
+async function historyFor(cell, dates, folder) {
+  const bytes = await read(folder+Math.floor(cell/36)+'.gz');
   if (bytes.length !== dates.length*108) throw Error('Invalid history');
   return dates.map((date,i)=>{
     const pos = ((cell%36)*dates.length+i)*3;
@@ -39,15 +37,16 @@ export function selectHighlights(rows) {
   return picks;
 }
 
-export async function localHistory([,lat,lon]) {
-  manifest ??= read('dates.json').then(r=>r.json()).catch(()=>{manifest=null; return null;});
+// base is the worldwide archive's address.
+export async function localHistory([,lat,lon], base) {
+  manifest ??= read(base+'history/index.json.gz').then(b=>JSON.parse(new TextDecoder().decode(b))).catch(()=>{manifest=null; return null;});
   const info = await manifest;
   if (!info) return null;
-  const {dates,north,limits} = Array.isArray(info) ? {dates:info,north:60} : info;
+  const {dates,north,rev} = info;
   if (lat>north || lat< -60) return null;
   const cell = (north-Math.round(lat))*360+(Math.round(lon)+180)%360;
   if (recent?.cell !== cell) {
-    const result = historyFor(cell,dates).then(data=>data.filter((_,i)=>!limits || limits[i]>=Math.round(lat))).then(rows=>({
+    const result = historyFor(cell,dates,base+'history/'+rev+'/').then(rows=>({
       byDate:new Map(rows.map(r=>[r.date,r])), picks:selectHighlights(rows)
     })).catch(()=>{ if (recent?.cell===cell) recent=null; return null; });
     recent = {cell,result};

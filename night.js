@@ -1,8 +1,15 @@
-// The public archive uses Albuquerque evenings. The location pilot stays on loopback.
-const locationPreview = ["localhost", "127.0.0.1"].includes(location.hostname) &&
-  new URLSearchParams(location.search).get("locations") === "1";
+// Albuquerque's nights are in nights/. Other places come from the worldwide archive (locations/).
 let previewCity = 0;
-let world, selectedSite;
+let world, selectedSite, worldRequest;
+// Pass this script's ?v= on, so a new release never mixes with cached older files.
+const STAMP = new URL(document.currentScript.src).search;
+const loadWorld = () => worldRequest ??= import("./locations/world.js" + STAMP).then(module => world = module)
+  .catch(error => { worldRequest = null; throw error; });
+// Only the part after # differs between two places on one date, so the browser keeps the page.
+addEventListener("hashchange", e => {
+  const place = /#(city|point)=/;
+  if (place.test(e.oldURL) || place.test(e.newURL)) location.reload();
+});
 
 function enableLocations(key, calendar) {
   const dialog = document.createElement("dialog");
@@ -19,14 +26,15 @@ function enableLocations(key, calendar) {
   place.replaceWith(trigger);
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = "locations/picker.css";
+  css.href = "locations/picker.css" + STAMP;
   document.head.append(css);
   let open, loading = false;
   async function show(calendarOnly = false) {
     if (loading) return;
     loading = true;
     try {
-      open ??= await (await import("./locations/picker.js")).mount(dialog, key, previewCity, selectedSite, calendar, countVisible);
+      await loadWorld();
+      open ??= await (await import("./locations/picker.js" + STAMP)).mount(dialog, key, previewCity, selectedSite, calendar, countVisible);
       open(calendarOnly);
     } catch (err) {
       console.error(err);
@@ -117,9 +125,13 @@ function validateNight(data, key) {
     if (!response.ok) throw Error(response.status);
     return response.json();
   }
+  // Keep in step with the early requests in index.html. Albuquerque doesn't wait for the
+  // worldwide code, so it still plays when that can't load.
+  let placeAsked = new URLSearchParams(location.search).has("city") || /^#(city|point)=/.test(location.hash);
+  try { placeAsked ||= !keys.length && !!localStorage.getItem("replay-location"); } catch {}
   try {
-    if (locationPreview) {
-      world = await import("./locations/world.js");
+    if (placeAsked) {
+      await loadWorld();
       ({id:previewCity, site:selectedSite} = await world.initial());
     }
     // Another place's night doesn't need the Albuquerque indexes, so start it alongside them.
@@ -130,12 +142,11 @@ function validateNight(data, key) {
       throw Error("Invalid year list");
     // Worldwide nights can start a new year before Albuquerque has one.
     const listed = years.includes(year);
-    if (!listed && !locationPreview) return fail(unavailable);
     const yearIndex = listed ? await read(year) : {nights:{}, peaks:{}};
     checkIndex(yearIndex, year);
     const nights = yearIndex.nights;
-    if (locationPreview && !previewCity && !Object.hasOwn(nights,key)) {
-      await world.datesReady();
+    if (!previewCity && !Object.hasOwn(nights,key) && key < today) {
+      await (await loadWorld()).datesReady();
       if (world.dates.includes(key)) selectedSite = (await world.catalogReady())[0];
     }
     if (!previewCity && !selectedSite && !Object.hasOwn(nights, key)) {
@@ -150,7 +161,7 @@ function validateNight(data, key) {
     NIGHT = data;
     NIGHT_PEAKS = previewCity ? (await world.peakCalendar(selectedSite))(year) : yearIndex.peaks;
     const calendar = setupCalendar(years, yearIndex, read);
-    if (locationPreview) enableLocations(key, calendar);
+    enableLocations(key, calendar);
     const viewer = document.createElement("script");
     viewer.src = document.getElementById("viewer-source").dataset.src;
     viewer.onerror = () => fail(error);
@@ -162,10 +173,11 @@ function validateNight(data, key) {
       NOT_SETTLED: "Recordings for this night are still being processed.",
       UNAVAILABLE: "Couldn’t download this night. Check your connection and retry."
     };
-    fail(locationPreview && Object.hasOwn(messages, err.code) ? messages[err.code] : error);
-    if (locationPreview) {
+    const known = Object.hasOwn(messages, err.code);
+    fail(known ? messages[err.code] : error);
+    if (known || placeAsked) {
       const reset = document.createElement("a");
-      reset.href = "?locations=1&night=2026-12-13";
+      reset.href = "?night=2026-12-13";
       reset.textContent = "Open Albuquerque";
       status.append(" ",reset);
     }

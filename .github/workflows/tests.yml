@@ -24,6 +24,7 @@ jobs:
       - run: python3 -B -m unittest pipeline/test_coverage.py
       - run: python3 -B -m unittest pipeline/test_r2.py
       - run: python3 -B -m unittest pipeline/test_global_update.py
+      - run: python3 -B -m unittest pipeline/test_history.py
       - run: python3 -B -m unittest pipeline/test_r2_usage.py
       - run: python3 -B test_featured.py
       - name: Archive checks (the browser's validator, counts, Featured, shower examples)

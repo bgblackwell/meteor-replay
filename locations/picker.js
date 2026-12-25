@@ -1,12 +1,13 @@
-import {peakCalendar} from './world.js';
-import {localHistory} from './highlights.js';
-// Local pilot only. No coordinates or search strings are sent to analytics.
+// No coordinates or search strings are sent to analytics.
+// Import with this module's ?v=: night.js uses the same address, so both share one world.js.
+const V = new URL(import.meta.url).search;
+const [{dates,datesReady,catalogReady,allPlaces,coverage,point,load,watch:play,peakCalendar,base}, {localHistory}] =
+  await Promise.all([import('./world.js'+V), import('./highlights.js'+V)]);
 async function resource(file, type) {
-  const response = await fetch('locations/' + file);
+  const response = await fetch('locations/' + file + V);
   if (!response.ok) throw Error(file);
   return response[type]();
 }
-import {dates,datesReady,catalogReady,allPlaces,coverage,point,load,watch as play} from './world.js';
 export async function mount(root, current, currentId, currentSite, calendar, countVisible) {
   const [cities,[topo, states],html] = await Promise.all([
     catalogReady(), resource('boundaries.json','json'), resource('picker.html','text'), datesReady()
@@ -443,7 +444,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
         clearTimeout(delay);
         const n = countVisible(data);
         pt[3] = n;
-        if (n < 10) localHistory(site).then(history => {
+        if (n < 10) localHistory(site,base).then(history => {
           if (signal.aborted || !history) return;
           const better = history.picks.filter(p=>!p.fire && p.date!==key && p.count>=Math.max(10,3*n));
           if (!better.length) return;
@@ -532,7 +533,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
   });
   sel.onclick = () => {
     stop();
-    calendar(dates[day], Promise.all([localHistory(pt), peakCalendar(cities[id] || pt)]), pt[0], pt[3], key => {
+    calendar(dates[day], Promise.all([localHistory(pt,base), peakCalendar(cities[id] || pt)]), pt[0], pt[3], key => {
     day = dates.indexOf(key);
     render();
     });

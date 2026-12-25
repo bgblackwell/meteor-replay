@@ -42,6 +42,7 @@ jobs:
         run: |
           python3 -B -m unittest pipeline/test_global_update.py
           python3 -B -m unittest pipeline/test_r2.py
+          python3 -B -m unittest pipeline/test_history.py
       - name: Check GMN and send what changed
         id: update
         env:
@@ -63,6 +64,16 @@ jobs:
           ADDRESS: ${{ vars.R2_PUBLIC_URL }}
           EVENING: ${{ steps.update.outputs.evening }}
         run: python3 -B pipeline/r2.py check "$ADDRESS" --evening "$EVENING"
+      # Last, so a problem here never holds up the nights themselves.
+      - name: Update each place's history (at most once a day)
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_BUCKET: ${{ vars.R2_BUCKET }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ANALYTICS_TOKEN: ${{ secrets.R2_ANALYTICS_TOKEN }}
+          R2_BILLING_DAY: ${{ vars.R2_BILLING_DAY }}
+        run: python3 -B pipeline/history.py ${{ inputs.dry_run && '--dry-run' || '' }}
       - name: Open or close alert issues
         if: ${{ always() && steps.update.outcome == 'success' && !inputs.dry_run }}
         env:

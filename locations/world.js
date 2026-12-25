@@ -1,8 +1,10 @@
-import {peakTimes} from './peak-times.js';
-// Loopback preview only. Coordinates stay in the fragment, outside HTTP requests.
-import '../global-night.js';
-import '../place-zones.js';
-const base = 'https://pub-cde2597fb08a4fb391854e77f63a748f.r2.dev/v1/';
+// Coordinates stay in the fragment, outside HTTP requests.
+// Every file gets this module's ?v= (night.js passes it on), so releases never mix in the cache.
+const V = new URL(import.meta.url).search;
+const [{peakTimes}] = await Promise.all([import('./peak-times.js'+V),
+  import('../global-night.js'+V), import('../place-zones.js'+V)]);
+// The worldwide archive. Everything read from Cloudflare uses this address.
+export const base = 'https://pub-cde2597fb08a4fb391854e77f63a748f.r2.dev/v1/';
 // Every evening offered, oldest first. datesReady() extends it to the newest one published.
 export const dates = ['2018-12-09'];
 const DAY = 86400000, dayKey = t => new Date(t).toISOString().slice(0, 10);
@@ -32,7 +34,7 @@ export const datesReady = () => newest ??= newestNight().catch(e => {
 });
 
 async function unpack(file) {
-  const response = await fetch(file);
+  const response = await fetch(file+V);
   if (!response.ok) throw Error(file);
   let bytes = await response.arrayBuffer();
   if (new Uint8Array(bytes)[0] === 31)
@@ -42,7 +44,7 @@ async function unpack(file) {
 let regions = [], add;
 async function catalog() {
   const [sample, first] = await Promise.all([
-    fetch('locations/sample.json').then(r=>r.json()), unpack('places.gz')
+    fetch('locations/sample.json'+V).then(r=>r.json()), unpack('places.gz')
   ]);
   const countries = new Intl.DisplayNames(['en'], {type:'region'});
   const cities = sample.cities, original = new Map(cities.map(c=>[c[0],c]));
@@ -162,15 +164,11 @@ export function watch(date,id,site) {
     location.reload();
   } else location.assign(url);
 }
-// Only the part after # differs between two places on one date, so the browser keeps the page.
 const placeHash = /^#(city|point)=/;
-addEventListener('hashchange', e => {
-  if (placeHash.test(new URL(e.oldURL).hash) || placeHash.test(new URL(e.newURL).hash)) location.reload();
-});
 
 async function zoneFor([,lat,lon,,,zone]) {
   if (zone) return zone;
-  boundaries ??= PlaceZones.load('timezones.gz').catch(e => { boundaries=null; throw e; });
+  boundaries ??= PlaceZones.load('timezones.gz'+V).catch(e => { boundaries=null; throw e; });
   return (await boundaries).at(lat,lon);
 }
 
