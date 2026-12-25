@@ -88,9 +88,9 @@ def fetch(cache, url):
                 with urlopen(url, timeout=120) as src, temp.open("wb") as dst:
                     shutil.copyfileobj(src, dst)
                     if src.headers.get("Content-Length") and dst.tell() != int(src.headers["Content-Length"]):
-                        raise ValueError("Incomplete download: " + url)
+                        raise OSError("Incomplete download: " + url)
                 break
-            except (OSError, ValueError):
+            except OSError:
                 if attempt == 3:
                     raise
                 time.sleep(10 * 2 ** attempt)
@@ -508,7 +508,7 @@ def evenings(year, now):
 
 # GMN keeps solving trajectories for a while after each night. Wait this long
 # after sunrise before a night counts as complete.
-SETTLE = timedelta(hours=24)
+SETTLE = timedelta(hours=8)
 
 
 def write_indexes(folder):

@@ -100,7 +100,8 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 #recent button { display: grid; grid-template-columns: 6.6em minmax(3.6em, 1fr) 3.9em 4.3em 1em; gap: 8px; align-items: center;
   width: 100%; height: 36px; min-height: 0; padding: 3px 8px 0; text-align: left; white-space: nowrap;
   font: 14px/1 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-#recent button span { overflow: hidden; text-overflow: ellipsis; }
+/* Room for the tail of a g or y inside the clipped box, without moving the text. */
+#recent button span { overflow: hidden; text-overflow: ellipsis; padding-bottom: 3px; margin-bottom: -3px; }
 #recent button span:last-child { font-size: 20px; font-weight: 600; color: var(--pink); text-align: right; }
 #recent button[aria-current="true"] { border-color: var(--pink); }
 #details { --mut: #a6b9b9; --sep: #293b40; padding: 22px 24px; border-radius: 12px; background: #0b1417; color: #edf4f1;

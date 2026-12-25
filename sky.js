@@ -694,7 +694,7 @@ function nightText(fromMs, toMs, timeZone) {
 const zoneFormat = new Intl.DateTimeFormat("en-US", { timeZone: HERE.timeZone, timeZoneName: "short" });
 const zoneAbbr = (ms) => zoneFormat.formatToParts(ms).find((p) => p.type === "timeZoneName")?.value ?? "";
 
-// 2026 only. IMO calendar p. 11 and NASA for the Perseids. Other named
+// Peak dates are for 2026 only; activity windows repeat every year. IMO calendar p. 11 and NASA for the Perseids. Other named
 // maxima below come from the August and December AMS activity outlooks.
 // Historical notes apply to every archive year. Keep them separate from annual peak dates.
 // Sources: NASA Science meteor shower and comet profiles, NASA Watch the Skies and APOD 2022-06-04.
@@ -792,7 +792,7 @@ const STREAM_NOTES = {
   TPY: "These fast meteors trace back toward Pyxis, a small southern constellation that represents a mariner’s compass.",
   M25Y1: "First identified in December 2025, this candidate shower appears to fan out from the far northern sky."
 };
-// Approximate 2026 activity windows and median geocentric speeds (km/s)
+// Approximate activity windows, the same each year to within a day, and median geocentric speeds (km/s)
 // from WMPL's gmn_shower_table_20230518.txt. First and last solar longitude
 // samples converted to calendar dates. These are not peak predictions.
 const STREAM_WINDOWS = {
@@ -811,6 +811,16 @@ const STREAM_WINDOWS = {
   OLE: ["11-24","02-04",41], ORN: ["11-24","01-05",27], ORS: ["11-07","12-26",27],
   PIH: ["10-17","02-13",70], THA: ["11-07","12-15",33], THY: ["12-08","12-17",63],
   TPY: ["12-06","01-13",64]
+};
+// Activity dates for showers without a window above, which recur every year to within a day.
+// IMO 2027 Meteor Shower Calendar, Table 5 (p. 25): https://www.imo.net/files/meteor-shower/cal2027.pdf
+const IMO_WINDOWS = {
+  QUA: ["12-28","01-12"], GUM: ["01-10","01-22"], LYR: ["04-14","04-30"], ETA: ["04-19","05-28"],
+  ELY: ["05-05","05-14"], JPE: ["07-01","07-20"], GDR: ["07-25","07-31"], CAP: ["07-03","08-15"],
+  KCG: ["08-03","08-28"], AUR: ["08-28","09-05"], SPE: ["09-05","09-21"], SLY: ["09-10","10-08"],
+  OCT: ["10-05","10-06"], DRA: ["10-06","10-10"], EGE: ["10-14","10-27"], ORI: ["10-02","11-07"],
+  LMI: ["10-19","10-27"], STA: ["09-20","11-20"], NTA: ["10-20","12-10"], LEO: ["11-06","11-30"],
+  AMO: ["11-15","11-25"], NOO: ["11-14","12-06"], AND: ["11-12","12-10"], URS: ["12-17","12-26"]
 };
 const monthDay = (md) => { const [m, d] = md.split("-").map(Number);
   return `${new Date(Date.UTC(2000, m - 1, d)).toLocaleDateString("en-US", { timeZone: "UTC", month: "short" })} ${d}`; };
@@ -944,10 +954,13 @@ function showShower(tag) {
 }
 // Name, status, dates, speed, tonight's count and a note, for a shower code.
 function showerInfoNodes(code) {
-  const peak = peakEvening(code);
-  const thisYear = NIGHT.date.startsWith("2026-");
-  const info = thisYear && SHOWER_INFO[code];
-  const [from, to] = (thisYear && STREAM_WINDOWS[code]) || [];
+  // A late December Quadrantid belongs to January's peak, not the one 12 months earlier.
+  const yearPeak = peakEvening(code);
+  const peak = yearPeak && Math.abs(Date.parse(yearPeak) - Date.parse(NIGHT.date)) < 183 * 86400000 ? yearPeak : null;
+  // Activity windows recur each year. The minor showers' peak dates were published for 2026 only.
+  const recent = NIGHT.date >= "2026";
+  const info = recent && (SHOWER_INFO[code] ?? (IMO_WINDOWS[code] && { from: IMO_WINDOWS[code][0], to: IMO_WINDOWS[code][1] }));
+  const [from, to] = (recent && STREAM_WINDOWS[code]) || [];
   const h = document.createElement("h3");
   h.textContent = showerPlural(code);
   const status = document.createElement("p");
@@ -958,7 +971,7 @@ function showerInfoNodes(code) {
   if (info) rows.push(["Active", range(info.from, info.to)]);
   else if (from) rows.push(["Active", "≈ " + range(from, to)]);
   if (peak) rows.push(["Peak night", monthDay(peak.slice(5))]);
-  else if (info?.peak) rows.push(["Peak", monthDay(info.peak)]);
+  else if (info?.peak && NIGHT.date.startsWith("2026-")) rows.push(["Peak", monthDay(info.peak)]);
   const typicalSpeed = SHOWER_INFO[code]?.speed ?? STREAM_WINDOWS[code]?.[2];
   if (typicalSpeed) rows.push(["Typical speed", "≈ " + typicalSpeed + " km/s"]);
   rows.push(["Tonight", showerCounts[code].toLocaleString() + " recorded"]);
@@ -979,7 +992,7 @@ addEventListener("keydown", (e) => {
 }, true);
 
 // ---------- 7. Clock and controls ----------
-let now = 10 * HOUR;                                 // 10 PM, in seconds after noon
+let now = Math.max(DUSK, Math.min(DAWN, 10 * HOUR)); // 10 PM, in seconds after noon, or sunset if later
 let speed = 60, playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 let next = 0;                                        // index of the next meteor to light up
 let latest = null;

@@ -3,9 +3,33 @@ import {peakTimes} from './peak-times.js';
 import '../global-night.js';
 import '../place-zones.js';
 const base = 'https://pub-cde2597fb08a4fb391854e77f63a748f.r2.dev/v1/';
-export const dates = [];
-for (let t = Date.parse('2018-12-09'); t <= Date.parse('2026-12-23'); t += 86400000)
-  dates.push(new Date(t).toISOString().slice(0, 10));
+// Every evening offered, oldest first. datesReady() extends it to the newest one published.
+export const dates = ['2018-12-09'];
+const DAY = 86400000, dayKey = t => new Date(t).toISOString().slice(0, 10);
+
+// The archive has no list of its evenings, so look back from today, four at a time.
+async function newestNight() {
+  const today = Date.parse(dayKey(Date.now()));
+  for (let back = 0; back < 28; back += 4) {
+    const near = [0,1,2,3].map(n => dayKey(today - (back + n) * DAY));
+    const found = await Promise.all(near.map(async date => {
+      const {ok, status} = await fetch(base + date + '/index.json.gz', {method:'HEAD', cache:'no-cache'});
+      if (!ok && status !== 404) throw Error('HTTP ' + status);
+      return ok;
+    }));
+    if (found.includes(true)) return near[found.indexOf(true)];
+  }
+  throw Error('No recent evening in the archive');
+}
+let newest;
+export const datesReady = () => newest ??= newestNight().catch(e => {
+  // Offline: the picker still opens, and the next call asks again.
+  console.warn(e);
+  newest = null;
+  return dayKey(Date.now() - 2 * DAY);
+}).then(last => {
+  for (let t = Date.parse(dates.at(-1)) + DAY; t <= Date.parse(last); t += DAY) dates.push(dayKey(t));
+});
 
 async function unpack(file) {
   const response = await fetch(file);
@@ -15,27 +39,38 @@ async function unpack(file) {
     bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   return JSON.parse(new TextDecoder().decode(bytes));
 }
-let regions = [];
+let regions = [], add;
 async function catalog() {
-  const [sample, {places,zones}, shapes] = await Promise.all([
-    fetch('locations/sample.json').then(r=>r.json()), unpack('places.gz'),
-    unpack('locations/regions.gz').catch(()=>[])
+  const [sample, first] = await Promise.all([
+    fetch('locations/sample.json').then(r=>r.json()), unpack('places.gz')
   ]);
-  regions = shapes;
   const countries = new Intl.DisplayNames(['en'], {type:'region'});
   const cities = sample.cities, original = new Map(cities.map(c=>[c[0],c]));
-  const labels = new Map();
-  for (const [name,lat,lon,m,cc,state,zone] of places) {
-    const old = original.get(name);
-    if (old && Math.abs(old[1]-lat)<.2 && Math.abs(old[2]-lon)<.2) continue;
-    const key = cc+state;
-    if (!labels.has(key)) labels.set(key,[state,countries.of(cc)].filter(Boolean).join(', '));
-    cities.push([name,lat,lon,m/1000,labels.get(key),zones[zone]]);
-  }
+  // See pack-places.py for the columns.
+  add = ({areas,names,lat,lon,meters,area}) => {
+    const labels = areas.map(([cc,state])=>[state,countries.of(cc)].filter(Boolean).join(', '));
+    names.forEach((name,i) => {
+      const a = lat[i]/1000, b = lon[i]/1000, old = original.get(name);
+      if (old && Math.abs(old[1]-a)<.2 && Math.abs(old[2]-b)<.2) return;
+      cities.push([name,a,b,meters[i]/1000,labels[area[i]],areas[area[i]][2]]);
+    });
+  };
+  add(first);
   return cities;
 }
-let records, boundaries;
+let records, boundaries, others;
+// The largest places. allPlaces() adds the others to the same list, keeping these positions.
 export const catalogReady = () => records ??= catalog().catch(e => { records = null; throw e; });
+export const allPlaces = () => others ??= Promise.all([
+  catalogReady(), unpack('locations/places-more.gz'),
+  unpack('locations/regions.gz').catch(()=>[])
+]).then(([cities,more,shapes]) => {
+  for (const shape of shapes) for (const r of shape[7])
+    for (let i=2;i<r.length;i++) r[i] += r[i-2];
+  regions = shapes;
+  add(more);
+  return cities;
+}).catch(e => { others = null; throw e; });
 
 // Natural Earth polygons in hundredths of a degree, smallest regions first.
 function area(x,y) {
@@ -91,8 +126,14 @@ export async function initial() {
   const cities = await catalogReady();
   const [type, pair] = fragment.split('=');
   const [a,b] = (pair || '').split(',').map(Number);
-  const id = legacy ? Number(legacy) : type === 'point' ? -1 :
+  const find = () => legacy ? Number(legacy) : type === 'point' ? -1 :
     cities.findIndex(c => c[1] === a && c[2] === b);
+  let id = find();
+  // A small town, or the name of a point, needs the full list. Without it the replay still works.
+  if (id < 0) {
+    await allPlaces().catch(console.warn);
+    id = find();
+  }
   if (!Number.isInteger(id) || (!cities[id] && !(id === -1 && Math.abs(a)<=90 && Math.abs(b)<=180))) return {id:0};
   const site = cities[id] || point(a,b,cities);
   url.searchParams.delete('city');
@@ -110,11 +151,22 @@ export function watch(date,id,site) {
   url.searchParams.delete('city');
   url.hash = token(id,site);
   try { localStorage.setItem(storageKey,url.hash.slice(1)); } catch {}
-  if (url.search === location.search) {
-    history.replaceState(history.state,'',url);
+  // Name the night being left, so Back doesn't open the place just saved instead.
+  const here = new URL(location.href);
+  if (!here.searchParams.has('night') && !placeHash.test(here.hash)) {
+    here.searchParams.set('night',NIGHT.date);
+    history.replaceState(history.state,'',here);
+  }
+  if (url.search === here.search) {
+    history.pushState(null,'',url);
     location.reload();
   } else location.assign(url);
 }
+// Only the part after # differs between two places on one date, so the browser keeps the page.
+const placeHash = /^#(city|point)=/;
+addEventListener('hashchange', e => {
+  if (placeHash.test(new URL(e.oldURL).hash) || placeHash.test(new URL(e.newURL).hash)) location.reload();
+});
 
 async function zoneFor([,lat,lon,,,zone]) {
   if (zone) return zone;

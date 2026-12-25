@@ -34,6 +34,12 @@
     function send(event, fields = {}) {
       try {
         if (!allowed()) return;
+        // A meteor's ID says roughly where it was seen, so send it only for Albuquerque's
+        // own nights. Nights loaded for any other place carry an observer.
+        if (typeof NIGHT === "undefined" || !NIGHT || NIGHT.observer) {
+          const {meteor, ...rest} = fields;
+          fields = rest;
+        }
         const properties = { $process_person_profile: false, $geoip_disable: true,
           browser, device: matchMedia("(pointer: coarse)").matches ? "touch" : "desktop", night, ...fields };
         fetch("https://" + region + ".i.posthog.com/i/v0/e/", {
