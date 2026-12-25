@@ -99,6 +99,7 @@ body:has(#skyspot[open]) { overflow:hidden }
  #skyspot .close { top:14px;right:7px }
 }
 button#place { display:inline-flex; align-items:center; gap:8px; background:transparent; color:var(--ink); padding:0; border:0; min-height:44px; text-align:left; overflow-wrap:anywhere; max-width:100%; }
+button#place:hover { color:var(--pink) }
 button#place::after { content:""; width:7px; height:7px; border:solid var(--pink); border-width:0 2px 2px 0; transform:rotate(45deg); flex:none; margin:0 4px 4px 0 }
 @media(max-height:500px) and (min-width:710px) {
   #skyspot .tools { padding-block:10px }
