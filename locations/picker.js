@@ -94,6 +94,8 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     else map();
     if (!res.hidden) find();
   });
+  // The closest zoom. The coastlines are too coarse to go nearer.
+  const closest = 60;
   let day = dates.indexOf(current),
     id = currentId,
     z = 7,
@@ -306,7 +308,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
           break
         }
       }
-    plus.disabled = z >= 28;
+    plus.disabled = z >= closest;
     minus.disabled = z <= 1;
   }
 
@@ -561,7 +563,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     if (!w || !h || !Number.isFinite(factor) || factor <= 0) return;
     const anchorLon = lng + (from.x - w / 2) / s;
     const anchorLat = lat - (from.y - h / 2) / sy;
-    z = Math.min(28, Math.max(1, z * factor));
+    z = Math.min(closest, Math.max(1, z * factor));
     lng = wrap(anchorLon - (to.x - w / 2) * 360 / (w * z));
     lat = anchorLat + (to.y - h / 2) * 360 / (w * z * 1.22);
     updateProjection();
@@ -574,7 +576,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
       lat = pt[1];
       lng = pt[2];
     }
-    z = Math.min(28, z * 1.7);
+    z = Math.min(closest, z * 1.7);
     map();
   };
   minus.onclick = () => {
