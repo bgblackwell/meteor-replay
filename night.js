@@ -568,6 +568,8 @@ function setupCalendar(years, initialIndex, read) {
     if (dialog.parentElement.id === "skyspot") {
       const picker = dialog.parentElement;
       picker.style.height = "";
+      el("picker-exit")?.remove();
+      dialog.querySelector(".archive-top").append(el("archive-close"));
       const panel = picker.querySelector(".night");
       panel.hidden = false;
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
@@ -576,7 +578,7 @@ function setupCalendar(years, initialIndex, read) {
       el("archive-close").textContent = "×";
       el("archive-close").setAttribute("aria-label","Close calendar");
       document.body.append(dialog);
-      picker.querySelector(".calendar").focus({preventScroll:true});
+      if (picker.open) picker.querySelector(".calendar").focus({preventScroll:true});
     }
     mapHistory = mapName = null;
   };
@@ -610,6 +612,15 @@ function setupCalendar(years, initialIndex, read) {
     const picker = el("skyspot");
     if (picker?.open && new URLSearchParams(location.search).get("calendar")!=="dialog") {
       picker.style.height = picker.offsetHeight+"px";
+      const top = dialog.querySelector(".archive-top");
+      const exit = document.createElement("button");
+      exit.id = "picker-exit";
+      exit.type = "button";
+      exit.textContent = "×";
+      exit.setAttribute("aria-label", "Close location picker");
+      exit.onclick = () => { dialog.close(); picker.close(); };
+      top.prepend(el("archive-close"));
+      top.append(exit);
       el("archive-close").textContent = "‹ Map";
       grid.setAttribute("aria-label", "Nights near " + name);
       el("archive-close").setAttribute("aria-label","Back to map");

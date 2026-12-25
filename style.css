@@ -559,7 +559,7 @@ body:has(#archive[open]) { overflow: hidden; }
 #night-list p { font-size: 14px; margin: 3px 0; }
 .night-highlight { color: var(--pink); font-weight: 550; }
 #archive #watch-night { width: 100%; color: var(--bg); background: var(--pink); margin-top: 10px; border: 0; }
-#archive #watch-night:hover { background: #ffa3a3; }
+#archive #watch-night:enabled:hover { background: #ffa3a3; color: var(--bg); }
 @media(max-height:500px) and (min-width:680px) {
   #archive #calendar-pane:not([hidden]) + #night-list { align-self: center; margin: 0; }
 }

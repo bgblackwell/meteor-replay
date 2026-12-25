@@ -62,7 +62,7 @@
 #skyspot .matches button{padding:10px 0}
 #skyspot .matches small{display:block;color:var(--mut);font-size:12px;margin-top:3px}
 #skyspot .matches:empty:before{content:"No matching cities in this sample";display:block;padding:10px 0;color:var(--mut)}
-@media(hover:hover){#skyspot .night button:not(:disabled):hover{color:var(--coral)}#skyspot .night .watch:hover{filter:brightness(1.07);color:#241212}}
+@media(hover:hover){#skyspot .night button:not(:disabled):hover{color:var(--coral)}#skyspot .night button.watch:enabled:hover{filter:brightness(1.07);color:#211213}}
 @container(max-width:690px){
 #skyspot .tools,#skyspot .body{display:flex;flex-direction:column;gap:8px}
 #skyspot .tools{padding:14px 14px 12px}
@@ -136,7 +136,7 @@ button#place::after { content:""; width:7px; height:7px; border:solid var(--pink
   grid-template-rows:auto minmax(0,1fr); gap:18px 28px; padding:20px 26px;
   overflow:hidden;
 }
-#skyspot #archive .archive-top { margin:0; flex-direction:row-reverse; justify-content:flex-end; gap:16px }
+#skyspot #archive .archive-top { margin:0; justify-content:space-between; gap:12px }
 #skyspot #archive-close { flex:0 0 auto; width:auto; padding:0 8px; font-size:16px }
 #skyspot .archive-switch { max-width:390px }
 #skyspot #calendar-pane:not([hidden]) {
@@ -221,4 +221,53 @@ button#place::after { content:""; width:7px; height:7px; border:solid var(--pink
   #skyspot #night-list h3:not(.featured-group) { font-size:19px }
   #skyspot #archive #watch-night { min-height:42px; margin-top:5px }
   #skyspot #night-list .night-highlight { font-size:13px }
+}
+
+#skyspot #picker-exit {
+  flex:0 0 44px; min-height:44px; font-size:26px; line-height:1;
+  border:0; color:var(--soft); background:transparent;
+}
+#skyspot #archive #picker-exit:hover { background:#23373c; color:var(--ink) }
+#archive #watch-night:enabled:hover { background:#ffa3a3; color:#211213 }
+#skyspot .night button.watch:disabled:hover { color:#211213; background:var(--coral) }
+
+/* The whole day stays interactive. Only the mark behind the number is compact. */
+#skyspot #archive #month-grid button {
+  isolation:isolate; background:transparent; box-shadow:none;
+  font-variant-numeric:tabular-nums;
+}
+#skyspot #archive #month-grid button::before {
+  content:""; position:absolute; inset:0; margin:auto; z-index:-1;
+  width:min(48px,96%); height:min(48px,96%); border-radius:12px;
+}
+#skyspot #archive #month-grid button:enabled:hover::before { background:#25383c }
+#skyspot #archive #month-grid button.featured-date::before {
+  box-shadow:inset 0 0 0 1.5px var(--featured-gold);
+}
+#skyspot #archive #month-grid button[aria-pressed=true] { color:var(--bg) }
+#skyspot #archive #month-grid button[aria-pressed=true]::before { background:var(--pink) }
+#skyspot #archive #month-grid button.featured-date[aria-pressed=true]::before {
+  box-shadow:inset 0 0 0 1.5px var(--featured-gold),inset 0 0 0 3px #0f1c20;
+}
+@media(min-height:541px) {
+  #skyspot #archive #month-grid i { top:calc(50% + 8px); bottom:auto; height:11px }
+  #skyspot #archive #month-grid button { padding-bottom:5px }
+}
+@media(max-width:700px) {
+  #skyspot #archive .archive-top { gap:4px }
+  #skyspot #archive-close { padding:0 3px }
+  #skyspot #archive #month-grid button::before { width:min(42px,98%); height:min(44px,98%); border-radius:10px }
+  #skyspot #archive .archive-switch button { white-space:nowrap; font-size:13px }
+  #skyspot #archive #month-grid i { top:calc(50% + 6px) }
+}
+@media(max-width:355px) {
+  #skyspot #archive .archive-switch button { font-size:12px }
+  #skyspot #archive .archive-switch { gap:1px }
+  #skyspot #archive .archive-switch button:last-child { flex:1.28 }
+  #skyspot #archive #month-grid i { top:calc(50% + 4px) }
+}
+@media(max-height:540px) and (min-width:600px) {
+  #skyspot #archive #month-grid button::before { width:min(54px,100%); border-radius:9px }
+  #skyspot #archive #month-grid i { top:50%; right:calc(50% - 23px) }
+  #skyspot #archive #month-grid button { padding-bottom:0 }
 }
