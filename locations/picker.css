@@ -120,17 +120,105 @@ button#place::after { content:""; width:7px; height:7px; border:solid var(--pink
 #skyspot canvas[aria-busy=true]{opacity:.68}
 #skyspot canvas{transition:opacity .15s}
 
-#skyspot:has(> #archive[open]){background:#0f1c20;min-height:min(540px,92dvh)}
-#skyspot > #archive[open]{position:static;margin:auto;max-height:none;border:0}
-#skyspot > .night[hidden]{display:none}
-@media(prefers-reduced-motion:no-preference){
-  #skyspot > #archive[open]{animation:calendar-in .2s ease-out}
-  @keyframes calendar-in{from{opacity:0;transform:translateY(8px)}}
-}
-
-#skyspot > #archive .archive-top{flex-direction:row-reverse}
-
 #skyspot .alternatives h3{min-height:1.5em}
 #skyspot .options[aria-busy=true]{opacity:.4;pointer-events:none}
 #skyspot .options{transition:opacity .16s}
 @media(prefers-reduced-motion:reduce){#skyspot .options,#skyspot canvas{transition:none}}
+
+/* The embedded calendar shares the map's frame. Keep navigation and actions
+   stationary while the month, its number of weeks and its details change. */
+#skyspot:has(> #archive[open]) { background:#0f1c20; overflow:hidden }
+#skyspot > .night[hidden] { display:none }
+#skyspot > #archive[open] {
+  position:static; box-sizing:border-box; width:100%; max-width:none; height:100%;
+  max-height:none; margin:0; border:0; border-radius:0; scrollbar-gutter:auto;
+  display:grid; grid-template-columns:minmax(0,1.65fr) minmax(260px,1fr);
+  grid-template-rows:auto minmax(0,1fr); gap:18px 28px; padding:20px 26px;
+  overflow:hidden;
+}
+#skyspot #archive .archive-top { margin:0; flex-direction:row-reverse; justify-content:flex-end; gap:16px }
+#skyspot #archive-close { flex:0 0 auto; width:auto; padding:0 8px; font-size:16px }
+#skyspot .archive-switch { max-width:390px }
+#skyspot #calendar-pane:not([hidden]) {
+  display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:8px;
+  min-height:0; overflow:auto
+}
+#skyspot #archive #month-grid {
+  margin:0; height:auto; gap:4px; grid-template-rows:22px repeat(6,minmax(35px,1fr))
+}
+#skyspot #archive #month-grid:not(:has(> :nth-child(43))) {
+  grid-template-rows:22px repeat(5,minmax(35px,1fr))
+}
+#skyspot #archive #month-grid button { min-height:0; font-size:17px; padding:0 0 6px }
+#skyspot #archive #month-grid i { bottom:calc(50% - 23px) }
+#skyspot #date-options { margin:0; min-height:0; align-content:stretch; overflow:auto }
+#skyspot #archive .archive-key { margin:0; min-height:24px; font-size:13px }
+#skyspot #night-list { min-height:0; overflow:auto; margin:0; overflow-wrap:anywhere }
+#skyspot #calendar-pane:not([hidden]) + #night-list {
+  border-top:0; border-left:1px solid var(--line); padding:16px 0 16px 28px;
+  display:flex; flex-direction:column; align-self:stretch; gap:9px
+}
+#skyspot #night-list .location-name { font:600 15px/1.35 system-ui; color:var(--soft); margin:0 0 6px }
+#skyspot #night-list h3:not(.featured-group) { font:normal clamp(24px,2.4vw,32px)/1.15 Georgia,serif; margin:0 }
+#skyspot #night-list p { font-size:16px; margin:0 }
+#skyspot #archive #watch-night { flex:none; margin-top:auto; min-height:46px }
+#skyspot #calendar-pane[hidden] + #night-list { grid-column:1/-1; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; gap:0 26px }
+#skyspot .featured-group { grid-column:1/-1 }
+#skyspot #archive .archive-event { padding-block:16px }
+@media(max-width:700px) and (min-height:541px), (max-width:599px) {
+  #skyspot > #archive[open] { grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(308px,1fr) auto; padding:12px; gap:12px; overflow:auto }
+  #skyspot #archive .archive-top { gap:6px }
+  #skyspot #archive-close { padding:0 4px; font-size:14px }
+  #skyspot #archive #month-grid { gap:2px }
+  #skyspot #archive #month-grid button { font-size:15px }
+  #skyspot #archive .archive-key { font-size:12px }
+  #skyspot #calendar-pane:not([hidden]) + #night-list {
+    border-left:0; border-top:1px solid var(--line); padding:14px 3px 0;
+    min-height:184px; gap:5px; box-sizing:border-box;
+  }
+  #skyspot #night-list .location-name { font-size:13px; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:none }
+  #skyspot #night-list h3:not(.featured-group) { font-size:22px }
+  #skyspot #night-list p { font-size:14px }
+  #skyspot #calendar-pane[hidden] + #night-list { grid-template-columns:1fr; grid-row:2/-1 }
+  #skyspot #archive .archive-event { padding-block:12px }
+  #skyspot #archive #watch-night { margin-top:6px }
+}
+@media(max-height:540px) and (min-width:600px) {
+  #skyspot > #archive[open] { padding:6px 14px; gap:4px 16px; grid-template-columns:minmax(0,1.5fr) minmax(214px,1fr) }
+  #skyspot #calendar-pane:not([hidden]) { gap:2px }
+  #skyspot #archive #month-grid { gap:1px; grid-template-rows:18px repeat(6,minmax(27px,1fr)) }
+  #skyspot #archive #month-grid:not(:has(> :nth-child(43))) { grid-template-rows:18px repeat(5,minmax(27px,1fr)) }
+  #skyspot #archive #month-grid button { font-size:14px; padding-bottom:3px }
+  #skyspot #archive #month-grid i { width:14px; left:auto; right:7%; top:50%; transform:translateY(-50%); height:12px }
+  #skyspot #archive .archive-key { min-height:18px; font-size:11px }
+  #skyspot #calendar-pane:not([hidden]) + #night-list { padding:6px 0 6px 16px; gap:5px }
+  #skyspot #archive .date-fields button { min-height:34px }
+  #skyspot #night-list p { font-size:14px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  #skyspot > #archive[open] { animation:calendar-in .18s ease-out }
+  @keyframes calendar-in { from { opacity:0; transform:translateY(5px) } }
+}
+
+@media(max-width:700px) and (min-height:541px), (max-width:599px) {
+  #skyspot:has(> #archive[open]) { max-height:min(95dvh,692px) }
+  #skyspot #archive #month-grid button { font-size:15px; padding-bottom:7px }
+  #skyspot #archive #month-grid i { bottom:max(3px,calc(50% - 21px)) }
+  #skyspot #archive #month-grid .event-icon { width:10px; height:10px }
+  #skyspot #calendar-pane:not([hidden]) + #night-list { gap:4px }
+  #skyspot #archive #watch-night { margin-top:auto }
+}
+@media(max-height:680px) and (max-width:700px) and (min-height:541px), (max-width:599px) and (max-height:540px) {
+  #skyspot > #archive[open] { padding:7px 9px; gap:6px; grid-template-rows:auto minmax(278px,1fr) auto }
+  #skyspot #calendar-pane:not([hidden]) { gap:2px }
+  #skyspot #archive .date-fields button { min-height:36px }
+  #skyspot #archive .archive-key { min-height:18px; font-size:11px }
+  #skyspot #archive #month-grid { grid-template-rows:18px repeat(6,minmax(30px,1fr)) }
+  #skyspot #archive #month-grid button { font-size:14px; padding-bottom:6px }
+  #skyspot #archive #month-grid i { bottom:max(0px,calc(50% - 19px)); height:11px }
+  #skyspot #archive #month-grid .event-icon { width:9px; height:9px }
+  #skyspot #calendar-pane:not([hidden]) + #night-list { min-height:154px; gap:2px; padding-top:6px }
+  #skyspot #night-list h3:not(.featured-group) { font-size:19px }
+  #skyspot #archive #watch-night { min-height:42px; margin-top:5px }
+  #skyspot #night-list .night-highlight { font-size:13px }
+}

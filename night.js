@@ -266,6 +266,13 @@ function setupCalendar(years, initialIndex, read) {
     monthKey = sorted[Math.floor(i / 12)] + "-" + String(i % 12 + 1).padStart(2, "0");
     render();
   }
+  function showMapName() {
+    if (!onMapDate || dialog.parentElement.id !== "skyspot") return;
+    const name = document.createElement("div");
+    name.className = "location-name";
+    name.textContent = mapName;
+    list.prepend(name);
+  }
   function monthSummary() {
     pending?.abort();
     selectedDate = null;
@@ -276,6 +283,7 @@ function setupCalendar(years, initialIndex, read) {
     const title = document.createElement("h3");
     title.textContent = month.textContent + " " + year.textContent;
     list.replaceChildren(title);
+    showMapName();
     if (peaks.length) {
       const line = document.createElement("div");
       line.className = "night-highlight";
@@ -294,6 +302,7 @@ function setupCalendar(years, initialIndex, read) {
     const title = document.createElement("h3"), details = document.createElement("p");
     title.textContent = nightText(+date, +date + 86400000, "UTC");
     list.replaceChildren(title);
+    showMapName();
     const fire = onMapDate && counts[key]?.estimate?.mag;
     const labels = event ? [event] : [];
     if (event?.[1] === "peak" && fire <= -4.5) labels.push(["Fireball","fire",fire,null]);
@@ -311,8 +320,8 @@ function setupCalendar(years, initialIndex, read) {
       const estimate = counts[key].estimate;
       details.textContent = key === checkedDay && checkedCount != null ?
         checkedCount.toLocaleString("en-US") + (checkedCount === 1 ? " recorded meteor" : " recorded meteors") :
-        estimate ? "Estimated meteors near " + mapName + " · " +
-        estimate.count.toLocaleString("en-US") : mapName;
+        estimate ? estimate.count.toLocaleString("en-US") + " estimated meteors" : "";
+      if (!details.textContent) details.remove();
       action.textContent = "Show on map";
       action.onclick = () => { const select = onMapDate; dialog.close(); select(key); };
       list.append(action);
@@ -563,6 +572,7 @@ function setupCalendar(years, initialIndex, read) {
       panel.hidden = false;
       if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
         panel.animate([{opacity:0.5,transform:"translateY(-5px)"},{opacity:1,transform:"none"}],{duration:170});
+      grid.setAttribute("aria-label", "Albuquerque evenings");
       el("archive-close").textContent = "×";
       el("archive-close").setAttribute("aria-label","Close calendar");
       document.body.append(dialog);
@@ -600,7 +610,8 @@ function setupCalendar(years, initialIndex, read) {
     const picker = el("skyspot");
     if (picker?.open && new URLSearchParams(location.search).get("calendar")!=="dialog") {
       picker.style.height = picker.offsetHeight+"px";
-      el("archive-close").textContent = "‹";
+      el("archive-close").textContent = "‹ Map";
+      grid.setAttribute("aria-label", "Nights near " + name);
       el("archive-close").setAttribute("aria-label","Back to map");
       picker.querySelector(".night").hidden = true;
       picker.append(dialog);
