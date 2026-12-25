@@ -648,3 +648,48 @@ body.full #details { right: max(16px, env(safe-area-inset-right)); }
 @media (min-width: 561px) and (max-height: 500px), (min-width: 561px) and (max-width: 820px) and (orientation: landscape) {
   main { height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
 }
+
+/* Keep the latest shortcut in the toolbar on short screens and in the map. */
+#archive #latest-night:not([hidden]) {
+  display:flex; align-items:center; justify-content:space-between; min-height:44px;
+  color:var(--pink); background:none; border:0; font-size:14px; padding:0 5px;
+}
+#archive #latest-night:hover { text-decoration:underline; text-underline-offset:4px }
+#archive #calendar-pane #latest-night { width:100%; border-top:1px solid var(--line); border-radius:0; margin:9px 0 -10px }
+#archive .archive-top:has(#latest-night) .full-label { display:none }
+@media(min-height:701px) {
+  body > #archive:has(#calendar-pane:not([hidden])) { height:min(675px,96dvh) }
+}
+@media(max-height:700px) and (orientation:portrait) {
+  body > #archive:has(#calendar-pane:not([hidden])) { padding-block:4px; height:min(623px,99dvh); max-height:99dvh }
+  body > #archive .archive-top, body > #archive #month-grid { margin:0 }
+  body > #archive #month-grid:not(:has(> :nth-child(43))) { height:252px; grid-template-rows:22px repeat(5,46px) }
+  body > #archive #month-grid:has(> :nth-child(43)) { height:252px; grid-template-rows:22px repeat(6,38px) }
+  body > #archive #month-grid button { min-height:38px }
+  body > #archive #calendar-pane:not([hidden]) + #night-list { margin-top:5px; padding-top:5px }
+  #archive .archive-switch button { font-size:12px }
+}
+@media(max-width:390px) {
+  #skyspot #archive .archive-top { gap:2px }
+  #skyspot #archive .archive-switch button { font-size:12px }
+  #skyspot #archive #latest-night { font-size:13px; padding:0 2px }
+}
+#night-status.night-error { margin:clamp(20px,23vh,220px) auto; text-align:left; max-width:450px }
+.night-error h1 { font:normal 30px/1.15 Georgia,serif; margin:0 }
+.night-error p { color:var(--soft); margin:12px 0 20px }
+.night-error button { margin:0 8px 8px 0; min-height:44px }
+.night-error button:first-of-type { background:var(--pink); color:var(--bg) }
+#meteor-notice:not([hidden]) {
+  position:fixed; bottom:16px; left:50%; transform:translateX(-50%); z-index:20;
+  background:#122226; border:1px solid var(--line); border-radius:12px; padding:8px 6px 8px 16px;
+  display:flex; align-items:center; gap:8px; width:min(450px,94vw); font-size:14px;
+}
+#meteor-notice button { flex:none; width:44px; height:44px; padding:0; border:0; font-size:23px }
+
+#night-status:has(+ #reload-night:not([hidden])) { margin-bottom:0 }
+#reload-night:not([hidden]) { display:block; margin:0 auto }
+@media(max-height:375px) and (min-width:680px) {
+  body > #archive #month-grid:not(:has(> :nth-child(43))) { height:205px }
+  body > #archive #month-grid:has(> :nth-child(43)) { grid-template-rows:22px repeat(6,31px) }
+  body > #archive #month-grid button { min-height:31px }
+}

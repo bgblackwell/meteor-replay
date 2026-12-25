@@ -166,7 +166,7 @@ export function watch(date,id,site) {
 }
 const placeHash = /^#(city|point)=/;
 
-async function zoneFor([,lat,lon,,,zone]) {
+export async function zoneFor([,lat,lon,,,zone]) {
   if (zone) return zone;
   boundaries ??= PlaceZones.load('timezones.gz'+V).catch(e => { boundaries=null; throw e; });
   return (await boundaries).at(lat,lon);

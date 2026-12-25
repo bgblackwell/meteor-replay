@@ -106,38 +106,83 @@ function validateNight(data, key) {
   const status = document.getElementById("night-status");
   const keys = new URLSearchParams(location.search).getAll("night");
   const key = keys[0] ?? "2026-12-13";
-  const fail = message => { window.replayMetric?.("night_load_failed"); status.textContent = message; };
+  let today = new Intl.DateTimeFormat("sv-SE", { timeZone: NIGHT_ZONE }).format(new Date());
+  const error = "Check your connection and try again.";
+  const files = new Map();
+  let calendar, years;
+  function fail(message, title = "We couldn’t load the replay", retry = true) {
+    window.replayMetric?.("night_load_failed");
+    status.hidden = false;
+    status.className = "night-error";
+    const heading = document.createElement("h1"), detail = document.createElement("p");
+    heading.textContent = title;
+    detail.textContent = message;
+    status.replaceChildren(heading,detail);
+    function action(label, run) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.onclick = run;
+      status.append(button);
+      return button;
+    }
+    if (retry) action("Try again", typeof retry === "function" ? retry : () => location.reload());
+    const choose = action("Choose a night", async () => {
+      choose.disabled = true;
+      try {
+        await resolvePlace();
+        years ??= await read("years");
+        const latest = await newest(years,read,!!previewCity);
+        calendar ??= setupCalendar(years, await read(years.slice().sort().at(-1)), read, latest);
+        if (previewCity) {
+          document.getElementById("month-grid").setAttribute("aria-label","Nights near " + selectedSite[0]);
+          calendar(latest, Promise.resolve([null,await world.peakCalendar(selectedSite)]),
+            selectedSite[0], null, date => navigate(date));
+        } else document.getElementById("choose-night").click();
+      } catch {
+        detail.textContent = "We couldn’t open the calendar. Check your connection and try again.";
+      } finally { choose.disabled = false; }
+    });
+  }
   if (keys.length > 1 || !validNightKey(key))
-    return fail("Invalid night. Use an evening date in YYYY-MM-DD format.");
-  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: NIGHT_ZONE }).format(new Date());
+    return fail("Pick a date from the calendar.", "Check the date in this link", false);
   const year = key.slice(0, 4);
-  const unavailable = key >= today ? "Recordings not yet available for " + key + "." :
-    "The night of " + key + " isn’t included in this preview.";
-  const error = "Couldn’t load the night of " + key + ". Check your connection and refresh the page.";
+  const missing = () => {
+    if (key > today) return fail("Replays are available after the night ends.", "That night is still ahead", false);
+    if (key === today) return fail("Try again later or choose an earlier night.", "Recordings aren’t ready yet");
+    return fail("Choose another date to explore this location.", "No replay for " + key, false);
+  };
   // The catalog script runs first. Without it sky.js cannot initialize.
   if (typeof STARS === "undefined" || typeof CONSTELLATIONS === "undefined")
-    return fail("Couldn’t load the star map. Check your connection and refresh the page.");
+    return fail(error, "We couldn’t load the star map");
   async function read(name, signal) {
+    if (files.has(name)) return files.get(name);
     // index.html has already requested the opening files. Each copy can be read once.
     const early = window.earlyFiles?.[name];
     if (early) delete window.earlyFiles[name];
     const response = await (early ?? fetch("nights/" + name + ".json?v=" + encodeURIComponent(DATA_VERSION), {signal}));
     if (!response.ok) throw Error(response.status);
-    return response.json();
+    const json = await response.json();
+    if (/^\d{4}$/.test(name)) files.set(name,json);
+    return json;
   }
   // Keep in step with the early requests in index.html. Albuquerque doesn't wait for the
   // worldwide code, so it still plays when that can't load.
-  let placeAsked = new URLSearchParams(location.search).has("city") || /^#(city|point)=/.test(location.hash);
-  try { placeAsked ||= !keys.length && !!localStorage.getItem("replay-location"); } catch {}
-  try {
-    if (placeAsked) {
+  async function resolvePlace() {
+    let asked = new URLSearchParams(location.search).has("city") || /^#(city|point)=/.test(location.hash);
+    try { asked ||= !keys.length && !!localStorage.getItem("replay-location"); } catch {}
+    if (asked && !selectedSite) {
       await loadWorld();
       ({id:previewCity, site:selectedSite} = await world.initial());
     }
+  }
+  try {
+    await resolvePlace();
+    if (previewCity) today = new Intl.DateTimeFormat("sv-SE", {timeZone:await world.zoneFor(selectedSite)}).format(new Date());
+    if (key > today || key < "2018-12-09") return missing();
     // Another place's night doesn't need the Albuquerque indexes, so start it alongside them.
     const placeNight = previewCity ? world.load(key, selectedSite) : null;
     placeNight?.catch(() => {});  // reported below, after the date checks
-    const years = await read("years");
+    years = await read("years");
     if (!Array.isArray(years) || !years.every(y => typeof y === "string" && /^\d{4}$/.test(y)))
       throw Error("Invalid year list");
     // Worldwide nights can start a new year before Albuquerque has one.
@@ -150,8 +195,7 @@ function validateNight(data, key) {
       if (world.dates.includes(key)) selectedSite = (await world.catalogReady())[0];
     }
     if (!previewCity && !selectedSite && !Object.hasOwn(nights, key)) {
-      const newest = years[years.length - 1] === year && Object.keys(nights).sort().pop();
-      return fail(newest && key > newest ? "Recordings not yet available for " + key + "." : unavailable);
+      return missing();
     }
     if (previewCity) status.textContent = "Preparing this sky…";
     const data = previewCity ? await placeNight :
@@ -160,29 +204,103 @@ function validateNight(data, key) {
     validateNight(data, key);
     NIGHT = data;
     NIGHT_PEAKS = previewCity ? (await world.peakCalendar(selectedSite))(year) : yearIndex.peaks;
-    const calendar = setupCalendar(years, yearIndex, read);
-    enableLocations(key, calendar);
-    const viewer = document.createElement("script");
-    viewer.src = document.getElementById("viewer-source").dataset.src;
-    viewer.onerror = () => fail(error);
-    document.body.append(viewer);
-  } catch (err) {
-    const messages = {
-      NO_SUNSET: "This date has no sunset-to-sunrise replay at this location.",
-      NOT_BUILT: "This night is not in the global archive yet.",
-      NOT_SETTLED: "Recordings for this night are still being processed.",
-      UNAVAILABLE: "Couldn’t download this night. Check your connection and retry."
-    };
-    const known = Object.hasOwn(messages, err.code);
-    fail(known ? messages[err.code] : error);
-    if (known || placeAsked) {
-      const reset = document.createElement("a");
-      reset.href = "?night=2026-12-13";
-      reset.textContent = "Open Albuquerque";
-      status.append(" ",reset);
+
+    function loadViewer(attempt = 0) {
+      const viewer = document.createElement("script");
+      const src = new URL(document.getElementById("viewer-source").dataset.src, location.href);
+      // WebKit can reuse a failed preload across reloads. Retry just that request.
+      if (attempt) src.searchParams.set("retry", String(attempt));
+      viewer.src = src;
+      viewer.onload = () => {
+        calendar = setupCalendar(years, yearIndex, read);
+        enableLocations(key, calendar);
+      };
+      viewer.onerror = () => {
+        viewer.remove();
+        NIGHT = null;
+        fail(error, "We couldn’t load the sky", () => {
+          status.textContent = "Loading the night sky…";
+          NIGHT = data;
+          loadViewer(attempt + 1);
+        });
+      };
+      document.body.append(viewer);
     }
+    loadViewer();
+  } catch (err) {
+    if (err.code === "NO_SUNSET")
+      return fail("There’s no sunset and sunrise pair here on this date. Choose another night.", "No overnight replay here", false);
+    if (err.code === "NOT_SETTLED" || (err.code === "NOT_BUILT" && Date.parse(today)-Date.parse(key) <= 2*86400000))
+      return fail("Try again later or choose an earlier night.", "This night is still processing");
+    if (err.code === "NOT_BUILT") return missing();
+    fail(error);
   }
 })();
+
+// The observing night as dates in the place's own time zone: "December 13–14, 2026",
+// "January 31–February 1, 2026", "December 31, 2026–January 1, 2027", or one date.
+function nightText(fromMs, toMs, timeZone, month = "long") {
+  const parts = (ms) => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month, day: "numeric" })
+    .formatToParts(ms).map((p) => [p.type, p.value]));
+  const a = parts(fromMs), b = parts(toMs);
+  if (a.year !== b.year) return `${a.month} ${a.day}, ${a.year}–${b.month} ${b.day}, ${b.year}`;
+  if (a.month !== b.month) return `${a.month} ${a.day}–${b.month} ${b.day}, ${b.year}`;
+  if (a.day !== b.day) return `${a.month} ${a.day}–${b.day}, ${b.year}`;
+  return `${a.month} ${a.day}, ${a.year}`;
+}
+// Keep a night's date on one line. Shrink it a little if that is enough, otherwise use short
+// month names, and shrink those as far as they need. box is the element whose width it must fit,
+// and beside is what else sits on the line.
+function fitNight(label, box, beside, ...night) {
+  const write = month => {
+    // The range dash gets its own span so it can have a little room on each side.
+    const [a, b] = nightText(...night, month).split("–");
+    label.replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
+  };
+  let fitted;
+  const fit = () => {
+    const room = box.clientWidth - beside;
+    if (room <= 0 || room === fitted) return;
+    fitted = room;
+    label.style.whiteSpace = "nowrap";
+    for (const [month, least] of [["long", .82], ["short", 0]]) {
+      write(month);
+      label.style.fontSize = "";
+      const all = document.createRange();
+      all.selectNodeContents(label);
+      const scale = (room - 1) / all.getBoundingClientRect().width;
+      if (scale < least) continue;
+      if (scale < 1) label.style.fontSize = parseFloat(getComputedStyle(label).fontSize) * scale + "px";
+      break;
+    }
+  };
+  write("long");
+  fit();
+  new ResizeObserver(() => setTimeout(fit)).observe(box);
+}
+const num = (n, places = 0) => n.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places }).replace("-", "−");
+const signed = (v, places = 1) => (v > 0 ? "+" : "") + num(v, places);   // num already writes "−"
+
+function navigate(key) {
+  const url = new URL(location.href);
+  url.searchParams.set("night", key);
+  url.searchParams.delete("meteor");
+  location.assign(url);
+}
+
+async function newest(years, read, global) {
+  if (global) {
+    await world.datesReady();
+    return world.dates.at(-1);
+  }
+  for (const year of years.slice().sort().reverse()) {
+    const index = await read(year);
+    checkIndex(index,year);
+    const key = Object.keys(index.nights).sort().at(-1);
+    if (key) return key;
+  }
+  throw Error("Empty archive");
+}
 
 // Shower peaks and fireball markers come from each year's index (trim.py SHOWER_PEAKS and
 // FIREBALL). One marker per evening: a shower peak wins over a fireball.
@@ -195,11 +313,45 @@ function eventsOf(index) {
   return out;
 }
 
-function setupCalendar(years, initialIndex, read) {
+function setupCalendar(years, initialIndex, read, fallback) {
   const el = id => document.getElementById(id);
   const dialog = el("archive"), year = el("choose-year"), month = el("choose-month");
   const grid = el("month-grid"), list = el("night-list"), options = el("date-options");
-  const current = NIGHT.date, cache = new Map([[current.slice(0, 4), initialIndex]]);
+  const current = NIGHT?.date, opening = current || fallback;
+  // A successful script retry can replace a recovery-only calendar.
+  el("latest-night")?.remove();
+  const latest = document.createElement("button");
+  latest.id = "latest-night";
+  latest.type = "button";
+  latest.textContent = "Latest night";
+  const compact = matchMedia("(max-height: 700px)");
+  function positionLatest() {
+    if (onMapDate || compact.matches) {
+      if (latest.previousElementSibling !== dialog.querySelector(".archive-switch"))
+        dialog.querySelector(".archive-switch").after(latest);
+    } else if (latest.parentNode !== el("calendar-pane")) el("calendar-pane").append(latest);
+    latest.textContent = onMapDate || compact.matches ? "Latest" : "Latest night";
+    if (latest.dataset.date && !onMapDate && !compact.matches) {
+      const date = document.createElement("span");
+      date.textContent = format(latest.dataset.date) + ", " + latest.dataset.date.slice(0,4) + " ›";
+      latest.append(date);
+    }
+  }
+
+  latest.onclick = async () => {
+    const token = revision;
+    try {
+      const date = latest.dataset.date || await newest(ownYears,read,!!onMapDate);
+      if (token !== revision) return;
+      selectedDate = date;
+      monthKey = date.slice(0,7);
+      featured = false;
+      dialog.scrollTop = 0;
+      render();
+    } catch {
+      if (token === revision) list.textContent = "Couldn’t check the latest night. Try again.";
+    }
+  };
   let sorted = [...years].sort();
   const ownYears = sorted;
   // The first GMN monthly file is December 2018 (GMN_START in trim.py).
@@ -239,18 +391,12 @@ function setupCalendar(years, initialIndex, read) {
     dialog.close();
     if (key === current) return;
     window.replayMetric?.("night_chosen", {destination: key, source: featured ? "featured" : "calendar"});
-    const url = new URL(location.href);
-    url.searchParams.set("night", key);
-    url.searchParams.delete("meteor");
-    location.assign(url);
+    navigate(key);
   };
   async function index(yr) {
-    if (!cache.has(yr)) {
-      const yearIndex = await read(yr);
-      checkIndex(yearIndex, yr);
-      cache.set(yr, yearIndex);
-    }
-    return cache.get(yr);
+    const yearIndex = await read(yr);
+    checkIndex(yearIndex, yr);
+    return yearIndex;
   }
   function hideOptions() {
     options.hidden = true;
@@ -289,7 +435,7 @@ function setupCalendar(years, initialIndex, read) {
     render();
   }
   function showMapName() {
-    if (!onMapDate || dialog.parentElement.id !== "skyspot") return;
+    if (!onMapDate || (current && dialog.parentElement.id !== "skyspot")) return;
     const name = document.createElement("div");
     name.className = "location-name";
     name.textContent = mapName;
@@ -344,7 +490,7 @@ function setupCalendar(years, initialIndex, read) {
         checkedCount.toLocaleString("en-US") + (checkedCount === 1 ? " recorded meteor" : " recorded meteors") :
         estimate ? estimate.count.toLocaleString("en-US") + " estimated meteors" : "";
       if (!details.textContent) details.remove();
-      action.textContent = "Show on map";
+      action.textContent = current ? "Show on map" : "Watch this night";
       action.onclick = () => { const select = onMapDate; dialog.close(); select(key); };
       list.append(action);
       return;
@@ -391,6 +537,17 @@ function setupCalendar(years, initialIndex, read) {
     pending?.abort();
     hideOptions();
     const token = ++revision, prefix = monthKey + "-", yr = monthKey.slice(0,4);
+    compact.addEventListener("change", positionLatest);
+    latest.hidden = featured;
+    latest.setAttribute("aria-label", "Latest night");
+    delete latest.dataset.date;
+    positionLatest();
+    if (!featured) newest(ownYears,read,!!onMapDate).then(date => {
+      if (token !== revision) return;
+      latest.dataset.date = date;
+      latest.setAttribute("aria-label", "Latest night, " + format(date) + ", " + date.slice(0,4));
+      positionLatest();
+    }).catch(() => {}); // The button retries on demand.
     year.textContent = yr;
     month.textContent = months[Number(monthKey.slice(5)) - 1];
     el("calendar-pane").hidden = featured;
@@ -589,13 +746,15 @@ function setupCalendar(years, initialIndex, read) {
   el("choose-night").onclick = () => {
     window.replayMetric?.("calendar_opened");
     sorted = ownYears;
-    selectedDate = current; monthKey = current.slice(0,7);
+    selectedDate = opening; monthKey = opening.slice(0,7);
     featured = false; render(); dialog.showModal(); dialog.scrollTop = 0;
   };
   el("archive-close").onclick = () => dialog.close();
   dialog.onclose = () => {
+    compact.removeEventListener("change", positionLatest);
     pending?.abort(); revision++;
-    if (!onMapDate) el("choose-night").focus({preventScroll:true});
+    if (!current) el("night-status").querySelector("button:last-child")?.focus({preventScroll:true});
+    else if (!onMapDate) el("choose-night").focus({preventScroll:true});
     onMapDate = null;
     if (dialog.parentElement.id === "skyspot") {
       const picker = dialog.parentElement;

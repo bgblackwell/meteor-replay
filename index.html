@@ -53,7 +53,9 @@
 </script>
 </head>
 <body>
-<p id="night-status" role="status">Loading the night sky…</p>
+<div id="night-status" role="status">Loading the night sky…</div>
+<button id="reload-night" hidden onclick="location.reload()">Try again</button>
+<div id="meteor-notice" role="status" hidden>We couldn’t find that meteor. You’re watching the full night.<button aria-label="Dismiss">×</button></div>
 <main hidden>
   <div id="dome">
     <canvas id="sky" role="img" aria-label="Map of the whole sky with meteors crossing it"></canvas>
@@ -206,7 +208,7 @@
 </dialog>
 <dialog id="archive" aria-label="Choose a night" autofocus>
   <div class="archive-line archive-top">
-    <div class="archive-switch"><button id="calendar-mode" aria-pressed="true">Calendar</button><button id="featured-mode" aria-pressed="false">Featured nights</button></div>
+    <div class="archive-switch"><button id="calendar-mode" aria-pressed="true">Calendar</button><button id="featured-mode" aria-pressed="false">Featured<span class="full-label"> nights</span></button></div>
     <button id="archive-close" aria-label="Close calendar">×</button>
   </div>
   <section id="calendar-pane">
@@ -265,6 +267,6 @@
 <script src="insights.js?v=0.32.2"></script>
 <script src="stars.js?v=0.32.2"></script>
 <script id="viewer-source" type="text/plain" data-src="sky.js?v=0.32.2"></script>
-<script src="night.js?v=0.32.2" onerror="document.getElementById('night-status').textContent = 'Couldn’t load Meteor Replay. Check your connection and refresh the page.'"></script>
+<script src="night.js?v=0.32.2" onerror="document.getElementById('night-status').textContent = 'Couldn’t load Meteor Replay. Check your connection.'; document.getElementById('reload-night').hidden = false"></script>
 </body>
 </html>

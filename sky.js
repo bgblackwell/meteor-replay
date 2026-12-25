@@ -698,47 +698,6 @@ function skyFlash() {
 // ---------- Title card ----------
 // Filled in from the data and settings, so another night or place only needs new data.
 
-// The observing night as dates in the place's own time zone: "December 13–14, 2026",
-// "January 31–February 1, 2026", "December 31, 2026–January 1, 2027", or one date.
-function nightText(fromMs, toMs, timeZone, month = "long") {
-  const parts = (ms) => Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month, day: "numeric" })
-    .formatToParts(ms).map((p) => [p.type, p.value]));
-  const a = parts(fromMs), b = parts(toMs);
-  if (a.year !== b.year) return `${a.month} ${a.day}, ${a.year}–${b.month} ${b.day}, ${b.year}`;
-  if (a.month !== b.month) return `${a.month} ${a.day}–${b.month} ${b.day}, ${b.year}`;
-  if (a.day !== b.day) return `${a.month} ${a.day}–${b.day}, ${b.year}`;
-  return `${a.month} ${a.day}, ${a.year}`;
-}
-// Keep a night's date on one line. Shrink it a little if that is enough, otherwise use short
-// month names, and shrink those as far as they need. box is the element whose width it must fit,
-// and beside is what else sits on the line.
-function fitNight(label, box, beside, ...night) {
-  const write = month => {
-    // The range dash gets its own span so it can have a little room on each side.
-    const [a, b] = nightText(...night, month).split("–");
-    label.replaceChildren(a, ...(b === undefined ? [] : [Object.assign(document.createElement("span"), { className: "dash", textContent: "–" }), b]));
-  };
-  let fitted;
-  const fit = () => {
-    const room = box.clientWidth - beside;
-    if (room <= 0 || room === fitted) return;
-    fitted = room;
-    label.style.whiteSpace = "nowrap";
-    for (const [month, least] of [["long", .82], ["short", 0]]) {
-      write(month);
-      label.style.fontSize = "";
-      const all = document.createRange();
-      all.selectNodeContents(label);
-      const scale = (room - 1) / all.getBoundingClientRect().width;
-      if (scale < least) continue;
-      if (scale < 1) label.style.fontSize = parseFloat(getComputedStyle(label).fontSize) * scale + "px";
-      break;
-    }
-  };
-  write("long");
-  fit();
-  new ResizeObserver(() => setTimeout(fit)).observe(box);
-}
 // "MST" or "MDT", from the moment itself, so daylight saving changes are handled.
 const zoneFormat = new Intl.DateTimeFormat("en-US", { timeZone: HERE.timeZone, timeZoneName: "short" });
 const zoneAbbr = (ms) => zoneFormat.formatToParts(ms).find((p) => p.type === "timeZoneName")?.value ?? "";
@@ -1219,7 +1178,7 @@ const feedRows = Array.from({ length: 5 }, () => {
       `${Math.round(m.best.altitude)}° ${COMPASS_SHORT[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`,
       `${Math.round(m.speed)} km/s`, metric, "›"];
     values.forEach((value, i) => setText(cells[i], value));
-    b.setAttribute("aria-label", `${time}, ${showerName(m)}, ${whereInSky(m)}, ${Math.round(m.speed)} km/s, ${metric}. Explore`);
+    b.setAttribute("aria-label", values.slice(0,-1).join(" ") + ". " + whereInSky(m) + ". Explore");
   }
   return { render, syncSelection };
 });
@@ -1772,9 +1731,7 @@ addEventListener("keydown", (e) => {
 }, true);
 
 // ---------- The details, in plain words ----------
-const num = (n, places = 0) => n.toLocaleString("en-US", { minimumFractionDigits: places, maximumFractionDigits: places }).replace("-", "−");
 const known = (v) => v != null && Number.isFinite(v);
-const signed = (v, places = 1) => (v > 0 ? "+" : "") + num(v, places);   // num already writes "−"
 const country = (code) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code === "UK" ? "GB" : code); } catch { return code; } };
 const THE = { US: "the US", UK: "the UK", GB: "the UK", NL: "the Netherlands", CZ: "the Czech Republic" };
 // Grams -> a readable number and unit: µg, mg, g or kg.
@@ -2143,14 +2100,19 @@ requestAnimationFrame(frame);
 // Start only a visible trajectory in the requested observing night.
 function playFeatured(id) {
   const target = meteors.find(m => m.id === id);
-  if (!target) return;
+  if (!target) {
+    const notice = $("meteor-notice");
+    notice.hidden = false;
+    notice.querySelector("button").onclick = () => { notice.hidden = true; };
+    return;
+  }
   select(target, "example_or_link");
   startReplay(target);
 }
 const requestedMeteor = new URLSearchParams(location.search).get("meteor");
 if (history.state?.source?.date === NIGHT.date) {
   restoreSource(history.state.source);
-} else if (requestedMeteor) {
+} else if (requestedMeteor !== null) {
   playFeatured(requestedMeteor);
   if (replay && history.state?.example === requestedMeteor) replay.example = true;
 }
