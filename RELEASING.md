@@ -53,6 +53,8 @@ Ben's standing decision (2026-12-21): a handoff batch that passes review and tes
 
 6. Verify the live site. https://meteorreplay.com/ should serve files stamped with the new version after a normal refresh, with no console errors. Pages can take a minute or two.
 
+Before step 3, run `python3 replays/pages.py check`. It fails if a replay page (`replays/`) is out of date or quotes a number that no longer matches its night, because GMN can revise old nights. Fix `replays/pages.json` and the story, then run `python3 replays/pages.py`.
+
 At any time, `python3 release.py check` confirms that all stamps in index.html match VERSION.
 
 ## Why the stamps matter

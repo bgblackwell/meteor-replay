@@ -122,7 +122,7 @@ Opens when a meteor is picked from the sky, a trail or any of the four lists. On
 - Title: "Geminid meteor" (or "Sporadic meteor", or "Meteor" when the shower isn't known), with a × close button. Below it, the meteor's own time with seconds, then "Albuquerque, NM".
 - The speed in every list is the Entry speed below, rounded to a whole number.
 - Four values: Brightness (signed magnitude as seen from Albuquerque, for example "+3.3 mag"), Estimated mass (µg, mg, g or kg), Entry speed (km/s), Duration (s).
-- Each of the four values is a button that opens a comparison card with a scale and a plain comparison. Escape, × and a click outside close it and return focus to the value. Missing values can't be opened.
+- Each of the four values is a button that opens a comparison card with a scale and a plain comparison. Escape, × and a click outside close it and return focus to the value. Missing values can't be opened. The value you pressed keeps the look it has under a mouse pointer until its card closes.
 - Share (the arrow icon beside ×) sends a link that opens this meteor on this night. Where the browser has a share sheet it opens straight away, and closing it does nothing. Elsewhere a box offers Copy link. Sharing never changes the page's address, clock or zoom, and never sends usage data.
 - For a point picked on the map, Share always opens the box first. It offers a nearby city where the same meteor was visible. Exact point is never chosen for you, even if you chose it last time, and it shows the coordinates the link will contain.
 - Overview, Measurements and Origin should be visible immediately, including on the half-height phone sheet. A new selection starts on Overview.
@@ -173,7 +173,13 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 
 ### Browser title and search files
 - The plain address https://meteorreplay.com/ keeps the title "Meteor Replay: watch real meteor showers from any night" after loading. A chosen night or place shows its date and place instead. On iPhone and iPad the title is always "Meteor Replay".
-- /robots.txt and /sitemap.xml open. The sitemap lists only the home page, because every night's address names the home page as its canonical one.
+- /robots.txt and /sitemap.xml open. The sitemap lists the home page and the replay pages. It has no other nights, because every night's address names the home page as its canonical one.
+
+### Replay pages
+
+- `replays/` holds ten standalone pages, one per night or fireball in `replays/pages.json`, such as https://meteorreplay.com/replays/geminids-2026-12-13-albuquerque/. Nothing in the app links to them; they are for sharing and search, and are listed in sitemap.xml.
+- They work without JavaScript and send no usage data. Watch this night opens that night in Albuquerque, even if another place was saved. Watch fireball opens the fireball itself, and Watch full night its whole night.
+- Never edit the generated `index.html` files. `python3 replays/pages.py check` confirms that pages and numbers match the recorded nights.
 
 ### About
 - The "About Meteor Replay" link at the bottom opens a dialog titled "About Meteor Replay".

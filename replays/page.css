@@ -1,0 +1,34 @@
+/* The standalone replay pages. The app's own styles are in ../style.css. */
+* { box-sizing: border-box; }
+html { background: #050b0e; -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+  padding: calc(16px + env(safe-area-inset-top)) calc(2vw + env(safe-area-inset-right))
+    calc(16px + env(safe-area-inset-bottom)) calc(2vw + env(safe-area-inset-left));
+  color: #edf4f1; font: 15px/1.45 system-ui, sans-serif; }
+main { width: 100%; max-width: 790px; overflow: hidden; background: #0b1417;
+  border: 1px solid #2b4045; border-radius: 17px; }
+header { padding: 5px 18px; }
+header a { display: inline-flex; align-items: center; min-height: 44px; border-radius: 6px; }
+header svg { display: block; width: 175px; height: auto; }
+/* The picture already shows the title and date; this copy is for screen readers and search. */
+h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#art { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; background: #060b12; }
+article { padding: 20px 26px; }
+p { margin: 0; }
+#local { color: #ff8c8c; font-weight: 600; font-size: 14px; }
+#story { max-width: 59ch; margin: 10px 0 18px; color: #cfdbda; font-size: 16px; }
+.links { display: flex; gap: 10px; }
+.button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 12px;
+  min-height: 48px; padding: 6px 12px; border: 1px solid #2b4045; border-radius: 9px;
+  background: #132329; color: inherit; font-weight: 600; font-size: 14px; text-decoration: none; text-align: center; }
+.go { border-color: transparent; background: #ff8c8c; color: #211213; font-size: 16px; }
+@media (hover: hover) { .button:hover { background: #23373c; } .go:hover { background: #ffa3a3; } }
+a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+footer { padding: 12px 26px 14px; border-top: 1px solid #2b4045; color: #a9bcbc; font-size: 13px; }
+footer a { color: inherit; }
+@media (max-width: 700px) {
+  article { padding: 15px 16px 20px; }
+  #story { font-size: 15px; }
+  .links { flex-direction: column; }
+  footer { padding: 12px 16px 14px; }
+}
