@@ -715,7 +715,21 @@ body.full #details { right: max(16px, env(safe-area-inset-right)); }
 #sharing .switch[hidden] { display: none; }
 #sharing .switch button { flex: 1; min-width: 0; padding: 0 4px; background: none; color: #a9bcbc; }
 #sharing .switch button[aria-pressed=true] { background: #25383c; color: white; }
-#sharing input { box-sizing: border-box; width: 100%; min-height: 44px; margin: 14px 0 10px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #132329; color: inherit; font: 16px system-ui; text-overflow: ellipsis; }
+/* Plain text, not a field: tapping a field on an iPhone scrolls the page behind and can blank the link. */
+#sharing #sharing-link { margin: 14px 0 10px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #132329; color: var(--ink); font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; min-height: 4.2em; box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+#sharing #sharing-link.manual { -webkit-user-select: all; user-select: all; }
+/* Room for the longest note, so the box keeps its size and the buttons don't move. */
+#sharing .switch:not([hidden]) + #sharing-note { min-height: 4.35em; }
+#sharing textarea { position: fixed; top: 50%; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; font-size: 16px; }
+#sharing, #measurement { overscroll-behavior: contain; }
+@media (max-height: 460px) and (min-width: 561px) {
+  #sharing { width: 540px; padding: 8px 20px 14px; }
+  #sharing p { margin-top: 6px; }
+  #sharing .switch { margin-top: 8px; }
+  #sharing .switch:not([hidden]) + #sharing-note { min-height: 2.9em; }
+  #sharing #sharing-link { margin: 8px 0; min-height: 0; }
+}
+body:has(#sharing[open]), body:has(#measurement[open]) { overflow: hidden; }
 #sharing .go { width: 100%; min-height: 48px; background: var(--pink); color: #211213; font-size: 16px; }
 #sharing button:disabled { opacity: .46; cursor: default; }
 #measurement { --mut: #afc0c0; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); font: 15px/1.4 system-ui; }

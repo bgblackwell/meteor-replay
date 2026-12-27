@@ -1951,12 +1951,30 @@ const shareData = url => ({ title: $("mi-title").textContent + " · Meteor Repla
 const canShare = url => { try { return !!navigator.canShare?.(shareData(url)); } catch { return false; } };
 // Resolves true unless sharing failed. Closing the share sheet isn't a failure.
 const nativeShare = url => navigator.share(shareData(url)).then(() => true, e => e.name === "AbortError");
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch { /* Refused, or a page without https, such as the phone preview. */ }
+  const field = document.createElement("textarea"), focused = document.activeElement;
+  field.value = text;
+  field.readOnly = true;                             // no keyboard on phones
+  field.setAttribute("aria-hidden", "true");
+  sharing.append(field);                             // everything outside an open dialog is inert
+  field.focus({ preventScroll: true });
+  field.setSelectionRange(0, text.length);
+  let copied = false;
+  try { copied = document.execCommand("copy"); } catch { /* The link is offered for copying by hand. */ }
+  field.remove();
+  focused?.focus({ preventScroll: true });
+  return copied;
+}
 function offerLink(url, note, copyOnly = false) {
-  shareLink.value = url || "";
-  shareLink.hidden = !url;
+  shareLink.textContent = url;
+  shareLink.classList.remove("manual");
   shareGo.disabled = !url;
   $("sharing-note").textContent = note;
-  $("sharing-result").textContent = "";
+  $("sharing-result").className = $("sharing-result").textContent = "";
   const native = !copyOnly && url && canShare(url);
   shareGo.textContent = native ? "Share" : "Copy link";
   shareGo.onclick = native ? async () => {
@@ -1964,16 +1982,17 @@ function offerLink(url, note, copyOnly = false) {
     offerLink(url, note, true);
     $("sharing-result").textContent = "Sharing didn’t work. Copy the link instead.";
   } : async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      if (shareLink.value !== url) return;
+    const copied = await copyText(url);
+    if (shareLink.textContent !== url) return;
+    if (copied) {
       shareGo.textContent = "Link copied ✓";
-      $("sharing-result").textContent = "Link copied. Ready to paste.";
-    } catch {
-      shareLink.focus();
-      shareLink.select();
-      $("sharing-result").textContent = "Link selected. Use Copy to save it.";
+      $("sharing-result").className = "picker-sr";   // for screen readers; the button already says it
+      $("sharing-result").textContent = "Link copied";
+      return;
     }
+    shareLink.classList.add("manual");
+    getSelection().selectAllChildren(shareLink);
+    $("sharing-result").textContent = "Link selected. Use Copy to save it.";
   };
 }
 function openSharing(m, choice) {
@@ -2037,6 +2056,10 @@ sharing.onclick = e => {
   const r = sharing.getBoundingClientRect();
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) sharing.close();
 };
+// A swipe on a box with nothing to scroll would move the page behind it on an iPhone.
+for (const box of [sharing, measurement]) box.addEventListener("touchmove", e => {
+  if (e.cancelable && e.touches.length === 1 && (e.target === box || box.scrollHeight <= box.clientHeight)) e.preventDefault();
+}, { passive: false });
 sharing.onclose = () => { shareRequest++; };
 sharing.onkeydown = e => e.stopPropagation();
 
