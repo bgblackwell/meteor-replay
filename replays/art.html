@@ -3,7 +3,7 @@
 <title>Share picture (opened by pages.py)</title>
 <canvas id="art" width="1200" height="630"></canvas>
 <script>
-// The stars and streaks are decoration, not that night's meteors. No counts here: nights
+// The stars and streaks are decoration, except in Hall of Fame pictures, whose streaks are the real paths. No counts here: nights
 // can be revised, and pictures stay cached wherever a link was shared.
 const page = /*PAGE*/null;
 const canvas = document.getElementById("art"), ctx = canvas.getContext("2d");
@@ -43,7 +43,36 @@ function streak(x, y, length, angle, radius) {
   ctx.fill();
   ctx.restore();
 }
-if (page.fireball) streak(180, 270, 1020, -.23, 8);
+function track(points, width, head) {
+  const trail = ctx.createLinearGradient(...points[0], ...points.at(-1));
+  trail.addColorStop(0, "#7ab4ff00");
+  trail.addColorStop(.75, "#baddff");
+  trail.addColorStop(1, "#fff");
+  ctx.save();
+  ctx.strokeStyle = trail;
+  ctx.lineWidth = width;
+  ctx.shadowColor = "#70b5ff";
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  points.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+  ctx.stroke();
+  ctx.fillStyle = "white";
+  ctx.beginPath();
+  ctx.arc(...points.at(-1), head, 0, 7);
+  ctx.fill();
+  ctx.restore();
+}
+if (page.paths) {
+  const paths = page.paths.map(flat => Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]]));
+  const xs = paths.flat().map(p => p[0]), ys = paths.flat().map(p => p[1]);
+  const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+  // Showers show the whole sky, so their streaks fan out. Others fill the space above the words.
+  const scale = page.few ? Math.min(900 / (right - left), 270 / (bottom - top)) : 560;
+  const x0 = page.few ? (left + right) / 2 : 0, y0 = page.few ? (top + bottom) / 2 : 0;
+  for (const path of paths)
+    track(path.map(([x, y]) => [600 + (x - x0) * scale, 195 + (y - y0) * scale]), page.few ? 6 : 3, page.few ? 7 : 2.5);
+}
+else if (page.fireball) streak(180, 270, 1020, -.23, 8);
 else for (let k = 0; k < 17; k++) {
   const x = rand() * 1160, y = 65 + rand() * 265;
   streak(x, y, Math.hypot(x - 840, y + 100) * (.12 + rand() * .33),

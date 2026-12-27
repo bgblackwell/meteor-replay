@@ -3,9 +3,9 @@ name: Tests
 
 on:
   push:
-    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "global-night.js", "replays/**", "test_*.py", ".github/workflows/**"]
+    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "global-night.js", "replays/**", "hall/**", "index.html", "test_*.py", ".github/workflows/**"]
   pull_request:
-    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "global-night.js", "replays/**", "test_*.py", ".github/workflows/**"]
+    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "global-night.js", "replays/**", "hall/**", "index.html", "test_*.py", ".github/workflows/**"]
 
 permissions:
   contents: read

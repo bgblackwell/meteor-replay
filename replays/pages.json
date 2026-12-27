@@ -146,5 +146,86 @@
       "degrees": 52
     },
     "seed": 161
+  },
+  {
+    "slug": "simultaneous-pair-2026-07-14",
+    "date": "2026-07-14",
+    "place": "South of New Zealand",
+    "hall": true,
+    "title": "Simultaneous pair",
+    "story": "Two bright streaks began just 0.06 seconds apart, and each crossed about 37° of sky. Blink and you’d miss them both.",
+    "seed": 162
+  },
+  {
+    "slug": "parallel-streaks-2025-11-17",
+    "date": "2025-11-17",
+    "place": "Black Forest, Germany",
+    "hall": true,
+    "title": "Parallel streaks",
+    "story": "Two streaks ran the same way, less than three seconds apart. One crossed 98° of sky, the other 72°.",
+    "seed": 163
+  },
+  {
+    "slug": "eta-aquariid-trio-2025-05-05",
+    "date": "2025-05-05",
+    "place": "North Island, NZ",
+    "hall": true,
+    "title": "Eta Aquariid trio",
+    "story": "Three Eta Aquariids flashed by in 2.48 seconds. Their dust comes from Halley’s Comet.",
+    "seed": 164
+  },
+  {
+    "slug": "longest-meteor-2025-01-09",
+    "date": "2025-01-09",
+    "place": "Winchester, England",
+    "hall": true,
+    "title": "Longest meteor",
+    "story": "One meteor glowed for 21.78 seconds. Five more followed the same way before it was over, all within 30 seconds.",
+    "seed": 165
+  },
+  {
+    "slug": "extended-sequence-2025-05-13",
+    "date": "2025-05-13",
+    "place": "Devon, England",
+    "hall": true,
+    "title": "Extended sequence",
+    "story": "Three slow meteors followed one another across the sky for 28 seconds. Each one lasted at least 17 seconds.",
+    "seed": 166
+  },
+  {
+    "slug": "farthest-meteor-2024-07-06",
+    "date": "2024-07-06",
+    "place": "Saarland, Germany",
+    "hall": true,
+    "title": "Farthest meteor",
+    "story": "This meteor crossed 143° of sky in 9.48 seconds. Horizon to horizon, straight overhead, is 180°.",
+    "seed": 167
+  },
+  {
+    "slug": "sweeping-fireball-2023-12-05",
+    "date": "2023-12-05",
+    "place": "Off Scotland",
+    "hall": true,
+    "title": "Sweeping fireball",
+    "story": "A fireball reached magnitude −9.8 as it swept across 44° of sky in 1.57 seconds.",
+    "seed": 168
+  },
+  {
+    "slug": "brightest-fireball-2025-12-13",
+    "date": "2025-12-13",
+    "place": "Ionian Sea",
+    "hall": true,
+    "title": "Brightest fireball",
+    "story": "A Geminid reached magnitude −10.2 and was gone in 1.13 seconds. That’s hundreds of times brighter than Venus at its best.",
+    "seed": 169
+  },
+  {
+    "slug": "busiest-night-2026-08-12",
+    "date": "2026-08-12",
+    "place": "Saalfeld, Germany",
+    "hall": true,
+    "title": "Busiest night",
+    "story": "The network recorded 7,654 meteors over this spot in one night. More than 6,700 of them were Perseids.",
+    "seed": 170
   }
 ]

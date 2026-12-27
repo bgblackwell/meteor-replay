@@ -7,14 +7,14 @@ This file is for a tester who has never seen the app. It says where the app is, 
 - Live site: https://meteorreplay.com/
 - Code (public, read-only for testers): https://github.com/bgblackwell/meteor-replay
 - No accounts, passwords or keys are needed. Everything is public and runs in the browser.
-- Send feedback (bottom of the page) opens a Google Form with the app version filled in. No sign-in is needed.
+- Send feedback (in the menu) opens a Google Form with the app version filled in. No sign-in is needed.
 - Testers should not push to the repository. Report problems instead (template at the end).
 
 ## Keep testing out of the usage stats
 
 - Local previews (localhost, or the Mac's address on your Wi-Fi) never send usage data.
 - Scripted browsers (Playwright, Selenium, headless Chrome) never send it either.
-- Before testing the live site by hand, open https://meteorreplay.com/?usage=off once in that browser. Sharing stays off there until you tick Share usage data in About. Private windows forget it, so open that link first in every new one.
+- Before testing the live site by hand, open https://meteorreplay.com/?usage=off once in that browser. Sharing stays off there until you tick Share usage data under Privacy settings in the menu. Private windows forget it, so open that link first in every new one.
 
 ## Running it locally (optional)
 
@@ -26,15 +26,17 @@ cd meteor-replay
 python3 serve.py            # then open http://localhost:8000
 ```
 
-`serve.py` is a development server only. It turns off caching and adds a small "Auto" checkbox in the top-right corner that reloads the page when files change. It hides in full screen to keep Exit reachable. The checkbox must never appear on the live site.
+`serve.py` is a development server only. It turns off caching and adds a small "Auto" checkbox in the bottom-left corner that reloads the page when files change. It hides in full screen to keep Exit reachable. The checkbox must never appear on the live site.
 
 ## File map
 
 | File | What it is |
 |---|---|
-| index.html | The page: sky, header, timeline, controls, meteor panel, About dialog |
+| index.html | The page: header, menu, sky, timeline, controls, meteor panel, About dialog |
 | style.css | All styling, including the phone layout |
 | sky.js | All behaviour: sky drawing, playback, picking, panel, replay, zoom |
+| explore.js | The header, menu, About, Hall of Fame and Upcoming showers |
+| hall/picks.json | The Hall of Fame records. `node hall/check.cjs` checks them against the archive |
 | night.js | Date validation, night loading and failure messages |
 | stars.js | 5,044 stars and 89 constellation figures |
 | serve.py, start.command | Local preview server (not used by the live site) |
@@ -72,8 +74,27 @@ Data sources:
 
 ## Features and expected behaviour
 
-### Header
-- The "METEOR REPLAY" logo, then the date "December 13–14, 2026" as the main heading, then "Albuquerque, NM".
+### Site header and menu
+- A bar at the top holds the logo, Explore, Upcoming showers (from 821 px wide) and the menu button. It stays put on a computer. On a phone it slides away while scrolling down and returns on scrolling up. Full screen hides it.
+- The menu opens under its button, which turns into ×. It holds How it works, About Meteor Replay, Send feedback and Privacy settings. How it works and Privacy settings open inside the menu, with ‹ Menu to go back.
+- × , Escape, or a click or tap outside closes it, and focus returns to the button. That outside tap must do nothing to the page behind. Tab goes round the menu and its button only. The page behind can't scroll, and the clock stops.
+- Privacy settings has the Share usage data checkbox. It is not there in local previews, on browsers that ask not to be tracked, or in scripted browsers, which say “Usage data isn’t collected here.” instead.
+- The header, menu and Explore also work on a page that couldn't load its night.
+
+### Explore: Hall of Fame
+- Eleven replays in All, Sequences, Meteors and Showers. Surprise me opens a random one from the current filter. The clock stops while Explore is open.
+- Choosing one opens its place and night, frames every track of the sequence, and plays it at real speed from 1.5 s before the first until the last has faded. The shower picks start at a busy moment at 60×.
+- “Back to my night” then appears above the date. It, Return to previous view and the browser's Back restore the night, place, clock, zoom, speed and play state you left, even after several picks. A pick's place is never saved as yours.
+- Sharing one of the sequence's meteors sends the replay's own link, `?replay=…`. Any other meteor on that night shares as usual. A direct link has no Back to my night.
+- An unknown `?replay=` shows a message, never another night. If a track has left the archive, the rest still play, with a notice.
+
+### Explore: Upcoming showers
+- The next peak comes first: “Peak in 7 days”, “Peak tomorrow” or “Peak today”, the date and time, and the Moon. The others open for their time. Local time ⇄ switches all of it to UTC.
+- Days are counted by the calendar in the zone shown. A peak that has passed counts as today's until midnight. On December 27, 2026 the Quadrantids are first: January 3, 2027 at 10:25 PM EST, waning crescent moon.
+- Dates come from `locations/peak-times.js`. After the last one it says that new dates aren't available yet.
+
+### Night heading
+- The date "December 13–14, 2026" as the main heading, then "Albuquerque, NM".
 - Header tags require at least five visible meteors and at least 2% of the visible total. Show up to four, confirmed peaks first, then by count and name. Only the first tag starts visible.
 - December 13 and August 12 each show one peak tag without a menu. The Perseids card shows 380 recorded. December 9 shows two more showers and December 15 shows three more. Expand, check the cards and counts, then collapse with a secondary card open. Its details should close. January 22 shows Mostly sporadic without a menu. Select a named meteor excluded from the header and verify its identification remains intact.
 - Shower names come from the IAU Meteor Data Center. Use the supplied code when no name is available.
@@ -177,16 +198,16 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 
 ### Replay pages
 
-- `replays/` holds ten standalone pages, one per night or fireball in `replays/pages.json`, such as https://meteorreplay.com/replays/geminids-2026-12-13-albuquerque/. Nothing in the app links to them; they are for sharing and search, and are listed in sitemap.xml.
-- They work without JavaScript and send no usage data. Watch this night opens that night in Albuquerque, even if another place was saved. Watch fireball opens the fireball itself, and Watch full night its whole night.
+- `replays/` holds 19 standalone pages, one per night, fireball or Hall of Fame pick in `replays/pages.json`, such as https://meteorreplay.com/replays/geminids-2026-12-13-albuquerque/. Nothing in the app links to them; they are for sharing and search, and are listed in sitemap.xml.
+- They work without JavaScript and send no usage data. Watch this night opens that night in Albuquerque, even if another place was saved. Watch fireball opens the fireball itself, and Watch full night its whole night. Watch replay opens the Hall of Fame pick.
 - Never edit the generated `index.html` files. `python3 replays/pages.py check` confirms that pages and numbers match the recorded nights.
 
 ### About
-- The "About Meteor Replay" link at the bottom opens a dialog titled "About Meteor Replay".
+- About Meteor Replay in the menu opens a dialog titled "About Meteor Replay".
 - It shows a bold first sentence, then "Reading the sky", "Playing back the night" and an "Exploring the sky" table: Inspect a meteor, Deselect, Zoom, Pan, Reset zoom. On narrow phones each table row stacks.
 - "How accurate is it?" and "Data & credits" are two separate collapsed sections. Each opens with a click, Enter or Space, and both are collapsed again every time the dialog opens.
 - Data & credits links to the Global Meteor Network, d3-celestial and the American Meteor Society.
-- It closes with the × button, a click outside it, or Esc. Focus then returns to the About link.
+- It closes with the × button, a click outside it, or Esc. Focus then returns to the menu button.
 
 ## Things you can check against numbers
 
@@ -276,7 +297,7 @@ On iPhone Safari, run at 300× during a busy period. In portrait and landscape, 
 
 ### iPhone Home Screen check
 
-On iPhone or iPad Safari, open Add to Home Screen above About and Feedback. Check dismissal with ×, Got it, Escape and the backdrop. From a dated night, open Share and select Add to Home Screen. Confirm the original Orbit icon and the default name “Meteor Replay”. Install as a web app and launch from the Home Screen. Check that Safari’s toolbars and the install option are gone. Check the notch and home indicator in both orientations. Enter and exit full screen, open a meteor and switch sections. Repeat in a normal browser tab where the browser may keep its toolbars.
+On iPhone or iPad Safari, open Add to Home Screen at the bottom of the page. Check dismissal with ×, Got it, Escape and the backdrop. From a dated night, open Share and select Add to Home Screen. Confirm the original Orbit icon and the default name “Meteor Replay”. Install as a web app and launch from the Home Screen. Check that Safari’s toolbars and the install option are gone. Check the notch and home indicator in both orientations. Enter and exit full screen, open a meteor and switch sections. Repeat in a normal browser tab where the browser may keep its toolbars.
 
 
 ### Shower examples

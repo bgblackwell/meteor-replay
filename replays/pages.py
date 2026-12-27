@@ -13,6 +13,9 @@ number in its story by hand. A slug is part of a public address: never change on
 "city" is null for Albuquerque, or "lat,lon" for another named place, whose "meteors"
 must then be filled in because its nights are not in nights/.
 
+A record with "hall": true shares its slug with a Hall of Fame pick and opens that replay.
+Its picture shows the pick's real paths. Its numbers are checked by hall/check.cjs.
+
 Python 3.9, no dependencies.
 """
 import base64
@@ -47,6 +50,10 @@ def records():
     return pages
 
 
+def hall_picks():
+    return {p["slug"]: p for p in json.loads((ROOT / "hall" / "picks.json").read_text("utf-8"))}
+
+
 def recount(page):
     """The numbers a page quotes, straight from the recorded night."""
     sys.path.insert(0, str(ROOT))
@@ -65,9 +72,14 @@ def recount(page):
 
 
 def verify(pages):
-    wrong = []
+    wrong, picks = [], hall_picks()
     for page in pages:
-        if page["city"] is None:
+        if page.get("hall"):
+            pick = picks.get(page["slug"], {})
+            same = [page[k] == pick.get(p) for k, p in (("title", "title"), ("place", "place"), ("date", "night"))]
+            if not all(same):
+                wrong.append(f"{page['slug']}: title, place or date differs from hall/picks.json")
+        elif page["city"] is None:
             facts = recount(page)
             wrong += [f"{page['slug']}: {k} is {v} in the night, {page['facts'].get(k)} in pages.json"
                       for k, v in facts.items() if page["facts"].get(k) != v]
@@ -76,22 +88,26 @@ def verify(pages):
 
 
 def render(page):
-    base = "/?night=" + page["date"]
-    place = "#city=" + page["city"] if page["city"] else ""
-    night = base + place
-    meteor = page.get("meteor")
-    play = base + "&meteor=" + meteor + place if meteor else night
-    whole = '\n      <a class="button" href="%s">Watch full night</a>' % html.escape(night) if meteor else ""
+    day, title, place, meteor = page["date"], page["title"], page["place"], page.get("meteor")
+    when, whole = long_date(day), ""
+    if page.get("hall"):
+        play, label, few = "/?replay=" + page["slug"], "Watch replay", bool(hall_picks()[page["slug"]]["tracks"])
+        line, seen = "Seen from " + place, f"Seen from {place} on the night of {when}."
+    else:
+        city = "#city=" + page["city"] if page["city"] else ""
+        night, few = f"/?night={day}{city}", bool(meteor)
+        play, label = night, "Watch this night"
+        if meteor:
+            play, label = f"/?night={day}&meteor={meteor}{city}", "Watch fireball"
+            whole = '\n      <a class="button" href="%s">Watch full night</a>' % html.escape(night)
+        line, seen = f"{page['facts']['meteors']:,} meteors over {place}", f"Recorded over {place} on the night of {when}."
     logo = re.search(r'(<svg\b[^>]*\bid="logo"[^>]*>.*?</svg>)', (ROOT / "index.html").read_text("utf-8"), re.S).group(1)
-    when, title = long_date(page["date"]), page["title"]
+    streaks = ("The recorded paths" if page.get("hall") else "One bright streak" if few else "Blue-white streaks")
     values = dict(
-        title=title, date=when, place=page["place"], story=page["story"],
-        description=f"{page['story']} Recorded over {page['place']} on the night of {when}.",
-        page_title=f"{title}, {when}: {page['place']} | Meteor Replay",
-        url=f"{SITE}replays/{page['slug']}/", count=f"{page['facts']['meteors']:,}",
-        play=play, label="Watch fireball" if meteor else "Watch this night",
-        alt=f"{title}. {when}. Meteor Replay, {page['place']}. "
-            + ("One bright streak" if meteor else "Blue-white streaks") + " on a starry sky, an illustration.")
+        title=title, date=when, story=page["story"], line=line, play=play, label=label,
+        description=f"{page['story']} {seen}", page_title=f"{title}, {when}: {place} | Meteor Replay",
+        url=f"{SITE}replays/{page['slug']}/",
+        alt=f"{title}. {when}. Meteor Replay, {place}. {streaks} on a starry sky, an illustration.")
     values = {k: html.escape(v) for k, v in values.items()}
     return Template((HERE / "template.html").read_text("utf-8")).substitute(values, logo=logo, whole=whole)
 
@@ -117,6 +133,9 @@ def draw(pages):
     for page in pages:
         info = dict(title=page["title"], date=long_date(page["date"]), place=page["place"],
                     seed=page["seed"], fireball=bool(page.get("meteor")))
+        if page.get("hall"):
+            pick = hall_picks()[page["slug"]]
+            info.update(paths=pick["art"], few=bool(pick["tracks"]))
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder) / "art.html"
             source.write_text(art.replace("/*PAGE*/null", json.dumps(info)), "utf-8")
@@ -152,7 +171,7 @@ def main(args):
     else:
         for f, text in files.items():
             f.write_text(text, "utf-8")
-    print(f"OK: {len(pages)} replay pages match the recorded nights")
+    print(f"OK: {len(pages)} replay pages are up to date")
 
 
 if __name__ == "__main__":
