@@ -114,14 +114,14 @@ Data sources:
 Opens when a meteor is picked from the sky, a trail or any of the four lists. On phones it slides up from the bottom. In full screen on a computer it floats over the sky on the right.
 - Title: "Geminid meteor" (or "Sporadic meteor", or "Meteor" when the shower isn't known), with a × close button. Below it, the meteor's own time with seconds, then "Albuquerque, NM".
 - Four values: Brightness (signed magnitude as seen from Albuquerque, for example "+3.3 mag"), Estimated mass (µg, mg, g or kg), Entry speed (km/s), Duration (s).
-- Brightness and Estimated mass each have an ⓘ button. Only one explanation is open at a time.
+- Each of the four values is a button that opens a comparison card with a scale and a plain comparison. Escape, × and a click outside close it and return focus to the value. Missing values can't be opened.
 - Overview, Measurements and Origin should be visible immediately, including on the half-height phone sheet. A new selection starts on Overview.
 - "↻ Replay this meteor" (see below).
 - Measurements shows entry angle, altitude start and end, angular distance, path length, average speed, position at peak and magnitude at 100 km.
 - Origin shows the shower story and available orbital data. Confirm the Geminids list 3200 Phaethon, the Orionids list Halley and a sporadic event makes no parent claim.
 - On Overview and Measurements the footer includes a shower tag that opens the same card as the header's, and "Recorded by N camera(s) in …".
 - Missing values show "—" or the row is left out. A meteor with no timing shows the Replay button disabled with an explanation.
-- Esc closes things in this order: an open ⓘ explanation, then the footer shower card, then the panel.
+- Esc closes things in this order: an open comparison card, then the footer shower card, then the panel.
 
 ### Replay this meteor
 1. It pauses and zooms the sky so the whole streak fits with room around it.

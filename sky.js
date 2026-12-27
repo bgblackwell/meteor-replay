@@ -992,7 +992,7 @@ function showerInfoNodes(code) {
   return nodes;
 }
 addEventListener("keydown", (e) => {
-  if ($("install-guide").open || $("archive").open || e.key !== "Escape" || $("shower-info").hidden) return;
+  if ($("install-guide").open || $("archive").open || $("measurement").open || e.key !== "Escape" || $("shower-info").hidden) return;
   const open = document.querySelector('.tag[data-shower][aria-expanded="true"]');
   showShower(null); if (open) open.focus(); e.stopImmediatePropagation();
 }, true);

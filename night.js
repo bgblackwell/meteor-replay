@@ -110,6 +110,10 @@ function validateNight(data, key) {
   const error = "Check your connection and try again.";
   const files = new Map();
   let calendar, years;
+  // Keep in step with the early requests in index.html. Albuquerque doesn't wait for the
+  // worldwide code, so it still plays when that can't load.
+  let placeAsked = new URLSearchParams(location.search).has("city") || /^#(city|point)=/.test(location.hash);
+  try { placeAsked ||= !keys.length && !!localStorage.getItem("replay-location"); } catch {}
   function fail(message, title = "We couldn’t load the replay", retry = true) {
     window.replayMetric?.("night_load_failed");
     status.hidden = false;
@@ -142,6 +146,9 @@ function validateNight(data, key) {
         detail.textContent = "We couldn’t open the calendar. Check your connection and try again.";
       } finally { choose.disabled = false; }
     });
+    choose.id = "choose-another";
+    // Albuquerque's nights come from this site, so they play even when the worldwide archive can't be reached.
+    if (placeAsked) action("Open Albuquerque", () => location.assign("?night=2026-12-13"));
   }
   if (keys.length > 1 || !validNightKey(key))
     return fail("Pick a date from the calendar.", "Check the date in this link", false);
@@ -149,6 +156,9 @@ function validateNight(data, key) {
   const missing = () => {
     if (key > today) return fail("Replays are available after the night ends.", "That night is still ahead", false);
     if (key === today) return fail("Try again later or choose an earlier night.", "Recordings aren’t ready yet");
+    // The newest evenings take a day or two to reach the archive.
+    if (Date.parse(today) - Date.parse(key) <= 2 * 86400000)
+      return fail("Try again later or choose an earlier night.", "This night is still processing");
     return fail("Choose another date to explore this location.", "No replay for " + key, false);
   };
   // The catalog script runs first. Without it sky.js cannot initialize.
@@ -165,12 +175,8 @@ function validateNight(data, key) {
     if (/^\d{4}$/.test(name)) files.set(name,json);
     return json;
   }
-  // Keep in step with the early requests in index.html. Albuquerque doesn't wait for the
-  // worldwide code, so it still plays when that can't load.
   async function resolvePlace() {
-    let asked = new URLSearchParams(location.search).has("city") || /^#(city|point)=/.test(location.hash);
-    try { asked ||= !keys.length && !!localStorage.getItem("replay-location"); } catch {}
-    if (asked && !selectedSite) {
+    if (placeAsked && !selectedSite) {
       await loadWorld();
       ({id:previewCity, site:selectedSite} = await world.initial());
     }
@@ -230,7 +236,7 @@ function validateNight(data, key) {
   } catch (err) {
     if (err.code === "NO_SUNSET")
       return fail("There’s no sunset and sunrise pair here on this date. Choose another night.", "No overnight replay here", false);
-    if (err.code === "NOT_SETTLED" || (err.code === "NOT_BUILT" && Date.parse(today)-Date.parse(key) <= 2*86400000))
+    if (err.code === "NOT_SETTLED")
       return fail("Try again later or choose an earlier night.", "This night is still processing");
     if (err.code === "NOT_BUILT") return missing();
     fail(error);
@@ -375,7 +381,8 @@ function setupCalendar(years, initialIndex, read, fallback) {
     return svg;
   }
   for (const label of el("calendar-key").querySelectorAll("[data-marker]")) {
-    label.prepend(marker(label.dataset.marker));
+    // The calendar is set up twice when it was opened from an error page first.
+    if (!label.querySelector(".event-icon")) label.prepend(marker(label.dataset.marker));
   }
   const eventLabel = ([name, type, magnitude, time]) => type === "fire"
     ? (time ? "Fireball (" + signed(magnitude) + " mag) at " + time :
@@ -753,7 +760,7 @@ function setupCalendar(years, initialIndex, read, fallback) {
   dialog.onclose = () => {
     compact.removeEventListener("change", positionLatest);
     pending?.abort(); revision++;
-    if (!current) el("night-status").querySelector("button:last-child")?.focus({preventScroll:true});
+    if (!current) el("choose-another")?.focus({preventScroll:true});
     else if (!onMapDate) el("choose-night").focus({preventScroll:true});
     onMapDate = null;
     if (dialog.parentElement.id === "skyspot") {
