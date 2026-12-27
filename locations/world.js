@@ -110,10 +110,31 @@ export function point(lat, lon, cities) {
     (lat>=0?'North ':'South ')+areaName : areaName;
   return [ocean || 'Selected location',lat,lon,0,country || ''];
 }
+async function request(date, site) {
+  const [name, lat, lon, heightKm, region] = site;
+  return {date, name:[name,region].filter(Boolean).join(', '), lat, lon, heightKm, timeZone:await zoneFor(site)};
+}
 export async function load(date, site, signal) {
-  const [name, lat, lon, heightKm, region, zone] = site;
-  const timeZone = await zoneFor(site);
-  return GlobalNight.load({date, name:[name,region].filter(Boolean).join(', '), lat, lon, heightKm, timeZone}, {base,signal});
+  return GlobalNight.load(await request(date, site), {base,signal});
+}
+// The newest night that can be watched here. The last evenings in the archive are often still
+// processing, and far north or south some dates have no sunset.
+export async function latest(site) {
+  await datesReady();
+  // Don't sit through the archive's retries here. The caller can ask again.
+  const late = new Promise((_, stop) => setTimeout(stop, 6000, Error('The archive is slow to answer')));
+  late.catch(() => {});
+  let waiting = 0;
+  for (let i = dates.length - 1; i >= 0 && waiting < 7; i--) {
+    try {
+      await Promise.race([GlobalNight.ready(await request(dates[i], site), {base}), late]);
+      return dates[i];
+    } catch (err) {
+      if (err.code === 'NOT_SETTLED' || err.code === 'NOT_BUILT') waiting++;
+      else if (err.code !== 'NO_SUNSET') throw err;
+    }
+  }
+  return dates.at(-1);
 }
 export const coverage = (date,signal) => GlobalNight.coverage(date,{base,signal});
 const storageKey = 'replay-location';

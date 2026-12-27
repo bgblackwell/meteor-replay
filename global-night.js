@@ -257,11 +257,11 @@ function realDate(date) {
   if (!Number.isFinite(+day) || dayKey(+day) !== date) throw fail("BAD_REQUEST", "Invalid date");
 }
 
-async function load(request, { base = "global-nights/", signal } = {}) {
-  const place = checked(request), { date, lat, lon, heightKm, timeZone, name } = place;
-  const night = nightOf(place);
+// The indexes a night needs. Throws when the night isn't ready to replay at this place.
+async function indexesFor(place, night, base, signal) {
+  const { date } = place;
   const notBuilt = fail("NOT_BUILT", "The night of " + date + " is not in the global archive");
-  const indexes = await Promise.all(eveningsNeeded(place, night).map(async ({ evening, centers }) => {
+  return Promise.all(eveningsNeeded(place, night).map(async ({ evening, centers }) => {
     const index = await readIndex(base, evening, signal, notBuilt);
     if (index.edge && centers.some(center => Math.abs(center) < index.edge)) throw notBuilt;
     // This evening's own tiles end by two midnights after its date (see global_tiles.py).
@@ -269,6 +269,18 @@ async function load(request, { base = "global-nights/", signal } = {}) {
       throw fail("NOT_SETTLED", "Recordings for " + date + " are not complete yet");
     return index;
   }));
+}
+
+// Resolves when this night can be replayed at this place, without downloading its meteors.
+async function ready(request, { base = "global-nights/", signal } = {}) {
+  const place = checked(request);
+  await indexesFor(place, nightOf(place), base, signal);
+}
+
+async function load(request, { base = "global-nights/", signal } = {}) {
+  const place = checked(request), { date, lat, lon, heightKm, timeZone, name } = place;
+  const night = nightOf(place);
+  const indexes = await indexesFor(place, night, base, signal);
 
   const wanted = [];
   for (const index of indexes) {
@@ -334,5 +346,5 @@ function peakEvening(instant, lat, lon, timeZone) {
   }
   return closest;
 }
-root.GlobalNight = { load, coverage, peakEvening };
+root.GlobalNight = { load, ready, coverage, peakEvening };
 })(typeof globalThis === "undefined" ? self : globalThis);

@@ -538,7 +538,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     calendar(dates[day], Promise.all([localHistory(pt,base), peakCalendar(cities[id] || pt)]), pt[0], pt[3], key => {
     day = dates.indexOf(key);
     render();
-    });
+    }, cities[id] || point(pt[1], pt[2], cities));
   };
   prev.onclick = () => {
     day--;

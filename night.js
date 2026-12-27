@@ -135,12 +135,12 @@ function validateNight(data, key) {
       try {
         await resolvePlace();
         years ??= await read("years");
-        const latest = await newest(years,read,!!previewCity);
+        const latest = await newest(years,read,previewCity && selectedSite);
         calendar ??= setupCalendar(years, await read(years.slice().sort().at(-1)), read, latest);
         if (previewCity) {
           document.getElementById("month-grid").setAttribute("aria-label","Nights near " + selectedSite[0]);
           calendar(latest, Promise.resolve([null,await world.peakCalendar(selectedSite)]),
-            selectedSite[0], null, date => navigate(date));
+            selectedSite[0], null, date => navigate(date), selectedSite);
         } else document.getElementById("choose-night").click();
       } catch {
         detail.textContent = "We couldn’t open the calendar. Check your connection and try again.";
@@ -294,11 +294,8 @@ function navigate(key) {
   location.assign(url);
 }
 
-async function newest(years, read, global) {
-  if (global) {
-    await world.datesReady();
-    return world.dates.at(-1);
-  }
+async function newest(years, read, site) {
+  if (site) return world.latest(site);
   for (const year of years.slice().sort().reverse()) {
     const index = await read(year);
     checkIndex(index,year);
@@ -347,7 +344,7 @@ function setupCalendar(years, initialIndex, read, fallback) {
   latest.onclick = async () => {
     const token = revision;
     try {
-      const date = latest.dataset.date || await newest(ownYears,read,!!onMapDate);
+      const date = latest.dataset.date || await newest(ownYears,read,onMapDate && mapSite);
       if (token !== revision) return;
       selectedDate = date;
       monthKey = date.slice(0,7);
@@ -387,7 +384,7 @@ function setupCalendar(years, initialIndex, read, fallback) {
   const eventLabel = ([name, type, magnitude, time]) => type === "fire"
     ? (time ? "Fireball (" + signed(magnitude) + " mag) at " + time :
       "Fireball (estimated " + signed(magnitude) + " mag)") : name + " peak";
-  let onMapDate, mapHistory, mapName, checkedDay, checkedCount;
+  let onMapDate, mapHistory, mapName, mapSite, checkedDay, checkedCount;
   let counts = initialIndex.nights, events = eventsOf(initialIndex), picks;
   let selectedDate, monthKey, featured, revision = 0, pending;
   const awards = {
@@ -549,7 +546,7 @@ function setupCalendar(years, initialIndex, read, fallback) {
     latest.setAttribute("aria-label", "Latest night");
     delete latest.dataset.date;
     positionLatest();
-    if (!featured) newest(ownYears,read,!!onMapDate).then(date => {
+    if (!featured) newest(ownYears,read,onMapDate && mapSite).then(date => {
       if (token !== revision) return;
       latest.dataset.date = date;
       latest.setAttribute("aria-label", "Latest night, " + format(date) + ", " + date.slice(0,4));
@@ -797,7 +794,8 @@ function setupCalendar(years, initialIndex, read, fallback) {
   month.onclick = () => choose(month);
   el("calendar-mode").onclick = () => { featured = false; render(); };
   el("featured-mode").onclick = () => { if (!featured) window.replayMetric?.("featured_opened"); featured = true; dialog.scrollTop = 0; render(); };
-  return (date, history, name, count, select) => {
+  return (date, history, name, count, select, site) => {
+    mapSite = site;
     checkedDay = date;
     checkedCount = count;
     mapHistory = history;
