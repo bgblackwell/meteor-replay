@@ -63,6 +63,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     input = q('input'),
     res = q('.matches'),
     watch = q('.watch'),
+    watchLabel = [...watch.childNodes],
     [prev, next] = host.querySelectorAll('.dates button:not(.calendar)'),
     [reset, minus, plus] = host.querySelectorAll('nav button'),
     tip = q('output');
@@ -361,7 +362,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     const [,a,b] = cities[i];
     return arr[(north-Math.round(a))*360 + wrap(Math.round(b))+180] || 0;
   }
-  function render() {
+  function render(retried = false) {
     request?.abort();
     clearTimeout(timer);
     request = new AbortController();
@@ -394,6 +395,11 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
     watch.disabled = true;
     watch.hidden = false;
     watch.onclick = null;
+    watch.replaceChildren(...watchLabel);
+    // A retry disables the focused button, so give focus back unless it has moved on.
+    const keepFocus = () => {
+      if (retried && [document.body,root,watch].includes(document.activeElement)) watch.focus({preventScroll:true});
+    };
     stat.textContent = '';
     clearTimeout(delay);
     delay = setTimeout(()=>{stat.textContent='Checking this night…';},300);
@@ -460,6 +466,7 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
         });
         total.textContent = fmt(n);
         total.hidden = watch.disabled = !n;
+        if (n) keepFocus();
         stat.textContent = n ? (n === 1 ? 'recorded meteor' : 'recorded meteors') :
           'No meteors recorded here that night';
         watch.onclick = () => {
@@ -469,11 +476,18 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
       }).catch(e => {
         if (signal.aborted) return;
         clearTimeout(delay);
-        stat.textContent = ({
+        const reason = ({
           NOT_SETTLED:'Recordings are still being processed',
           NOT_BUILT:day>=dates.length-3 ? 'Recordings are still being processed' : 'This night is unavailable here',
           NO_SUNSET:'No sunset-to-sunrise replay here'
-        })[e.code] || 'Couldn’t load this night. Try again.';
+        })[e.code];
+        stat.textContent = reason || 'Couldn’t load this night';
+        if (reason) return;
+        // Loading can work a moment later, so the main button repeats the request for the same place and night.
+        watch.textContent = 'Try again';
+        watch.disabled = false;
+        keepFocus();
+        watch.onclick = () => render(true);
       });
     },150);
   }

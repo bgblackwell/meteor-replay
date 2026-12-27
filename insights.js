@@ -42,12 +42,29 @@
         }
         const properties = { $process_person_profile: false, $geoip_disable: true,
           browser, device: matchMedia("(pointer: coarse)").matches ? "touch" : "desktop", night, ...fields };
-        fetch("https://" + region + ".i.posthog.com/i/v0/e/", {
-          method: "POST", credentials: "omit", referrerPolicy: "no-referrer", keepalive: true,
-          headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({api_key: token, distinct_id: id, event, properties})
-        }).catch(() => {});
+        post(id, event, properties);
       } catch { /* Storage restrictions or blocked analytics must never affect playback. */ }
+    }
+    function post(distinct_id, event, properties) {
+      fetch("https://" + region + ".i.posthog.com/i/v0/e/", {
+        method: "POST", credentials: "omit", referrerPolicy: "no-referrer", keepalive: true,
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({api_key: token, distinct_id, event, properties})
+      }).catch(() => {});
+    }
+    // Counts each visitor once a day with no ID from this browser. PostHog turns the IP address,
+    // browser and site name into a scrambled ID that changes daily, then drops the IP address.
+    // This is its own event because PostHog removes the IP address before the country lookup that
+    // visit_opened needs. It needs "Cookieless tracking" on in PostHog, or PostHog drops it.
+    let counted = 0;
+    function countVisitor() {
+      try {
+        if (!allowed()) return;
+        counted = Date.now();
+        post("$posthog_cookieless", "visitor_counted", { $cookieless_mode: true,
+          $process_person_profile: false, $geoip_disable: true,
+          $raw_user_agent: ua.slice(0, 1000), $host: location.hostname });
+      } catch { /* Same as above. */ }
     }
     window.replayMetric = (event, fields) => {
       if (event === "night_ready") night = fields.night;
@@ -55,6 +72,7 @@
     };
     // Request only the project-specific country lookup. Standard GeoIP stays disabled.
     send("visit_opened", {source, mr_country_only: true});
+    countVisitor();
     addEventListener("error", () => { if (!errors++) send("viewer_error"); });
     function finish() {
       if (visible === null) return;
@@ -64,7 +82,11 @@
     }
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) finish();
-      else visible ??= performance.now();
+      else {
+        visible ??= performance.now();
+        // A tab left open and reopened another day is a visitor that day too. Repeats count once.
+        if (Date.now() - counted > 3600000) countVisitor();
+      }
     });
     addEventListener("pagehide", finish);
     addEventListener("pageshow", () => { if (!document.hidden) visible ??= performance.now(); });

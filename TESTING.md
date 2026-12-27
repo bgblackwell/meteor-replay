@@ -85,6 +85,7 @@ Data sources:
 - Days with a replay are plain dates. Days without one (no recordings, or not yet available) are faded and can't be tapped. ✦ marks a shower peak evening and ☄ a night whose brightest meteor reached −4.5 or brighter. A day with both shows ✦. Featured dates have a gold outline.
 - Tapping a day previews it (date, marker line, recorded count) without downloading the night. Tap the same day again to deselect it, or Watch this night to open it.
 - Month and year pickers and the back arrow stop at December 2018.
+- In the map, block data.meteorreplay.com. After the automatic retries, the main button should read “Try again”. Unblock it and press the button: the same place and night should load, with the map where it was.
 - Featured nights lists the busiest night of up to six showers, then four fireball awards. A fireball row offers Watch fireball (opens that night and replays the meteor) and Watch full night.
 - Escape or × closes it and returns focus to the date heading. After a tap there is no focus ring; after keyboard use there is.
 
