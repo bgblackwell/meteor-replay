@@ -696,6 +696,9 @@ body.full #details { right: max(16px, env(safe-area-inset-right)); }
 #mi-stats button:disabled .label span { display: none; }
 #mi-stats button:disabled { cursor: default; }
 #mi-stats button:focus-visible .label { color: var(--pink); }
+/* Pressed, or its comparison card is open: the same look as pointing at it with a mouse. */
+#mi-stats button:enabled:is(:active, .open) { background: #1b3035; }
+#mi-stats button:enabled:is(:active, .open) .label { color: var(--pink); }
 @media (hover:hover) {
   #mi-stats button:enabled:hover { background: #1b3035; }
   #mi-stats button:enabled:hover .label { color: var(--pink); }

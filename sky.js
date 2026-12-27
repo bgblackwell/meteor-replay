@@ -1926,9 +1926,11 @@ function openMeasurement(button, value) {
   measurement.querySelector(".scale").innerHTML = card.scale;
   measurement.querySelector(".detail").innerHTML = card.detail;
   button.focus({ preventScroll: true });
+  button.classList.add("open");
   measurement.showModal();
 }
 measurement.querySelector("button").onclick = () => measurement.close();
+measurement.addEventListener("close", () => document.querySelector("#mi-stats .open")?.classList.remove("open"));
 measurement.onclick = e => {
   if (e.target !== measurement) return;
   const r = measurement.getBoundingClientRect();
