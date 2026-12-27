@@ -163,7 +163,7 @@ for (const row of NIGHT.meteors) {
   const length = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);   // km
   const palette = meteorPalette(id, vInit ?? length / duration);
   meteors.push({ palette, arc: skyArc(path),
-    id, t, shower, duration, path, best, speed: length / duration, h1, h2, length, peakMag,
+    id, t, shower, duration, path, best, h1, h2, length, peakMag,
     vInit, vAvg, entry, grams, cameras, stationIds,
     orbit: { axis, ecc, incl, near, far, tisserand },
     a, b,                                            // start and end, km from Earth's center
@@ -1176,7 +1176,7 @@ const feedRows = Array.from({ length: 5 }, () => {
     const time = eventTime(m.t);
     const values = [time, m.shower === "" ? "Sporadic" : showerName(m),
       `${Math.round(m.best.altitude)}° ${COMPASS_SHORT[Math.round((m.best.azimuth * 180 / Math.PI + 360) / 45) % 8]}`,
-      `${Math.round(m.speed)} km/s`, metric, "›"];
+      m.vInit > 0 ? `${Math.round(m.vInit)} km/s` : "—", metric, "›"];
     values.forEach((value, i) => setText(cells[i], value));
     b.setAttribute("aria-label", values.slice(0,-1).join(" ") + ". " + whereInSky(m) + ". Explore");
   }
@@ -1206,7 +1206,7 @@ function frame(ms) {
   const dt = Math.min(0.1, (ms - last) / 1000);      // real seconds since the last frame
   last = ms;
   // Freeze elapsed replay time without changing the user’s play/pause choice.
-  if ($("archive").open || $("install-guide").open) {
+  if (["archive", "install-guide", "about", "measurement", "skyspot"].some(id => document.getElementById(id)?.open)) {
     if (redraw && skyVisible) { drawSky(); redraw = false; }
     return;
   }

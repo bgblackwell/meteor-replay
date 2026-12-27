@@ -81,7 +81,7 @@ Data sources:
 - The page starts at 10:00 PM, playing at 60x. It starts paused if the device asks for reduced motion.
 
 ### Choose a night (calendar)
-- Tap the date heading. The dialog has Calendar and Featured nights tabs and a × in one row. Playback freezes while it is open and resumes, in its previous play or pause state, when it closes.
+- Tap the date heading. The dialog has Calendar and Featured nights tabs and a × in one row. Playback freezes while it is open and resumes, in its previous play or pause state, when it closes. The map, the measurement cards and About do the same.
 - Days with a replay are plain dates. Days without one (no recordings, or not yet available) are faded and can't be tapped. ✦ marks a shower peak evening and ☄ a night whose brightest meteor reached −4.5 or brighter. A day with both shows ✦. Featured dates have a gold outline.
 - Tapping a day previews it (date, marker line, recorded count) without downloading the night. Tap the same day again to deselect it, or Watch this night to open it.
 - Month and year pickers and the back arrow stop at December 2018.
@@ -113,6 +113,7 @@ Data sources:
 ### Meteor panel
 Opens when a meteor is picked from the sky, a trail or any of the four lists. On phones it slides up from the bottom. In full screen on a computer it floats over the sky on the right.
 - Title: "Geminid meteor" (or "Sporadic meteor", or "Meteor" when the shower isn't known), with a × close button. Below it, the meteor's own time with seconds, then "Albuquerque, NM".
+- The speed in every list is the Entry speed below, rounded to a whole number.
 - Four values: Brightness (signed magnitude as seen from Albuquerque, for example "+3.3 mag"), Estimated mass (µg, mg, g or kg), Entry speed (km/s), Duration (s).
 - Each of the four values is a button that opens a comparison card with a scale and a plain comparison. Escape, × and a click outside close it and return focus to the value. Missing values can't be opened.
 - Overview, Measurements and Origin should be visible immediately, including on the half-height phone sheet. A new selection starts on Overview.
