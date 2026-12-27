@@ -82,7 +82,7 @@
       const elsewhere = query.has("city") || /^#(city|point)=/.test(address.hash)
         || (!date && localStorage.getItem("replay-location"));
       const pick = query.get("replay");
-      const path = /^[a-z0-9-]{1,60}$/.test(pick) ? "/hall-of-fame/" + pick : elsewhere ? "/another-place" : /^\d{4}-\d\d-\d\d$/.test(date) ? "/night/" + date : "/";
+      const path = /^[a-z0-9-]{1,60}$/.test(pick ?? "") ? "/hall-of-fame/" + pick : elsewhere ? "/another-place" : /^\d{4}-\d\d-\d\d$/.test(date) ? "/night/" + date : "/";
       const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;   // how an iPad describes itself
       const details = { $current_url: location.origin + path, $pathname: path,
         $referrer: from ? "https://" + from + "/" : "$direct", $referring_domain: from || "$direct",

@@ -78,7 +78,7 @@ Data sources:
 - A bar at the top holds the logo, Explore, Upcoming showers (from 821 px wide) and the menu button. It stays put on a computer. On a phone it slides away while scrolling down and returns on scrolling up. Full screen hides it.
 - The menu opens under its button, which turns into ×. It holds How it works, About Meteor Replay, Send feedback and Privacy settings. How it works and Privacy settings open inside the menu, with ‹ Menu to go back.
 - × , Escape, or a click or tap outside closes it, and focus returns to the button. That outside tap must do nothing to the page behind. Tab goes round the menu and its button only. The page behind can't scroll, and the clock stops.
-- Privacy settings has the Share usage data checkbox. It is not there in local previews, on browsers that ask not to be tracked, or in scripted browsers, which say “Usage data isn’t collected here.” instead.
+- Privacy settings has the Share usage data checkbox. It is greyed out in browsers that ask not to be tracked, and in scripted ones. Local previews say “Usage data isn’t collected here.” instead.
 - The header, menu and Explore also work on a page that couldn't load its night.
 
 ### Explore: Hall of Fame
