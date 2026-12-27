@@ -864,8 +864,13 @@ function showTitleCard() {
   const from = START + DUSK * 1000, to = START + DAWN * 1000;
   fitNight($("night-label"), $("night"), 30, from, to, HERE.timeZone);  // 30 px for the calendar icon
   $("place").textContent = HERE.name;
-  // Keep the fallback title short for iOS Home Screen bookmarks.
-  if (!appleMobile) document.title = `Meteor Replay · ${nightText(from, to, HERE.timeZone)} · ${HERE.name}`;
+  // iOS Home Screen bookmarks fall back to the title, so keep it short there. The plain home address
+  // keeps the title from index.html, because Google reads the title after the scripts have run.
+  const asked = new URLSearchParams(location.search);
+  if (appleMobile) document.title = "Meteor Replay";
+  else if (asked.has("night") || asked.has("city") || previewCity) {
+    document.title = `Meteor Replay · ${nightText(from, to, HERE.timeZone)} · ${HERE.name}`;
+  }
   showerCounts = Object.create(null);
   for (const m of meteors) showerCounts[m.shower] = (showerCounts[m.shower] || 0) + 1;
   nightShowers = headerShowers();

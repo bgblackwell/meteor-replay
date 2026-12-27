@@ -169,6 +169,10 @@ Each experimental option has an ⓘ button beside it. It shows or hides a short 
 - On wider desktops, corner controls: Play/Pause, speeds and clock in one corner; Display, Exit full screen and the Zoom slider in others.
 - Esc exits full screen when nothing is selected and the menu is closed.
 
+### Browser title and search files
+- The plain address https://meteorreplay.com/ keeps the title "Meteor Replay: watch real meteor showers from any night" after loading. A chosen night or place shows its date and place instead. On iPhone and iPad the title is always "Meteor Replay".
+- /robots.txt and /sitemap.xml open. The sitemap lists only the home page, because every night's address names the home page as its canonical one.
+
 ### About
 - The "About Meteor Replay" link at the bottom opens a dialog titled "About Meteor Replay".
 - It shows a bold first sentence, then "Reading the sky", "Playing back the night" and an "Exploring the sky" table: Inspect a meteor, Deselect, Zoom, Pan, Reset zoom. On narrow phones each table row stacks.

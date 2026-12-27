@@ -2,7 +2,7 @@
 
 One line per published release, newest first. Versions follow RELEASING.md. Before v0.25.0 the numbers were two-part (v0.24 = 0.24.0).
 
-- **0.33.2** (2026-12-26): Usage stats include page views, still without cookies, and testing stays out of them
+- **0.33.2** (2026-12-26): Usage stats include page views, still without cookies, and testing stays out of them. A clearer page title for search results, and a sitemap for Google
 - **0.33.1** (2026-12-26): The map offers Try again when a night fails to load, and usage stats count each visitor once a day, still without cookies
 - **0.33.0** (2026-12-26): Beta 3.1: compare each meteor's brightness, mass, speed and duration with everyday things, jump to the latest night you can watch at any place, find a way back from broken links, and use voice control on meteor lists. Lists now show the same speed as the meteor's details, and the clock pauses while the map, a comparison or About is open
 - **0.32.2** (2026-12-25): Shorter About panel
