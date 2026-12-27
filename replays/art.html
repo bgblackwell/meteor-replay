@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Share picture (opened by pages.py)</title>
+<canvas id="art" width="1200" height="630"></canvas>
+<script>
+// The stars and streaks are decoration, not that night's meteors. No counts here: nights
+// can be revised, and pictures stay cached wherever a link was shared.
+const page = /*PAGE*/null;
+const canvas = document.getElementById("art"), ctx = canvas.getContext("2d");
+let seed = page.seed;
+const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+ctx.fillStyle = "#050b13";
+ctx.fillRect(0, 0, 1200, 630);
+for (let k = 0; k < 1750; k++) {
+  ctx.fillStyle = "rgba(215,229,255," + (.08 + rand() * .62) + ")";
+  ctx.beginPath();
+  ctx.arc(rand() * 1200, rand() * 630, .25 + rand() ** 5 * 1.65, 0, 7);
+  ctx.fill();
+}
+
+function streak(x, y, length, angle, radius) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  const trail = ctx.createLinearGradient(0, 0, length, 0);
+  trail.addColorStop(0, "#fff");
+  trail.addColorStop(.25, "#baddff");
+  trail.addColorStop(1, "#7ab4ff00");
+  ctx.fillStyle = trail;
+  ctx.shadowColor = "#70b5ff";
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.moveTo(0, -radius * .46);
+  ctx.lineTo(length, 0);
+  ctx.lineTo(0, radius * .46);
+  ctx.fill();
+  ctx.fillStyle = "white";
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, 7);
+  ctx.shadowBlur = 24;
+  ctx.fill();
+  ctx.fill();
+  ctx.restore();
+}
+if (page.fireball) streak(180, 270, 1020, -.23, 8);
+else for (let k = 0; k < 17; k++) {
+  const x = rand() * 1160, y = 65 + rand() * 265;
+  streak(x, y, Math.hypot(x - 840, y + 100) * (.12 + rand() * .33),
+    Math.atan2(-100 - y, 840 - x), 1 + rand() * 2.6);
+}
+
+// Gelasio has Georgia's exact letter widths, for computers without Georgia.
+ctx.fillStyle = "#ff9591";
+ctx.font = "600 39px system-ui, Inter, sans-serif";
+ctx.fillText(page.date, 66, 401);
+ctx.fillStyle = "#f1f6f4";
+ctx.font = "bold 91px Georgia, Gelasio, serif";
+ctx.fillText(page.title, 62, 512, 1080);
+ctx.font = "500 29px system-ui, Inter, sans-serif";
+ctx.fillStyle = "#b5c4cd";
+ctx.fillText("Meteor Replay    /    " + page.place, 68, 580);
+
+const picture = new Image();
+picture.src = canvas.toDataURL("image/jpeg", .9);
+document.body.append(picture);
+</script>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050b0e">
+<title>$page_title</title>
+<link rel="canonical" href="$url">
+<meta name="description" content="$description">
+<meta property="og:type" content="website">
+<meta property="og:url" content="$url">
+<meta property="og:site_name" content="Meteor Replay">
+<meta property="og:title" content="$title, $date">
+<meta property="og:description" content="$description">
+<meta property="og:image" content="${url}share.jpg">
+<meta property="og:image:alt" content="$alt">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/jpeg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="$title, $date">
+<meta name="twitter:description" content="$description">
+<meta name="twitter:image" content="${url}share.jpg">
+<meta name="twitter:image:alt" content="$alt">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/replays/page.css">
+</head>
+<body>
+<main>
+  <header><a href="/" aria-label="Meteor Replay home">$logo</a></header>
+  <h1>$title, $date</h1>
+  <img id="art" src="share.jpg" width="1200" height="630" alt="">
+  <article>
+    <p id="local">$place · $count meteors</p>
+    <p id="story">$story</p>
+    <div class="links">
+      <a class="button go" href="$play"><span aria-hidden="true">▶</span>$label</a>$whole
+    </div>
+  </article>
+  <footer>Meteor observations from the <a href="https://globalmeteornetwork.org/data/">Global Meteor Network</a> (CC BY 4.0).</footer>
+</main>
+</body>
+</html>

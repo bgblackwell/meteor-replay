@@ -1,0 +1,150 @@
+[
+  {
+    "slug": "geminids-2026-12-13-albuquerque",
+    "date": "2026-12-13",
+    "place": "Albuquerque, NM",
+    "city": null,
+    "shower": "GEM",
+    "title": "Geminids",
+    "story": "More than 4,600 Geminids streaked across this sky in a single night. Watch how their paths fan out from a common point.",
+    "facts": {
+      "meteors": 5449,
+      "matched": 4606
+    },
+    "seed": 152
+  },
+  {
+    "slug": "perseids-2024-08-12-albuquerque",
+    "date": "2024-08-12",
+    "place": "Albuquerque, NM",
+    "city": null,
+    "shower": "PER",
+    "title": "Perseids",
+    "story": "On this August night, more than a thousand meteors came from debris left by Comet Swift–Tuttle.",
+    "facts": {
+      "meteors": 1321,
+      "matched": 1005
+    },
+    "seed": 153
+  },
+  {
+    "slug": "quadrantids-2025-01-02-albuquerque",
+    "date": "2025-01-02",
+    "place": "Albuquerque, NM",
+    "city": null,
+    "shower": "QUA",
+    "title": "Quadrantids",
+    "story": "The Quadrantids have a short, sharp peak. Nearly five times as many meteors were recorded here this night as on the following year’s peak night.",
+    "facts": {
+      "meteors": 1259,
+      "matched": 774
+    },
+    "seed": 154
+  },
+  {
+    "slug": "orionids-2022-10-24-albuquerque",
+    "date": "2022-10-24",
+    "place": "Albuquerque, NM",
+    "city": null,
+    "shower": "ORI",
+    "title": "Orionids",
+    "story": "These quick streaks trace the path of Halley’s Comet. More than a thousand meteors were recorded before sunrise.",
+    "facts": {
+      "meteors": 1080,
+      "matched": 450
+    },
+    "seed": 155
+  },
+  {
+    "slug": "tau-herculids-2022-05-30-albuquerque",
+    "date": "2022-05-30",
+    "place": "Albuquerque, NM",
+    "city": null,
+    "shower": "TAH",
+    "title": "Tau-Herculids",
+    "story": "Earth passed through debris from a comet that broke apart in 1995. The resulting shower accounted for 565 of the night’s meteors.",
+    "facts": {
+      "meteors": 791,
+      "matched": 565
+    },
+    "seed": 156
+  },
+  {
+    "slug": "april-lyrids-2025-04-21-albuquerque",
+    "date": "2025-04-21",
+    "place": "Albuquerque, NM",
+    "city": null,
+    "shower": "LYR",
+    "title": "April Lyrids",
+    "story": "More than half the meteors recorded this night were Lyrids. Their source, Comet Thatcher, takes centuries to orbit the Sun.",
+    "facts": {
+      "meteors": 763,
+      "matched": 447
+    },
+    "seed": 157
+  },
+  {
+    "slug": "fireball-2026-12-15-albuquerque",
+    "date": "2026-12-15",
+    "place": "Albuquerque, NM",
+    "city": null,
+    "meteor": "20261216090203_KtHiW",
+    "title": "A magnitude −6.4 fireball",
+    "story": "At 2:02 AM, a fireball reached magnitude −6.4. The whole streak lasted less than a second.",
+    "facts": {
+      "meteors": 783,
+      "mag": -6.4,
+      "seconds": 0.77,
+      "degrees": 2
+    },
+    "seed": 158
+  },
+  {
+    "slug": "fireball-2025-09-11-albuquerque",
+    "date": "2025-09-11",
+    "place": "Albuquerque, NM",
+    "city": null,
+    "meteor": "20250912105132_GpUCn",
+    "title": "A 4.65-second fireball",
+    "story": "Follow a single fireball for 4.65 seconds as it crosses 28° of sky.",
+    "facts": {
+      "meteors": 236,
+      "mag": -4.7,
+      "seconds": 4.65,
+      "degrees": 28
+    },
+    "seed": 159
+  },
+  {
+    "slug": "fireball-2023-04-06-albuquerque",
+    "date": "2023-04-06",
+    "place": "Albuquerque, NM",
+    "city": null,
+    "meteor": "20230407110833_lcWiz",
+    "title": "Across 56° of sky",
+    "story": "One streak spanned 56° of sky in just 1.75 seconds. That’s more than halfway from the horizon to straight overhead.",
+    "facts": {
+      "meteors": 85,
+      "mag": -4.9,
+      "seconds": 1.75,
+      "degrees": 56
+    },
+    "seed": 160
+  },
+  {
+    "slug": "fireball-2026-11-10-albuquerque",
+    "date": "2026-11-10",
+    "place": "Albuquerque, NM",
+    "city": null,
+    "meteor": "20261111024856_ZIc6R",
+    "title": "A sweeping fireball",
+    "story": "At 7:48 PM, a fireball swept across 52° of sky in just under three seconds.",
+    "facts": {
+      "meteors": 611,
+      "mag": -4.6,
+      "seconds": 2.88,
+      "degrees": 52
+    },
+    "seed": 161
+  }
+]
