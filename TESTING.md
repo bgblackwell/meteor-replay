@@ -10,6 +10,12 @@ This file is for a tester who has never seen the app. It says where the app is, 
 - Send feedback (bottom of the page) opens a Google Form with the app version filled in. No sign-in is needed.
 - Testers should not push to the repository. Report problems instead (template at the end).
 
+## Keep testing out of the usage stats
+
+- Local previews (localhost, or the Mac's address on your Wi-Fi) never send usage data.
+- Scripted browsers (Playwright, Selenium, headless Chrome) never send it either.
+- Before testing the live site by hand, open https://meteorreplay.com/?usage=off once in that browser. Sharing stays off there until you tick Share usage data in About. Private windows forget it, so open that link first in every new one.
+
 ## Running it locally (optional)
 
 Needs Python 3 and nothing else.

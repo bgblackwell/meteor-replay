@@ -6,7 +6,17 @@
       || !["us", "eu"].includes(region)) return;
   try {
     const disabled = "mr-no-metrics", visit = "mr-visit";
-    const restricted = navigator.globalPrivacyControl || navigator.doNotTrack === "1";
+    // Browsers driven by a script, such as automated tests, never send anything.
+    const restricted = navigator.globalPrivacyControl || navigator.doNotTrack === "1" || navigator.webdriver;
+    // ?usage=off turns sharing off in this browser, for testing the live site by hand. It leaves the
+    // address straight away, so a link copied from the page doesn't turn it off for anyone else.
+    const address = new URL(location.href);
+    if (address.searchParams.get("usage") === "off") {
+      localStorage.setItem(disabled, "1");
+      sessionStorage.removeItem(visit);
+      address.searchParams.delete("usage");
+      history.replaceState(history.state, "", address);
+    }
     const allowed = () => !restricted && localStorage.getItem(disabled) !== "1";
     control.checked = allowed();
     control.disabled = !!restricted;
@@ -56,16 +66,41 @@
     // browser and site name into a scrambled ID that changes daily, then drops the IP address.
     // This is its own event because PostHog removes the IP address before the country lookup that
     // visit_opened needs. It needs "Cookieless tracking" on in PostHog, or PostHog drops it.
-    let counted = 0;
-    function countVisitor() {
+    function sendCookieless(event, fields = {}) {
       try {
         if (!allowed()) return;
-        counted = Date.now();
-        post("$posthog_cookieless", "visitor_counted", { $cookieless_mode: true,
+        post("$posthog_cookieless", event, { $cookieless_mode: true,
           $process_person_profile: false, $geoip_disable: true,
-          $raw_user_agent: ua.slice(0, 1000), $host: location.hostname });
+          $raw_user_agent: ua.slice(0, 1000), $host: location.hostname, ...fields });
       } catch { /* Same as above. */ }
     }
+    let counted = 0;
+    function countVisitor() {
+      counted = Date.now();
+      sendCookieless("visitor_counted");
+    }
+    // PostHog's Web analytics page only reads $pageview and $pageleave. The real address can hold the
+    // coordinates of a chosen place, so send a made-up path that says no more than the night.
+    function pageDetails() {
+      const query = address.searchParams, date = query.get("night");
+      const elsewhere = query.has("city") || /^#(city|point)=/.test(address.hash)
+        || (!date && localStorage.getItem("replay-location"));
+      const path = elsewhere ? "/another-place" : /^\d{4}-\d\d-\d\d$/.test(date) ? "/night/" + date : "/";
+      const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;   // how an iPad describes itself
+      const details = { $current_url: location.origin + path, $pathname: path,
+        $referrer: from ? "https://" + from + "/" : "$direct", $referring_domain: from || "$direct",
+        $browser: browser,
+        $os: /iPhone|iPad/.test(ua) || touchMac ? "iOS" : /Android/.test(ua) ? "Android" :
+          /Windows/.test(ua) ? "Windows" : /Macintosh/.test(ua) ? "Mac OS X" : /Linux|CrOS/.test(ua) ? "Linux" : "Other",
+        $device_type: /iPad/.test(ua) || touchMac || (/Android/.test(ua) && !/Mobile/.test(ua)) ? "Tablet" :
+          /Mobi/.test(ua) ? "Mobile" : "Desktop" };
+      for (const tag of ["utm_source", "utm_medium", "utm_campaign"]) {
+        const value = query.get(tag);
+        if (value) details[tag] = value.slice(0, 100);
+      }
+      return details;
+    }
+    const page = pageDetails();
     window.replayMetric = (event, fields) => {
       if (event === "night_ready") night = fields.night;
       send(event, fields);
@@ -73,12 +108,15 @@
     // Request only the project-specific country lookup. Standard GeoIP stays disabled.
     send("visit_opened", {source, mr_country_only: true});
     countVisitor();
+    sendCookieless("$pageview", page);
     addEventListener("error", () => { if (!errors++) send("viewer_error"); });
     function finish() {
       if (visible === null) return;
       const seconds = Math.round((performance.now() - visible) / 1000);
       visible = null;
-      if (seconds) send("visible_time", {seconds});
+      if (!seconds) return;
+      send("visible_time", {seconds});
+      sendCookieless("$pageleave", {...page, $prev_pageview_pathname: page.$pathname, $prev_pageview_duration: seconds});
     }
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) finish();
