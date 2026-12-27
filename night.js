@@ -177,7 +177,7 @@ function validateNight(data, key) {
     return fail("Choose another date to explore this location.", "No replay for " + key, false);
   };
   // The catalog script runs first. Without it sky.js cannot initialize.
-  if (typeof STARS === "undefined" || typeof CONSTELLATIONS === "undefined")
+  if (typeof STARS === "undefined" || typeof CONSTELLATIONS === "undefined" || typeof Space === "undefined")
     return fail(error, "We couldn’t load the star map");
   async function read(name, signal) {
     if (files.has(name)) return files.get(name);

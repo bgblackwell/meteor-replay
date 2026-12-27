@@ -165,7 +165,7 @@ for (const row of NIGHT.meteors) {
   meteors.push({ palette, arc: skyArc(path),
     id, t, shower, duration, path, best, h1, h2, length, peakMag,
     vInit, vAvg, entry, grams, cameras, stationIds,
-    orbit: { axis, ecc, incl, near, far, tisserand },
+    orbit: { axis, ecc, incl, near, far, peri, node, tisserand },
     a, b,                                            // start and end, km from Earth's center
   });
 }
@@ -379,13 +379,10 @@ function resize() {
   const w = Math.round(sizeW * dpr), h = Math.round(sizeH * dpr);
   if (canvas.width !== w) canvas.width = w;
   if (canvas.height !== h) canvas.height = h;
-  if (replay && !replay.manualView && replay.phase !== "framing") {
-    const view = framing(replay.m);
-    zoom = view.zoom; panX = view.panX; panY = view.panY;
-  }
+  if (player && !player.manual && !tween) ({ zoom, panX, panY } = framing());
   applyView();
   // ResizeObserver runs after animation callbacks. Paint before this frame is presented.
-  drawSky();
+  if (player) paintPlayer(); else drawSky();
   redraw = false;
 }
 
@@ -403,13 +400,13 @@ function applyView() {
   zoom = Math.max(1, Math.min(8, zoom));
   canvas.style.touchAction = zoom === 1 && !fullscreenOn() ? "pan-y" : "none";
   R = baseR * zoom;
-  // Allow the horizon to move past an overlay during automatic framing.
-  const room = replay && !replay.manualView ? Infinity : R - baseR;
+  // The player centers a meteor wherever it is, so the horizon may come well inside the view.
+  const room = player ? R : R - baseR;
   panX = Math.max(-room, Math.min(room, panX));
   panY = Math.max(-room, Math.min(room, panY));
   // Put the dome's center at 0,0. The shift is in physical pixels, so it needs the dpr too.
   ctx.setTransform(dpr, 0, 0, dpr, dpr * (sizeW / 2 + panX), dpr * (sizeH / 2 + panY));
-  $("zoom-reset").hidden = zoom <= 1.001 || (replay && !replay.manualView);
+  $("zoom-reset").hidden = zoom <= 1.001;
   $("zoom-reset").textContent = zoom.toFixed(1) + "×";
   if (!$("zoom-reset").hidden) revealZoom();
   $("zoom-slider").value = Math.log(zoom) / Math.log(8);  // the slider is even in steps of doubling
@@ -552,6 +549,107 @@ function drawConstellations(sidereal) {
   }
 }
 
+// The Moon where it really was, tilted and lit as it really was. The disk is drawn larger than
+// life, because at true scale it would be about two pixels wide.
+function drawMoon(sidereal) {
+  const { moon, sun, parallax, radius, lit } = Space.moonAt(START + now * 1000);
+  const at = starAt(moon, sidereal), day = starAt(sun, sidereal);
+  // Seen from the ground instead of the Earth's center, the Moon sits up to a degree lower.
+  const altitude = at.altitude - parallax * Math.cos(rad(at.altitude)) * 180 / Math.PI;
+  if (altitude <= 0) return;
+  const [x, y] = toDome(altitude, at.azimuth);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.clip();
+  ctx.translate(x * R, y * R);
+  // Turn the bright side toward the Sun.
+  const up = rad(altitude), sunUp = rad(day.altitude), turn = day.azimuth - at.azimuth;
+  const side = Math.cos(sunUp) * Math.sin(turn);
+  const higher = Math.cos(up) * Math.sin(sunUp) - Math.sin(up) * Math.cos(sunUp) * Math.cos(turn);
+  const sinA = Math.sin(at.azimuth), cosA = Math.cos(at.azimuth);
+  ctx.rotate(Math.atan2(higher * cosA + side * sinA, higher * sinA - side * cosA));
+  const low = Math.exp(-altitude / 10);              // warmer near the horizon
+  const color = `255,${Math.round(249 - 55 * low)},${Math.round(234 - 100 * low)}`;
+  const light = lit ** 1.65 * (0.6 + 0.4 * Math.sin(up));
+  const r = Math.max(4 * R * radius / Math.PI / 2, 3.65 * Math.min(1.14, 0.9 + baseR / 1200));
+  ctx.globalCompositeOperation = "lighter";
+  for (const [size, strength] of [[Math.max(60, R * 0.43), 0.11], [Math.max(22, r * 8), 0.23], [Math.max(5, r * 2.6), 0.42]]) {
+    const wash = ctx.createRadialGradient(0, 0, 0, 0, 0, size);
+    for (const [stop, share] of [[0, 1], [0.12, 0.66], [0.32, 0.29], [0.6, 0.085], [1, 0]])
+      wash.addColorStop(stop, `rgba(${color},${share * strength * light})`);
+    ctx.fillStyle = wash; ctx.fillRect(-size, -size, 2 * size, 2 * size);
+  }
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "#101a24"; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);          // the sunlit half, then the edge of night
+  ctx.ellipse(0, 0, Math.abs(1 - 2 * lit) * r, r, 0, Math.PI / 2, -Math.PI / 2, lit < 0.5);
+  const face = ctx.createRadialGradient(0.2 * r, -0.15 * r, 0, 0, 0, r);
+  face.addColorStop(0, "#fffef6"); face.addColorStop(0.68, `rgb(${color})`); face.addColorStop(1, `rgba(${color},.84)`);
+  ctx.fillStyle = face; ctx.fill();
+  ctx.restore();
+}
+
+// A ring where each of the night's showers seems to come from: the middle of its meteors' measured
+// radiants. Each ring is a real button, for the keyboard, that lets pointers through to the sky.
+let radiants, namedRadiant = null;
+function findRadiants() {
+  const middle = values => values.sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  return nightShowers.map(({ code, name }) => {
+    const rows = NIGHT.meteors.filter(row => row[2] === code && Number.isFinite(row[18]) && Number.isFinite(row[19]));
+    if (rows.length < 3) return null;
+    // Measure right ascension from the average direction, so a shower at 0° doesn't split into 1° and 359°.
+    const sum = f => rows.reduce((total, row) => total + f(rad(row[18])), 0);
+    const center = Math.atan2(sum(Math.sin), sum(Math.cos)) * 180 / Math.PI;
+    const ra = center + middle(rows.map(row => ((row[18] - center) % 360 + 540) % 360 - 180));
+    const button = document.createElement("button"), label = document.createElement("span");
+    button.type = "button";
+    button.className = "radiant";
+    button.setAttribute("aria-label", name + " radiant");
+    button.setAttribute("aria-expanded", "false");
+    label.textContent = name;
+    label.hidden = true;
+    button.append(label);
+    dome.append(button);
+    const radiant = { button, label, spot: precess(ra, middle(rows.map(row => row[19]))) };
+    button.onclick = () => nameRadiant(namedRadiant === radiant ? null : radiant);
+    return radiant;
+  }).filter(Boolean);
+}
+function nameRadiant(radiant) {
+  if (namedRadiant) { namedRadiant.button.setAttribute("aria-expanded", "false"); namedRadiant.label.hidden = true; }
+  namedRadiant = radiant;
+  if (radiant) { radiant.button.setAttribute("aria-expanded", "true"); radiant.label.hidden = false; }
+  redraw = true;
+}
+function placeRadiants(sidereal) {
+  const on = $("radiants").checked && !player;
+  if (!on && !radiants) return;
+  for (const radiant of radiants ??= findRadiants()) {
+    const { button, label, spot } = radiant, at = starAt(spot, sidereal), [u, v] = toDome(at.altitude, at.azimuth);
+    const x = radiant.x = sizeW / 2 + panX + u * R, y = radiant.y = sizeH / 2 + panY + v * R;
+    button.hidden = !on || at.altitude < 0 || x < 0 || x > sizeW || y < 0 || y > sizeH;
+    if (button.hidden) { if (namedRadiant === radiant) nameRadiant(null); continue; }
+    button.style.transform = `translate(${x - 22}px,${y - 22}px)`;
+    if (namedRadiant !== radiant) continue;
+    const wide = label.offsetWidth;                  // keep the name inside the sky
+    label.style.left = 22 + Math.max(6 - x, Math.min(-wide / 2, sizeW - x - wide - 6)) + "px";
+    label.style.top = y < 53 ? "37px" : "-25px";
+  }
+}
+// A tap on a ring names its shower. Anywhere else puts the name away.
+function tapRadiant(e) {
+  const box = canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
+  const away = radiant => Math.hypot(radiant.x - x, radiant.y - y);
+  const near = (radiants ?? []).filter(radiant => !radiant.button.hidden && away(radiant) <= 22).sort((a, b) => away(a) - away(b))[0];
+  if (!near && !namedRadiant) return false;
+  nameRadiant(near === namedRadiant ? null : near ?? null);
+  return true;
+}
+addEventListener("keydown", e => {
+  if (e.key !== "Escape" || !namedRadiant || !$("menu").hidden || document.querySelector("dialog[open]")) return;
+  nameRadiant(null);
+  e.stopImmediatePropagation();
+}, true);
+
 // A train is faint: a dim, warm ribbon that fades in, holds, then fades out over the second
 // half of its life, slowly widening as it spreads. Brighter meteors leave brighter trains.
 function drawTrains() {
@@ -578,48 +676,71 @@ function drawTrains() {
   ctx.lineJoin = "miter"; ctx.lineCap = "butt";
 }
 
-// age = seconds since it lit up. Pass Infinity to draw the whole path at once.
-// fade = false keeps every drawn piece lit, for long exposure trails.
-function drawMeteor(m, age, strength = 1, fade = true) {
-  const head = age / m.duration;
-  const enhanced = $("enhanced").checked;
-  const bright = unit((2 - m.best.mag) / 7);
-  const moving = fade && age !== Infinity;          // a streak in flight, not a long exposure trail
+// A streak in flight is one tapered shape, sampled back from its head: closely near the head,
+// where the light changes fastest, and sparsely along the old wake. age = seconds since it lit up.
+function drawStreak(m, age) {
+  const enhanced = $("enhanced").checked, bright = unit((2 - m.best.mag) / 7);
+  const end = Math.min(m.duration, age), points = [];
+  for (let back = 0; ;) {
+    const t = Math.max(0, end - back), lag = age - t, at = headAt(m, t);
+    if (at) {
+      // The bright leading edge quickly settles into a thinner, dimmer wake, on top of the
+      // brightness-dependent hold and retraction in lightAt.
+      const left = lightAt(m, t / m.duration, age) * (0.21 + 0.28 * bright + (0.79 - 0.28 * bright) * Math.exp(-lag / 0.075));
+      const taper = 0.20 + 0.42 * left + 0.38 * Math.exp(-lag / 0.065);   // the tail narrows behind the head
+      points.push({ x: at.x * R, y: at.y * R, half: Math.max(0.7, 1.4 * pointSize(at.mag) - 0.4) * taper / 2,
+        light: glow(at.mag) * left, color: meteorTint(m, t / m.duration, at.mag, lag, enhanced) });
+    }
+    if (back >= end) break;
+    back = Math.min(end, back + Math.min(0.08, 0.008 + back * 0.09));
+  }
+  const first = points[0], tail = points.at(-1);
+  const dx = points.length > 1 ? tail.x - first.x : 0, dy = points.length > 1 ? tail.y - first.y : 0, span = dx * dx + dy * dy;
+  if (span > 0.0001) {
+    points.forEach((p, i) => {
+      const a = points[i - 1] ?? p, b = points[i + 1] ?? p, long = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      p.nx = (a.y - b.y) / long; p.ny = (b.x - a.x) / long;                  // across the streak
+      p.along = unit(((p.x - first.x) * dx + (p.y - first.y) * dy) / span);
+    });
+    for (const [wide, share] of [[3.2, 0.1], [1, 1]]) {   // a thin, faint halo hugging the streak, then the streak
+      const fill = ctx.createLinearGradient(first.x, first.y, tail.x, tail.y);
+      ctx.beginPath();
+      for (const p of points) {
+        fill.addColorStop(p.along, `rgba(${p.color},${p.light * share})`);
+        ctx.lineTo(p.x + p.nx * p.half * wide, p.y + p.ny * p.half * wide);
+      }
+      for (const p of points.toReversed?.() ?? [...points].reverse()) ctx.lineTo(p.x - p.nx * p.half * wide, p.y - p.ny * p.half * wide);
+      ctx.closePath();
+      ctx.fillStyle = fill; ctx.fill();
+    }
+  }
+  drawHead(m, age, enhanced);
+}
+
+// A long exposure trail: every piece of the path up to `age` stays lit. Infinity draws all of it.
+function drawTrail(m, age) {
+  const SHARE = 0.85;                                // thinner and dimmer than a streak in flight
+  const head = age / m.duration, enhanced = $("enhanced").checked;
   for (let i = 1; i < m.path.length; i++) {
     const p = m.path[i - 1], q = m.path[i];
     if (p.s > head) break;                           // not there yet
-    // The bright leading edge quickly settles into a thinner, dimmer wake.
-    // Keep the original brightness-dependent hold and retraction underneath.
-    const lag = moving ? Math.max(0, age - q.s * m.duration) : 0;
-    const left = moving ? lightAt(m, q.s, age) *
-      (0.21 + 0.28 * bright + (0.79 - 0.28 * bright) * Math.exp(-lag / 0.075)) : 1;
     // Clip the segment at the same visibility limit as its head.
     if (p.mag > FAINTEST && q.mag > FAINTEST) continue;
     const crossing = (FAINTEST - p.mag) / (q.mag - p.mag);
     const start = p.mag > FAINTEST ? crossing : 0;
     const end = q.mag > FAINTEST ? crossing : 1;
-    const light = (q.mag > FAINTEST ? p.glow : q.glow) * strength * left;
+    const light = (q.mag > FAINTEST ? p.glow : q.glow) * SHARE;
     if (light <= 0) continue;
     const part = Math.min(end, (head - p.s) / (q.s - p.s));
     if (part <= start) continue;  // smooth motion between points
-    // Long exposures reuse the instantaneous color without a delayed wake.
-    const color = moving
-      ? meteorTint(m, q.s, q.mag, lag, enhanced)
-      : enhanced ? (q.enhancedTint ??= meteorTint(m, q.s, q.mag, 0, true))
-                 : (q.naturalTint ??= meteorTint(m, q.s, q.mag, 0, false));
-    const taper = moving ? 0.20 + 0.42 * left + 0.38 * Math.exp(-lag / 0.065) : 1;   // the tail narrows behind the head
+    const color = enhanced ? (q.enhancedTint ??= meteorTint(m, q.s, q.mag, 0, true))
+                           : (q.naturalTint ??= meteorTint(m, q.s, q.mag, 0, false));
     ctx.beginPath();
     ctx.moveTo((p.x + (q.x - p.x) * start) * R, (p.y + (q.y - p.y) * start) * R);
     ctx.lineTo((p.x + (q.x - p.x) * part) * R, (p.y + (q.y - p.y) * part) * R);
-    const width = Math.max(0.7, 1.4 * pointSize(q.mag) - 0.4) * strength;  // as wide as the head there
-    if (strength === 1) {                            // a thin, faint halo hugging the streak
-      ctx.strokeStyle = `rgba(${color},${light * 0.1})`;
-      ctx.lineWidth = width * 3.2 * taper; ctx.stroke();
-    }
     ctx.strokeStyle = `rgba(${color},${light})`;
-    ctx.lineWidth = width * taper; ctx.stroke();
+    ctx.lineWidth = Math.max(0.7, 1.4 * pointSize(q.mag) - 0.4) * SHARE; ctx.stroke();
   }
-  if (moving && strength === 1) drawHead(m, age, enhanced);
 }
 
 // Where the head is right now, with its brightness, or null once it has burned out.
@@ -1053,7 +1174,7 @@ function nextSkipIndex() {
 }
 skipMeteor.onclick = () => {
   const index = nextSkipIndex(), target = meteors[index];
-  if (!target || replay) return;
+  if (!target) return;
   window.replayMetric?.("meteor_skipped_to");
   const start = Math.max(now, target.t - 0.5);
   if (start > now) jump(start);
@@ -1063,7 +1184,7 @@ skipMeteor.onclick = () => {
   showText();
 };
 function showText() {
-  skipMeteor.disabled = !!replay || nextSkipIndex() >= meteors.length;
+  skipMeteor.disabled = nextSkipIndex() >= meteors.length;
   const clock = clockText(now);
   const [hms, ampm] = clock.split(" ");
   const displayTime = clock + zoneSuffix(now);
@@ -1162,7 +1283,7 @@ const feedRows = Array.from({ length: 5 }, () => {
   b.onclick = e => {
     if (e.detail !== 0) return;
     select(event);
-    $("close").focus({ preventScroll: true });
+    $($("run").disabled ? "close" : "run").focus({ preventScroll: true });
   };
   // Match the displayed meteor even while scrolling holds the list in place.
   function syncSelection() {
@@ -1212,29 +1333,31 @@ function frame(ms) {
   last = ms;
   // Freeze elapsed replay time without changing the user’s play/pause choice.
   if (["archive", "install-guide", "about", "measurement", "sharing", "skyspot", "hall", "site-menu"].some(id => document.getElementById(id)?.open)) {
-    if (redraw && skyVisible) { drawSky(); redraw = false; }
+    if (redraw && skyVisible) { if (player) paintPlayer(); else drawSky(); redraw = false; }
+    return;
+  }
+  if (player) {
+    if (player.running) advancePlayer(dt);
+    else if (redraw) paintPlayer();
+    redraw = false;
     return;
   }
   if (!playing && !redraw) return;
   redraw = false;
   if (playing) {
-    // Stop before admitting any events beyond the replay boundary.
-    const replaying = replay?.phase === "playing";
-    const step = replaying ? Math.min(dt, replay.endAt - now) : dt;
     const rate = skip ? 1 : speed;
-    now += step * rate;
-    for (const x of live) x.age += step;               // ...each streak runs in real time
+    now += dt * rate;
+    for (const x of live) x.age += dt;                 // ...each streak runs in real time
     while (next < meteors.length && meteors[next].t <= now) {
       const m = meteors[next++];
       latest = m;
       // Only the fraction of this frame since ignition, in real seconds.
-      live.push({ m, age: Math.min(step, (now - m.t) / rate) });
+      live.push({ m, age: Math.min(dt, (now - m.t) / rate) });
     }
     if (gone.length && gone[0].until <= ms) gone = gone.filter(g => g.until > ms);
     for (const x of live) if (x.age >= x.m.out) gone.push({ m: x.m, until: performance.now() + GRACE_MS });
     live = live.filter((x) => x.age < x.m.out);
     if (skip && now >= skip.until) setSpeed(speed);
-    if (replaying && now >= replay.endAt) replayDone();
     if (now >= DAWN) { now = DAWN; setPlaying(false); }
     if (playing && ms - textAt > 120) { showText(); textAt = ms; }
   }
@@ -1247,16 +1370,18 @@ function drawSky() {
   const sidereal = siderealTime(START + now * 1000);  // where the turning sky is at the clock time
   if ($("constellations").checked) drawConstellations(sidereal);
   if ($("stars").checked) drawStars(sidereal);
+  if ($("moon").checked) drawMoon(sidereal);
+  placeRadiants(sidereal);
   if ($("trains").checked) drawTrains();
   if ($("trails").checked) {
     // A meteor still crossing only leaves trail up to where its head has reached.
     const ageOf = new Map(live.map((x) => [x.m, x.age]));
     for (let i = next - 1; i >= 0 && meteors[i].t > now - 1800; i--) {
-      drawMeteor(meteors[i], ageOf.get(meteors[i]) ?? Infinity, 0.85, false);
+      drawTrail(meteors[i], ageOf.get(meteors[i]) ?? Infinity);
     }
   }
-  for (const x of live) drawMeteor(x.m, x.age);
-  if (selected && (!replay || replay.phase === "done")) drawSelected(selected);
+  for (const x of live) drawStreak(x.m, x.age);
+  if (selected && player?.elapsed === 0) drawSelected(selected);
 }
 
 function setSpeed(value) {
@@ -1319,7 +1444,6 @@ function scrubTo(e) {
 }
 track.onpointerdown = e => {
   if (scrub || e.button !== 0) return;
-  userTook();
   scrub = { id: e.pointerId, resume: playing, hour: Math.floor(now / HOUR) };
   setPlaying(false);
   track.setPointerCapture(e.pointerId);
@@ -1345,7 +1469,6 @@ track.onkeydown = (e) => {
   if (t == null) return;
   window.replayMetric?.("timeline_scrubbed");
   e.preventDefault();
-  userTook();
   jump(Math.max(DUSK, Math.min(DAWN, Math.round(t / 60) * 60)));
 };
 // Use the same elapsed-time scale for ticks, scrubbing and the playhead.
@@ -1357,7 +1480,7 @@ for (let i = 0; i <= 4; i++) {
   tick.style.left = (100 * (t - DUSK) / (DAWN - DUSK)) + "%";
   $("hours").append(tick);
 }
-$("play").onclick = $("fs-play").onclick = () => { userTook(); setPlaying(!playing); window.replayMetric?.("playback_changed", {playing}); };
+$("play").onclick = $("fs-play").onclick = () => { setPlaying(!playing); window.replayMetric?.("playback_changed", {playing}); };
 
 // Pointer release already handles these surfaces. Suppress the extra click
 // that can otherwise land on a newly opened sheet directly under the finger.
@@ -1403,7 +1526,6 @@ document.addEventListener("touchend", (e) => {
 // The Display menu: opens under its button, closes on a click elsewhere or Esc.
 function openMenu(open) {
   $("menu").hidden = !open;
-  document.body.classList.toggle("display-open", open);
   if (open) $("menu").scrollTop = 0;
   $("menu-button").setAttribute("aria-expanded", open);
   revealControls();
@@ -1474,7 +1596,7 @@ document.addEventListener("keydown", e => {
   else desktopActivity();
 });
 smallScreen.addEventListener("change", () => { if (fullscreenOn()) syncToolbar(); });
-$("fs-rate").onchange = (e) => { userTook(); setSpeed(Number(e.target.value)); window.replayMetric?.("speed_chosen", {speed}); };
+$("fs-rate").onchange = (e) => { setSpeed(Number(e.target.value)); window.replayMetric?.("speed_chosen", {speed}); };
 // iPadOS can present a desktop user agent. Installation still requires the Share menu.
 const appleMobile = /iPhone|iPod|iPad/.test(navigator.userAgent) ||
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -1526,7 +1648,7 @@ for (const group of [$("speeds"), $("fs-speeds")]) {
     b.textContent = value + "×";
     b.dataset.speed = value;
     b.setAttribute("aria-pressed", value === speed);
-    b.onclick = () => { userTook(); setSpeed(value); window.replayMetric?.("speed_chosen", {speed: value}); };
+    b.onclick = () => { setSpeed(value); window.replayMetric?.("speed_chosen", {speed: value}); };
     group.append(b);
   }
 }
@@ -1614,18 +1736,18 @@ function drawSelected(m) {
   ctx.lineCap = "butt";
 }
 
-const phone = matchMedia("(max-width: 820px) and (orientation: portrait), (max-width: 560px)");     // on phones the details slide up from the bottom
+const phone = matchMedia("(max-width: 820px) and (orientation: portrait), (max-width: 560px)");
 function select(m, source = feedMode) {
   if (m === selected) return;
   if (m) window.replayMetric?.("meteor_selected", {source, meteor: m.id});
-  if (replay) m ? stopReplay() : returnFromReplay();  // a new meteor stops a replay; closing goes back
   redraw = true;
-  // Recover keyboard focus before hiding the inspector or clearing aria-current.
-  if (!m && $("details").contains(document.activeElement) && document.activeElement.matches(":focus-visible")) {
-    const row = document.querySelector('#recent button[aria-current="true"]');
-    const target = fullscreenOn() ? $("fullscreen") :
-      (row && !$("latest").hidden ? row : document.querySelector('#feed [aria-pressed="true"]'));
-    target.focus({ preventScroll: true });
+  if (!m) {
+    closePlayer();
+    // Recover keyboard focus before clearing aria-current.
+    if (page.dataset.input === "keyboard") {
+      const row = document.querySelector('#recent button[aria-current="true"]');
+      (row && !$("latest").hidden ? row : document.querySelector('#feed [aria-pressed="true"]')).focus({ preventScroll: true });
+    }
   }
   if (measurement.open) measurement.close();
   selected = m;
@@ -1633,9 +1755,9 @@ function select(m, source = feedMode) {
   $("details").hidden = !m;
   if (!m) return;
   openMenu(false);
-  setSheet("half");
-  showDetails(m);                                    // the show keeps going; the meteor stays lit in pink
-  if (!fullscreenOn() && !phone.matches) $("details").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (fullscreenOn()) setFull(false);
+  openPlayer(m);
+  showDetails(m);
 }
 
 // Pointer on the sky. Mouse presses pick immediately at 1×. Wait for touch release to distinguish scrolling.
@@ -1654,7 +1776,7 @@ canvas.onpointerdown = (e) => {
 };
 canvas.onpointermove = (e) => {
   const p = pointers.get(e.pointerId);
-  if (!p) { canvas.style.cursor = streakAt(e) ? "pointer" : zoom > 1 ? "grab" : ""; return; }
+  if (!p) { canvas.style.cursor = !player && streakAt(e) ? "pointer" : zoom > 1 ? "grab" : ""; return; }
   const dx = e.clientX - p.x, dy = e.clientY - p.y;
   p.x = e.clientX; p.y = e.clientY;
   if (pointers.size === 2) {
@@ -1689,7 +1811,7 @@ canvas.addEventListener("wheel", (e) => {
   const [x, y] = fromCenter(e);
   zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), x, y);  // ctrlKey = trackpad pinch
 }, { passive: false });
-let lastTap, clearPick;
+let lastTap;
 function skyTap(hit, e) {
   if (e.pointerType === "touch" && zoom > 1 && lastTap && e.timeStamp - lastTap.timeStamp < 320 &&
       Math.hypot(e.clientX - lastTap.clientX, e.clientY - lastTap.clientY) < 28) {
@@ -1697,20 +1819,14 @@ function skyTap(hit, e) {
     return;
   }
   lastTap = e.pointerType === "touch" ? e : null;
+  if (player || tapRadiant(e)) return;
   if (!hit) revealControls();
-  if (replay && !hit) {
-    // Let the second press of a double tap/click reset zoom before deselecting.
-    const current = replay;
-    clearTimeout(clearPick);
-    clearPick = setTimeout(() => { if (replay === current) select(null); }, 330);
-    return;
-  }
   select(hit, "sky");
 }
 function resetZoom() {
-  clearTimeout(clearPick);
   lastTap = null;
-  manualCamera(); zoom = 1; panX = panY = 0; applyView();
+  if (player) { player.manual = false; moveCamera(); return; }
+  zoom = 1; panX = panY = 0; applyView();
 }
 $("zoom-reset").onclick = canvas.ondblclick = resetZoom;
 $("zoom-slider").oninput = (e) => zoomAt(8 ** Number(e.target.value) / zoom, 0, 0);  // toward the middle of the view
@@ -1721,7 +1837,6 @@ for (const b of document.querySelectorAll("#menu .help")) b.onclick = () => {
   const open = b.getAttribute("aria-expanded") !== "true";
   b.setAttribute("aria-expanded", open); $(b.getAttribute("aria-controls")).hidden = !open;
 };
-$("close").onclick = () => select(null);
 addEventListener("keydown", (e) => {
   if (document.getElementById("skyspot")?.open || e.key !== "Escape" || !selected || !$("menu").hidden || $("about").open || guide.open) return;
   if (measurement.open || $("sharing").open || $("hall").open || $("site-menu").open) return;
@@ -2085,13 +2200,14 @@ function showSection(id) {
   }
   showMeteorShower(false);
   $("mi-shower").hidden = !selected?.shower || id === "mi-orbit";
-  $("details").scrollTop = 0;
+  setJourney(id === "mi-orbit");
 }
 for (const button of detailButtons) {
   button.onclick = () => {
     const section = button.getAttribute("aria-controls");
     if (button.getAttribute("aria-pressed") !== "true") window.replayMetric?.("meteor_section", {section});
     showSection(section);
+    $("panel").scrollTop = 0;
   };
 }
 function showDetails(m) {
@@ -2137,53 +2253,33 @@ function showDetails(m) {
     .map((c) => THE[c] ?? country(c));
   const where = places.length ? ` in ${places.length > 1 ? `${places.slice(0, -1).join(", ")} and ${places.at(-1)}` : places[0]}` : "";
   $("mi-cams").textContent = known(m.cameras) ? `Recorded by ${m.cameras} camera${m.cameras === 1 ? "" : "s"}${where}` : "";
-  $("replay").textContent = clipOf(m).length > 1 ? "↻\u2002Replay sequence" : "↻\u2002Replay this meteor";
-  const canReplay = known(m.duration) && m.duration > 0 && known(m.t);
-  $("replay").disabled = !canReplay;
-  $("replay-note").hidden = canReplay;
-  $("replay-note").textContent = canReplay ? "" : "Replay isn't available: this meteor has no timing.";
-  showReplayButtons();
 }
 
-// ---------- Replay this meteor ----------
-// Zoom the sky onto the meteor, go back to just before it, play it at real speed, then wait.
-// The view from before is kept, once, so "Return to previous view" can put everything back.
-// Camera gestures leave the replay clock and return snapshot intact.
-let replay = null;                                   // { m, snap, phase: framing|playing|done, endAt }
-let tween = 0, settleTimer = 0;
+// ---------- The meteor player ----------
+// Picking a meteor stops the night and turns the sky into a player for it: the view closes in on
+// the path, and one bar plays, pauses and scrubs. Origin plays the orbit first, up to the moment
+// the meteoroid met the air, and then the meteor itself. Going back puts the night back exactly
+// as it was. A Hall of Fame sequence plays all its tracks, whichever of them is selected.
+//   snap, scroll, panel: the night and page to go back to
+//   first, end: when the meteors start and the last has faded, in the night's seconds
+//   lead: seconds of player time before the first meteor
+//   elapsed: player time in seconds. 0 shows the whole path lit, ready to play.
+let player = null;
+let tween = 0;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-const LEAD = 1.5;  // seconds before the meteor
-// A Hall of Fame sequence plays all its tracks as one replay, whichever of them is selected.
+const ORBIT_SECONDS = 16, DISSOLVE = 1.35;           // the trip, then the change to the sky
+const ORBIT_LEAD = ORBIT_SECONDS + DISSOLVE + 0.5, METEOR_LEAD = 0.82;
+const LONGEST = Math.max(0, ...meteors.map(m => m.out).filter(Number.isFinite));
 const hallPick = window.hallPick;
 const hallTracks = (hallPick?.tracks ?? []).map(id => meteors.find(m => m.id === id)).filter(Boolean);
 const clipOf = m => hallTracks.includes(m) ? hallTracks : [m];
+const playerLength = () => player.lead + player.end - player.first;
 
-function cancelTimers() { cancelAnimationFrame(tween); clearTimeout(settleTimer); tween = settleTimer = 0; }
-function showReplayButtons() {
-  skipMeteor.disabled = !!replay || nextSkipIndex() >= meteors.length;
-  redraw = true;
-  $("zoom-reset").hidden = zoom <= 1.001 || (replay && !replay.manualView);
-  revealZoom();
-  $("return").hidden = !replay;
-  $("details").classList.toggle("compact", !!replay && phone.matches);
-}
 function manualCamera() {
-  clearTimeout(clearPick);
-  if (!replay) return;
-  replay.manualView = true;
-  if (replay.phase === "framing") {
-    cancelTimers();
-    replay.play();
-  }
+  if (!player) return;
+  cancelAnimationFrame(tween); tween = 0;
+  player.manual = true;
 }
-// A change to the clock hands playback back to the viewer.
-function userTook() {
-  if (!replay) return;
-  cancelTimers();
-  replay = null;
-  showReplayButtons();
-}
-function stopReplay() { cancelTimers(); replay = null; showReplayButtons(); }
 function viewSnapshot() {
   return { now, playing, speed, zoom, panX, panY };
 }
@@ -2210,9 +2306,9 @@ function watchExample(pick) {
   location.reload();
 }
 function viewSource() {
-  return { ...(replay?.snap ?? viewSnapshot()), date: NIGHT.date, feedMode, folded: $("latest").hidden,
+  return { ...(player?.snap ?? viewSnapshot()), date: NIGHT.date, feedMode, folded: $("latest").hidden,
     shower: document.querySelector(".tag[data-shower][aria-expanded=true]")?.dataset.shower,
-    scroll: scrollY, panel: $("panel").scrollTop,
+    scroll: player?.scroll ?? scrollY, panel: player?.panel ?? $("panel").scrollTop,
     display: Array.from($("menu").querySelectorAll("input[type=checkbox]"), el => [el.id, el.checked]) };
 }
 // Explore opens a replay on a history entry of its own. A second choice takes the first one's
@@ -2238,162 +2334,205 @@ function restoreSource(source) {
   $("panel").scrollTop = source.panel;
   scrollTo(0, source.scroll);
 }
-function returnFromReplay() {
-  if (!replay) return;
-  const { snap, example } = replay;
-  stopReplay();
-  if (example) history.back();
-  else restoreView(snap);
+$("close").onclick = () => select(null);
+
+// The zoom and pan that show every path in the player, with room around them.
+function framing() {
+  const points = player.tracks.flatMap(m => m.path);
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+  const zoom = Math.max(1, Math.min(6, 0.72 * sizeW / (baseR * Math.max(0.01, right - left)),
+    0.64 * sizeH / (baseR * Math.max(0.01, bottom - top))));
+  return { zoom, panX: -(left + right) * baseR * zoom / 2, panY: -(top + bottom) * baseR * zoom / 2 };
 }
-$("return").onclick = () => hallPick && history.state?.away ? history.back() : select(null);
-$("replay").onclick = () => startReplay(selected);
-
-// The part of the sky canvas a person can actually see: inside the window, not under the
-// buttons on the sky or a bottom sheet. In px from the canvas center.
-function openSkyBox() {
-  const box = canvas.getBoundingClientRect();
-  let top = Math.max(box.top, 0), bottom = Math.min(box.bottom, innerHeight);
-  const left = Math.max(box.left, 0); let right = Math.min(box.right, innerWidth);
-  const sheet = $("details").getBoundingClientRect();
-  if (getComputedStyle($("details")).position === "fixed" && !$("details").hidden) {
-    if (sheet.width > innerWidth * 0.8) bottom = Math.min(bottom, sheet.top); else right = Math.min(right, sheet.left - 8);
-  }
-  for (const id of ["tools", "zoom", "fs-bar", "sky-hint"]) {
-    const el = $(id);
-    if (!el || getComputedStyle(el).position !== "absolute" || el.offsetParent === null) continue;
-    const r = el.getBoundingClientRect();
-    if (r.bottom <= top || r.top >= bottom || r.right <= left || r.left >= right) continue;
-    if (r.top - top < bottom - r.bottom) top = Math.max(top, r.bottom + 4); else bottom = Math.min(bottom, r.top - 4);
-  }
-  const cx = box.left + sizeW / 2, cy = box.top + sizeH / 2;
-  return { L: left - cx, R: right - cx, T: top - cy, B: bottom - cy };
-}
-
-// The zoom and pan that show the whole visible path, with room around it.
-function framing(m) {
-  const pts = clipOf(m).flatMap(track => track.path);
-  if (!pts.length) return { zoom: 1, panX: 0, panY: 0 };
-  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const v = openSkyBox(), W = v.R - v.L, H = v.B - v.T;
-  if (W < 40 || H < 40) return { zoom: 1, panX: 0, panY: 0 };
-  const PAD = 0.17, w = Math.max(maxX - minX, 0.01), h = Math.max(maxY - minY, 0.01);
-  // Replay uses the center of the unobscured area, which may be far from the
-  // canvas center when a side panel is open. Manual pan limits would hide edge events.
-  const z = Math.max(1, Math.min(6, (1 - 2 * PAD) * W / (w * baseR), (1 - 2 * PAD) * H / (h * baseR)));
-  return {
-    zoom: z,
-    panX: (v.L + v.R - (minX + maxX) * baseR * z) / 2,
-    panY: (v.T + v.B - (minY + maxY) * baseR * z) / 2,
-  };
-
-}
-
-function startReplay(m) {
-  if (!m || !(m.duration > 0)) return;
-  window.replayMetric?.("meteor_replay_requested", {meteor: m.id});
-  cancelTimers();
-  if (skip) setSpeed(speed);
-  const snap = replay?.snap ?? viewSnapshot();
-  replay = { m, snap, example: replay?.example, phase: "framing" };
-  setPlaying(false);
-  showReplayButtons();
-  if (!phone.matches) $("return").scrollIntoView({ block: "nearest" });
-  if (!fullscreenOn() && (phone.matches || canvas.getBoundingClientRect().top < 0 || canvas.getBoundingClientRect().bottom > innerHeight)) {
-    $("dome").scrollIntoView({ block: "start", behavior: reduceMotion.matches ? "auto" : "smooth" });
-  }
-  const mine = replay;
-  // Wait for scrolling and the sheet to settle, then measure.
-  let lastTop = NaN, still = 0;
-  const settle = () => {
-    if (replay !== mine) return;
-    const top = canvas.getBoundingClientRect().top;
-    still = top === lastTop ? still + 1 : 0; lastTop = top;
-    if (still < 3 && performance.now() - began < 900) { settleTimer = setTimeout(settle, 30); return; }
-    moveCamera(framing(m), () => { if (replay === mine) play(); });
-  };
-  const began = performance.now();
-  settleTimer = setTimeout(settle, 30);
-  const play = () => {
-    const clip = clipOf(m), first = Math.min(...clip.map(track => track.t));
-    jump(Math.max(DUSK, first - LEAD));
-    // A meteor starting exactly at dusk is normally skipped by firstAfter.
-    if (first === DUSK) next = meteors.findIndex(track => track.t === DUSK);
-    replay.endAt = Math.min(DAWN, Math.max(...clip.map(track => track.t + track.out)) + (clip.length > 1 ? 0.4 : 0));
-    replay.phase = "playing";
-    delete replay.play;
-    setSpeed(1);
-    setPlaying(true);
-  };
-  mine.play = play;
-}
-
-function moveCamera(to, then) {
-  const from = { zoom, panX, panY }, ms = reduceMotion.matches ? 0 : 350, t0 = performance.now();
-  const ease = (x) => 1 - (1 - x) ** 3;
+function moveCamera() {
+  cancelAnimationFrame(tween);
+  const from = { zoom, panX, panY }, began = performance.now();
   const step = () => {
-    const f = ms ? Math.min(1, (performance.now() - t0) / ms) : 1, e = ease(f);
-    zoom = Math.exp(Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * e);
-    panX = from.panX + (to.panX - from.panX) * e;
-    panY = from.panY + (to.panY - from.panY) * e;
+    const to = framing(), f = reduceMotion.matches ? 1 : Math.min(1, (performance.now() - began) / 650);
+    const eased = f * f * f * (10 + f * (6 * f - 15));
+    zoom = from.zoom * (to.zoom / from.zoom) ** eased;
+    // Pan in step with the zoom, so the sky doesn't swing sideways on the way in.
+    const share = Math.abs(to.zoom - from.zoom) < 1e-5 ? eased : (zoom - from.zoom) / (to.zoom - from.zoom);
+    panX = from.panX + (to.panX - from.panX) * share;
+    panY = from.panY + (to.panY - from.panY) * share;
+    tween = f < 1 ? requestAnimationFrame(step) : 0;
     applyView();
-    if (f < 1) tween = requestAnimationFrame(step); else { tween = 0; then(); }
   };
   step();
 }
 
-function replayDone() {
-  now = replay.endAt;
-  setPlaying(false);
-  replay.phase = "done";
-  showReplayButtons();
-}
-
-
-// The heading stays available while the content scrolls. A tap or keyboard
-// activation of the grip changes detents without requiring a drag.
-const sheet = $("details"), head = $("mi-head");
-let drag = null;
-function setSheet(state) {
-  sheet.dataset.size = state;
-  sheet.scrollTop = 0;
-  $("grip").setAttribute("aria-label", state === "full" ? "Collapse to preview" : "Expand meteor details");
-}
-$("grip").onclick = () => setSheet(sheet.dataset.size === "full" ? "peek" : sheet.dataset.size === "peek" ? "half" : "full");
-head.onpointerdown = e => {
-  if (!phone.matches || replay || e.target.closest("#close, #share") || e.button !== 0 || !e.isPrimary) return;
-  drag = { id: e.pointerId, y: e.clientY, height: sheet.offsetHeight };
-};
-head.onpointermove = e => {
-  if (drag?.id !== e.pointerId) return;
-  const dy = e.clientY - drag.y;
-  if (!drag.active && Math.abs(dy) < 18) return;
-  if (!drag.active) {
-    head.setPointerCapture(e.pointerId);
-    drag.active = true;
-    buttonTap = null;
-    sheet.classList.add("dragging");
+function openPlayer(m) {
+  const already = player, before = canvas.getBoundingClientRect();
+  if (skip) setSpeed(speed);
+  if (namedRadiant) nameRadiant(null);
+  const timed = clipOf(m).filter(track => Number.isFinite(track.out) && track.duration > 0);
+  player = {
+    snap: already?.snap ?? viewSnapshot(), live: already?.live ?? live, example: already?.example,
+    scroll: already?.scroll ?? scrollY, panel: already?.panel ?? $("panel").scrollTop,
+    tracks: timed.length ? timed : [m], first: m.t, end: m.t, lead: METEOR_LEAD,
+    orbit: Space.orbitOf(m.orbit, START + m.t * 1000), journey: false,
+    elapsed: 0, running: false, played: false, finished: false, manual: false,
+  };
+  if (timed.length) {
+    player.first = Math.min(...timed.map(track => track.t));
+    player.end = Math.max(...timed.map(track => track.t + track.out)) + 0.25;
   }
-  const height = Math.max(40, Math.min(innerHeight * .88, drag.height - dy));
-  sheet.style.height = height + "px";
+  setPlaying(false);
+  document.body.classList.add("inspecting");
+  $("player").hidden = false;
+  $("run").disabled = $("journey").disabled = !timed.length;
+  $("replay-note").hidden = timed.length > 0;
+  $("orbit-none").hidden = !!player.orbit;
+  $("orbit-action").hidden = !player.orbit || !timed.length;
+  scrollTo({ top: 0, behavior: "instant" });
+  $("panel").scrollTop = 0;
+  resize();
+  if (!already) { ({ zoom, panX, panY } = player.snap); applyView(); }
+  moveCamera();
+  if (already || reduceMotion.matches) return;
+  // Slide from where the sky was on the page to the top.
+  const moved = before.top - canvas.getBoundingClientRect().top;
+  if (Math.abs(moved) > 1 && before.bottom > 60 && before.top < innerHeight)
+    dome.animate([{ transform: `translateY(${moved}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.22,.7,.28,1)" });
+  $("details").animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "ease-out" });
+}
+function closePlayer() {
+  if (!player) return;
+  const { snap, live: streaks, example, scroll, panel } = player;
+  cancelAnimationFrame(tween); tween = 0;
+  player = null;
+  document.body.classList.remove("inspecting");
+  $("player").hidden = true;
+  if (example) return history.back();                // it came from another night
+  resize();
+  restoreView(snap);
+  live = streaks;
+  $("panel").scrollTop = panel;
+  scrollTo({ top: scroll, behavior: "instant" });
+}
+
+// Origin starts with the orbit, the other sections with the meteor. Once something has played, reading
+// another section leaves it alone; View orbit is the way to change it then.
+function setJourney(on, asked = false) {
+  if (!player || (!asked && player.played)) return;
+  on &&= !!player.orbit;
+  if (on !== player.journey || asked) {
+    player.journey = on;
+    player.lead = on ? ORBIT_LEAD : METEOR_LEAD;
+    player.running = false;
+    player.elapsed = 0;
+    player.played = player.finished = false;
+    if (!reduceMotion.matches) $("orbit-view").animate([{ opacity: on ? 0 : 1 }, { opacity: on ? 1 : 0 }], { duration: 260 });
+  }
+  redraw = true;
+}
+function runPlayer() {
+  if (!player || $("run").disabled) return;
+  if (player.elapsed >= playerLength()) player.elapsed = 0;     // scrubbed to the end
+  if (!player.elapsed) window.replayMetric?.("meteor_replay_requested", { meteor: selected.id });
+  player.running = player.played = true;
+  player.finished = false;
+  redraw = true;
+}
+function pausePlayer() { player.running = false; redraw = true; }
+function advancePlayer(dt) {
+  player.elapsed += dt;
+  // At the end, go back to the start, on the sky, with the whole path lit.
+  if (player.elapsed >= playerLength()) { player.elapsed = 0; player.running = false; player.finished = true; }
+  paintPlayer();
+}
+function seekPlayer(seconds) {
+  player.running = false;
+  player.elapsed = Math.max(0, Math.min(playerLength(), seconds));
+  if (player.elapsed) player.played = true;
+  player.finished = false;
+  redraw = true;
+}
+
+const orbitDate = new Intl.DateTimeFormat("en-US", { timeZone: HERE.timeZone, month: "short", day: "2-digit", year: "numeric" });
+function showOrbitDate(ms) {
+  const days = Math.max(0, (player.orbit.end - ms) / 86400000);
+  const status = !days ? "Atmospheric entry" : days < 1 / 24 ? "Final approach" : "";
+  $("orbit-status").hidden = !status;
+  $("orbit-count").hidden = !!status;
+  if (status) setText($("orbit-status"), status);
+  else {
+    const [value, unit] = days >= 365.25636 ? [days / 365.25636, "year"] : days >= 1 ? [days, "day"] : [days * 24, "hour"];
+    const amount = value.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    setText($("orbit-amount"), amount);
+    setText($("orbit-unit"), unit + (amount === "1.0" ? "" : "s"));
+  }
+  for (const { type, value } of orbitDate.formatToParts(ms))
+    if (type !== "literal") setText($("orbit-" + type), type === "day" ? value + "," : value);
+}
+const minutes = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
+const PLAY_ICON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3 21 12 6 21Z"/></svg>';
+const PAUSE_ICON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>';
+function paintPlayer() {
+  const { journey, elapsed, running, finished, tracks, first, lead, orbit } = player, total = playerLength();
+  // Going from the orbit to the sky, both are drawn.
+  const dissolve = journey && !finished ? unit((elapsed - ORBIT_SECONDS) / DISSOLVE) : 1, inOrbit = dissolve < 1;
+  const view = $("orbit-view");
+  view.style.opacity = 1 - smoothUnit(dissolve);
+  view.style.visibility = inOrbit ? "visible" : "hidden";
+  if (inOrbit) {
+    const still = elapsed === 0 && !running, arrive = smoothUnit((elapsed - ORBIT_SECONDS) / 1.9);
+    showOrbitDate(Space.drawOrbit($("orbit"), orbit, { p: Math.min(1, elapsed / ORBIT_SECONDS), start: elapsed, arrive, still, steady: reduceMotion.matches }));
+    $("orbit-date").hidden = still;
+    $("orbit-key").style.opacity = Math.max(0, 1 - 2 * arrive);
+  }
+  if (dissolve > 0) {
+    now = first + (finished ? -METEOR_LEAD : elapsed - lead);
+    next = firstAfter(now);
+    live = [];
+    for (let i = next - 1; i >= 0 && meteors[i].t > now - LONGEST; i--)
+      if (now < meteors[i].t + meteors[i].out) live.unshift({ m: meteors[i], age: now - meteors[i].t });
+    drawSky();
+  }
+
+  const bar = $("journey"), sequence = tracks.length > 1, share = 100 * elapsed / total;
+  bar.value = 100 * share;
+  bar.style.setProperty("--fill", share + "%");
+  bar.setAttribute("aria-valuetext", inOrbit && !elapsed ? "Orbit, ready to play" : inOrbit ? `Orbit, ${Math.min(100, Math.round(100 * elapsed / ORBIT_SECONDS))}%`
+    : `${Math.max(0, elapsed - lead).toFixed(1)} seconds`);
+  $("journey-mark").hidden = !journey;
+  $("journey-mark").style.left = 100 * (ORBIT_SECONDS + DISSOLVE) / total + "%";
+  setText($("run-name"), inOrbit ? "Orbit" : sequence ? "Sequence" : "Meteor");
+  setText($("run-time"), minutes(elapsed) + (sequence ? " / " + minutes(total) : ""));
+  $("player").classList.toggle("sequence", sequence);
+  const label = running ? "Pause" : elapsed ? "Play" : journey ? "Play orbit" : sequence ? "Play sequence" : "Play meteor";
+  if ($("run").title !== label) {
+    $("run").title = label;
+    $("run").setAttribute("aria-label", label);
+    $("run").innerHTML = running ? PAUSE_ICON : PLAY_ICON;
+  }
+  const jump = $("orbit-skip"), text = !journey || finished ? "View orbit" : elapsed < ORBIT_SECONDS * Space.APPROACH ? "Skip to approach" : "Skip to meteor";
+  setText(jump, text);
+  jump.classList.toggle("ahead", journey && !finished);
+  const gone = journey && !inOrbit && !finished;
+  if (gone && jump === document.activeElement && page.dataset.input === "keyboard") $("run").focus({ preventScroll: true });
+  jump.hidden = gone;
+}
+$("run").onclick = () => player.running ? pausePlayer() : runPlayer();
+$("orbit-skip").onclick = () => {
+  if (!player.journey || player.finished) return setJourney(true, true);
+  const approach = ORBIT_SECONDS * Space.APPROACH;
+  if (!player.elapsed) window.replayMetric?.("meteor_replay_requested", { meteor: selected.id });
+  player.elapsed = player.elapsed < approach ? approach : ORBIT_SECONDS + DISSOLVE;
+  runPlayer();
 };
-head.onpointerup = head.onpointercancel = head.onlostpointercapture = e => {
-  // Ignore the grip losing implicit capture when the header takes over.
-  if (e.type === "lostpointercapture" && e.target !== head) return;
-  if (drag?.id !== e.pointerId) return;
-  const { active, y } = drag;
-  drag = null;
-  sheet.classList.remove("dragging");
-  sheet.style.height = "";
-  if (!active || e.type !== "pointerup") return;
-  const dy = e.clientY - y, size = sheet.dataset.size;
-  if (dy > 45 && (size === "peek" || dy > 210)) select(null);
-  else if (dy > 35) setSheet(size === "full" ? "half" : "peek");
-  else if (dy < -35) setSheet(size === "peek" ? "half" : "full");
+$("journey").oninput = e => seekPlayer(playerLength() * e.target.valueAsNumber / 10000);
+$("journey").onkeydown = e => {
+  const step = { ArrowLeft: -0.1, ArrowDown: -0.1, ArrowRight: 0.1, ArrowUp: 0.1 }[e.key];
+  if (e.key === " ") $("run").click();
+  else if (step) seekPlayer(player.elapsed + step * (e.shiftKey ? 10 : 1));
+  else return;
+  e.preventDefault();
 };
 
 shortScreen.addEventListener("change", syncToolbar);
-phone.addEventListener("change", () => { syncToolbar(); showReplayButtons(); });
+phone.addEventListener("change", syncToolbar);
 syncToolbar();
 if (matchMedia("(pointer: coarse)").matches) $("sky-hint").textContent = "Tap a streak to explore it.";
 let skyVisible = true;
@@ -2425,7 +2564,7 @@ function playFeatured(id) {
   const target = meteors.find(m => m.id === id);
   if (!target) return showNotice();
   select(target, "example_or_link");
-  startReplay(target);
+  runPlayer();
 }
 const requestedMeteor = new URLSearchParams(location.search).get("meteor");
 if (history.state?.source?.date === NIGHT.date) {
@@ -2443,7 +2582,7 @@ if (history.state?.source?.date === NIGHT.date) {
   }
 } else if (requestedMeteor !== null) {
   playFeatured(requestedMeteor);
-  if (replay && history.state?.example === requestedMeteor) replay.example = true;
+  if (player && history.state?.example === requestedMeteor) player.example = true;
 }
 // Some engines traverse the pushed entries within the same document.
 const openedAt = location.href;

@@ -3,9 +3,9 @@ name: Tests
 
 on:
   push:
-    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "global-night.js", "replays/**", "hall/**", "index.html", "test_*.py", ".github/workflows/**"]
+    paths: ["pipeline/**", "trim.py", "sky.js", "space.js", "test_space.cjs", "night.js", "global-night.js", "replays/**", "hall/**", "index.html", "test_*.py", ".github/workflows/**"]
   pull_request:
-    paths: ["pipeline/**", "trim.py", "sky.js", "night.js", "global-night.js", "replays/**", "hall/**", "index.html", "test_*.py", ".github/workflows/**"]
+    paths: ["pipeline/**", "trim.py", "sky.js", "space.js", "test_space.cjs", "night.js", "global-night.js", "replays/**", "hall/**", "index.html", "test_*.py", ".github/workflows/**"]
 
 permissions:
   contents: read
@@ -29,5 +29,7 @@ jobs:
       - run: python3 -B test_featured.py
       - name: Archive checks (the browser's validator, counts, Featured, shower examples)
         run: python3 -B -c "import sys; sys.path[:0] = ['pipeline', '.']; import validate, trim; print(validate.check_archive('nights', trim), 'nights OK')"
+      - name: Orbits and the Moon
+        run: node test_space.cjs
       - name: Replay pages match their nights
         run: python3 -B replays/pages.py check

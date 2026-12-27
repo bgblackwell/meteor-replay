@@ -79,15 +79,21 @@
       </button>
       <div id="menu" hidden>
         <label><input id="stars" type="checkbox" checked> Stars</label>
+        <label><input id="moon" type="checkbox"> Moon</label>
+        <div class="opt"><label><input id="radiants" type="checkbox"> Shower radiants</label><button class="help" type="button" aria-expanded="false" aria-controls="help-radiants" aria-label="About shower radiants">ⓘ</button></div>
+        <p class="help-text" id="help-radiants" hidden>Tap a ring to identify the shower. It marks where its meteors appear to come from.</p>
         <label><input id="constellations" type="checkbox"> Constellations</label>
         <label><input id="grid" type="checkbox" checked> Grid (30° and 60° up)</label>
-        <label><input id="trails" type="checkbox"> Long exposure (keep the last 30 minutes of trails)</label>
+        <div class="opt"><label><input id="trails" type="checkbox"> Long exposure</label><button class="help" type="button" aria-expanded="false" aria-controls="help-trails" aria-label="About long exposure">ⓘ</button></div>
+        <p class="help-text" id="help-trails" hidden>Keeps meteor trails visible for 30 minutes of replay time.</p>
         <label><input id="glow" type="checkbox"> Horizon glow</label>
-        <h3>Experimental</h3>
+        <details>
+        <summary>Experimental</summary>
         <div class="opt"><label><input id="trains" type="checkbox"> Modeled trains</label><button class="help" type="button" aria-expanded="false" aria-controls="help-trains" aria-label="About modeled trains">ⓘ</button></div>
         <p class="help-text" id="help-trains" hidden>Some meteors leave a lingering glow. This option simulates which meteors leave trains and how long they last. These trains weren’t recorded for this replay. Their timing follows the replay clock. Based on Cordonnier et al., 2024, <a href="https://arxiv.org/abs/2407.18344">Not So Fast</a>.</p>
         <div class="opt"><label><input id="enhanced" type="checkbox"> Enhanced colors</label><button class="help" type="button" aria-expanded="false" aria-controls="help-enhanced" aria-label="About enhanced colors">ⓘ</button></div>
         <p class="help-text" id="help-enhanced" hidden>Natural colors are on by default. Turn this on for stronger tints. Both settings simulate color from speed, height and brightness.</p>
+        </details>
       </div>
     </div>
     <p id="sky-hint">Click a streak to explore it.</p>
@@ -104,6 +110,20 @@
         <option value="60" selected>60×</option>
         <option value="300">300×</option>
       </select>
+    </div>
+    <div id="player" hidden>
+      <div id="orbit-view">
+        <canvas id="orbit" role="img" aria-label="The meteoroid’s path around the Sun until it met Earth"></canvas>
+        <p id="orbit-date" hidden><span id="orbit-status" hidden></span><span id="orbit-count"><b id="orbit-amount"></b> <span id="orbit-unit"></span> before entry</span><span id="orbit-day-line"><span id="orbit-month"></span> <span id="orbit-day"></span> <span id="orbit-year"></span></span></p>
+        <p id="orbit-key"><span>Meteoroid</span><span>Earth</span></p>
+      </div>
+      <button id="close" type="button" aria-label="Back to sky" title="Back to sky"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg><span>Back to sky</span></button>
+      <div id="run-bar">
+        <button id="run" type="button"></button>
+        <span id="run-name"></span>
+        <span id="journey-rail"><input id="journey" type="range" min="0" max="10000" step="1" value="0" aria-label="Replay position"><i id="journey-mark" aria-hidden="true" hidden></i></span>
+        <span id="run-time" aria-hidden="true"></span>
+      </div>
     </div>
   </div>
 
@@ -161,8 +181,8 @@
     </section>
 
     <section id="details" aria-label="Meteor details" hidden>
-      <div id="mi-head"><button id="grip" aria-label="Expand meteor details"></button><h2 id="mi-title"></h2><button id="share" type="button" aria-label="Share meteor" title="Share meteor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2"/></svg></button><button id="close" type="button" aria-label="Close meteor details">×</button></div>
-      <p id="mi-when"><b id="mi-time"></b> · <span id="mi-place"></span></p>
+      <div id="mi-head"><h2 id="mi-title"></h2><button id="share" type="button" aria-label="Share meteor" title="Share meteor"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2m-5 5 5-5 5 5M6 10H4v11h16V10h-2"/></svg></button></div>
+      <p id="mi-when"><b id="mi-time"></b>&ensp;<span id="mi-place"></span></p>
       <div id="mi-nav" role="group" aria-label="Meteor details">
         <button type="button" aria-controls="mi-stats" aria-pressed="true">Overview</button>
         <button type="button" aria-controls="mi-more" aria-pressed="false">Measurements</button>
@@ -178,11 +198,11 @@
         <dl id="mi-rows"></dl><dl id="mi-extra"></dl><p class="hint"></p>
       </section>
       <section id="mi-orbit" aria-label="Origin and orbit" hidden>
+        <p id="orbit-none" hidden>A full orbit isn’t available for this meteor.</p>
+        <div id="orbit-action"><span>Estimated orbit</span><button id="orbit-skip" type="button"></button></div>
         <p id="mi-story"></p><dl></dl>
       </section>
-      <button id="replay" type="button">↻&ensp;Replay this meteor</button>
-      <p id="replay-note" hidden></p>
-      <button id="return" type="button" hidden>Return to previous view</button>
+      <p id="replay-note" hidden>Replay isn’t available: this meteor has no timing.</p>
       <footer id="mi-foot"><button id="mi-shower" class="chip" type="button" aria-expanded="false" aria-controls="mi-shower-info"></button><span id="mi-cams"></span></footer>
       <div id="mi-shower-info" class="shower-box" role="region" aria-label="Shower details" hidden></div>
     </section>
@@ -267,8 +287,8 @@
   <h3>Exploring the sky</h3>
   <dl class="actions">
     <div><dt>Inspect a meteor</dt><dd>Select a streak, trail or an entry in Recent, Brightest, Longest or Farthest</dd></div>
-    <div><dt>Explore a meteor</dt><dd>Choose Measurements for its path or Origin for its shower and orbit</dd></div>
-    <div><dt>Deselect</dt><dd>Select empty sky or press Esc</dd></div>
+    <div><dt>Explore a meteor</dt><dd>Choose Measurements for its path or Origin to watch its orbit</dd></div>
+    <div><dt>Return to the night</dt><dd>Choose Back to sky or press Esc</dd></div>
     <div><dt>Zoom</dt><dd>Scroll, pinch or use the zoom slider in Display on mobile</dd></div>
     <div><dt>Pan</dt><dd>Drag the sky</dd></div>
     <div><dt>Reset zoom</dt><dd>Double-click or double-tap</dd></div>
@@ -276,7 +296,7 @@
   <details>
     <summary>How accurate is it?</summary>
     <p>Each meteor’s position, timing and peak brightness come from camera measurements. The archive doesn’t include measured colors. We model each meteor’s tint from its speed, height and apparent brightness, with a little variation between meteors. Glow and fading are also simulated. The brightest fireballs appear larger to suggest brightness beyond what a screen can display.</p>
-    <p>Meteor mass is estimated from the light emitted.</p>
+    <p>Meteor mass is estimated from the light emitted. Orbits are estimates too. The Moon is drawn larger than it would look.</p>
   </details>
   <details>
     <summary>Data &amp; credits</summary>
@@ -289,6 +309,7 @@
 <script src="explore.js?v=0.35.0"></script>
 <script src="insights.js?v=0.35.0"></script>
 <script src="stars.js?v=0.35.0"></script>
+<script src="space.js?v=0.35.0"></script>
 <script id="viewer-source" type="text/plain" data-src="sky.js?v=0.35.0"></script>
 <dialog id="sharing" aria-labelledby="sharing-title" aria-describedby="sharing-about sharing-note">
   <div class="row"><h2 id="sharing-title">Share meteor</h2><button type="button" class="x" aria-label="Close sharing">×</button></div>
