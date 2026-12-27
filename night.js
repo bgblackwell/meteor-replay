@@ -104,16 +104,18 @@ function validateNight(data, key) {
 
 (async function loadNight() {
   const status = document.getElementById("night-status");
-  const keys = new URLSearchParams(location.search).getAll("night");
-  const key = keys[0] ?? "2026-12-13";
+  const params = new URLSearchParams(location.search);
+  const keys = params.getAll("night"), asked = params.getAll("replay");
   let today = new Intl.DateTimeFormat("sv-SE", { timeZone: NIGHT_ZONE }).format(new Date());
   const error = "Check your connection and try again.";
   const files = new Map();
   let calendar, years;
   // Keep in step with the early requests in index.html. Albuquerque doesn't wait for the
   // worldwide code, so it still plays when that can't load.
-  let placeAsked = new URLSearchParams(location.search).has("city") || /^#(city|point)=/.test(location.hash);
+  let placeAsked = params.has("city") || /^#(city|point)=/.test(location.hash);
   try { placeAsked ||= !keys.length && !!localStorage.getItem("replay-location"); } catch {}
+  // A Hall of Fame replay names its own night and place, and never the saved one.
+  if (asked.length) placeAsked = false;
   function fail(message, title = "We couldn’t load the replay", retry = true) {
     window.replayMetric?.("night_load_failed");
     status.hidden = false;
@@ -148,8 +150,21 @@ function validateNight(data, key) {
     });
     choose.id = "choose-another";
     // Albuquerque's nights come from this site, so they play even when the worldwide archive can't be reached.
-    if (placeAsked) action("Open Albuquerque", () => location.assign("?night=2026-12-13"));
+    if (placeAsked || previewCity) action("Open Albuquerque", () => location.assign("?night=2026-12-13"));
   }
+  let pick;
+  if (asked.length) {
+    try { pick = (await readPicks()).find(p => p.slug === asked[0]); }
+    catch { return fail(error); }
+    if (!pick || asked.length > 1) return fail("Choose a night, or look in Explore.", "We couldn’t find that replay", false);
+    window.hallPick = pick;
+    if (pick.observer) {
+      const { name, lat, lon, heightKm, timeZone } = pick.observer;
+      previewCity = -1;
+      selectedSite = [name, lat, lon, heightKm, "", timeZone];
+    }
+  }
+  const key = pick?.night ?? keys[0] ?? "2026-12-13";
   if (keys.length > 1 || !validNightKey(key))
     return fail("Pick a date from the calendar.", "Check the date in this link", false);
   const year = key.slice(0, 4);
@@ -183,6 +198,7 @@ function validateNight(data, key) {
   }
   try {
     await resolvePlace();
+    if (pick?.observer) await loadWorld();
     if (previewCity) today = new Intl.DateTimeFormat("sv-SE", {timeZone:await world.zoneFor(selectedSite)}).format(new Date());
     if (key > today || key < "2018-12-09") return missing();
     // Another place's night doesn't need the Albuquerque indexes, so start it alongside them.
@@ -291,6 +307,10 @@ function navigate(key) {
   const url = new URL(location.href);
   url.searchParams.set("night", key);
   url.searchParams.delete("meteor");
+  if (url.searchParams.has("replay")) {
+    url.searchParams.delete("replay");
+    if (previewCity) url.hash = world.token(previewCity, selectedSite);
+  }
   location.assign(url);
 }
 

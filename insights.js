@@ -20,11 +20,7 @@
     const allowed = () => !restricted && localStorage.getItem(disabled) !== "1";
     control.checked = allowed();
     control.disabled = !!restricted;
-    const options = control.closest("details");
-    options.hidden = false;
-    options.addEventListener("toggle", () => {
-      if (options.open) options.scrollIntoView({block: "start"});
-    });
+    document.getElementById("usage-options").hidden = false;
     control.onchange = () => {
       if (control.checked) localStorage.removeItem(disabled);
       else { localStorage.setItem(disabled, "1"); sessionStorage.removeItem(visit); }
@@ -85,7 +81,8 @@
       const query = address.searchParams, date = query.get("night");
       const elsewhere = query.has("city") || /^#(city|point)=/.test(address.hash)
         || (!date && localStorage.getItem("replay-location"));
-      const path = elsewhere ? "/another-place" : /^\d{4}-\d\d-\d\d$/.test(date) ? "/night/" + date : "/";
+      const pick = query.get("replay");
+      const path = /^[a-z0-9-]{1,60}$/.test(pick) ? "/hall-of-fame/" + pick : elsewhere ? "/another-place" : /^\d{4}-\d\d-\d\d$/.test(date) ? "/night/" + date : "/";
       const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;   // how an iPad describes itself
       const details = { $current_url: location.origin + path, $pathname: path,
         $referrer: from ? "https://" + from + "/" : "$direct", $referring_domain: from || "$direct",

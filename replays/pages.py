@@ -82,7 +82,7 @@ def render(page):
     meteor = page.get("meteor")
     play = base + "&meteor=" + meteor + place if meteor else night
     whole = '\n      <a class="button" href="%s">Watch full night</a>' % html.escape(night) if meteor else ""
-    logo = re.search(r'<p id="brand">(.*?)<span class="beta">', (ROOT / "index.html").read_text("utf-8"), re.S).group(1)
+    logo = re.search(r'(<svg\b[^>]*\bid="logo"[^>]*>.*?</svg>)', (ROOT / "index.html").read_text("utf-8"), re.S).group(1)
     when, title = long_date(page["date"]), page["title"]
     values = dict(
         title=title, date=when, place=page["place"], story=page["story"],

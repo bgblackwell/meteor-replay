@@ -868,7 +868,7 @@ function showTitleCard() {
   // keeps the title from index.html, because Google reads the title after the scripts have run.
   const asked = new URLSearchParams(location.search);
   if (appleMobile) document.title = "Meteor Replay";
-  else if (asked.has("night") || asked.has("city") || previewCity) {
+  else if (asked.has("night") || asked.has("replay") || asked.has("city") || previewCity) {
     document.title = `Meteor Replay · ${nightText(from, to, HERE.timeZone)} · ${HERE.name}`;
   }
   showerCounts = Object.create(null);
@@ -997,7 +997,7 @@ function showerInfoNodes(code) {
   return nodes;
 }
 addEventListener("keydown", (e) => {
-  if ($("install-guide").open || $("archive").open || $("measurement").open || $("sharing").open || e.key !== "Escape" || $("shower-info").hidden) return;
+  if ($("install-guide").open || $("archive").open || $("measurement").open || $("sharing").open || $("hall").open || e.key !== "Escape" || $("shower-info").hidden) return;
   const open = document.querySelector('.tag[data-shower][aria-expanded="true"]');
   showShower(null); if (open) open.focus(); e.stopImmediatePropagation();
 }, true);
@@ -1211,7 +1211,7 @@ function frame(ms) {
   const dt = Math.min(0.1, (ms - last) / 1000);      // real seconds since the last frame
   last = ms;
   // Freeze elapsed replay time without changing the user’s play/pause choice.
-  if (["archive", "install-guide", "about", "measurement", "sharing", "skyspot"].some(id => document.getElementById(id)?.open)) {
+  if (["archive", "install-guide", "about", "measurement", "sharing", "skyspot", "hall", "site-menu"].some(id => document.getElementById(id)?.open)) {
     if (redraw && skyVisible) { drawSky(); redraw = false; }
     return;
   }
@@ -1716,20 +1716,15 @@ $("zoom-reset").onclick = canvas.ondblclick = resetZoom;
 $("zoom-slider").oninput = (e) => zoomAt(8 ** Number(e.target.value) / zoom, 0, 0);  // toward the middle of the view
 $("zoom-slider").onpointerdown = (e) => e.stopPropagation();
 
-// About: tucked into a small link at the bottom; opens over the page.
-$("about-open").onclick = () => { for (const d of $("about").querySelectorAll("details")) d.open = false; $("about").showModal(); $("about").focus(); };  // start on the dialog, not the ×
-$("about").addEventListener("close", () => $("about-open").focus());
 // The ⓘ notes beside the experimental Display options, usable whether the option is on or off.
 for (const b of document.querySelectorAll("#menu .help")) b.onclick = () => {
   const open = b.getAttribute("aria-expanded") !== "true";
   b.setAttribute("aria-expanded", open); $(b.getAttribute("aria-controls")).hidden = !open;
 };
-$("about-close").onclick = () => $("about").close();
-$("about").onclick = (e) => { if (e.target === $("about")) $("about").close(); };  // click outside the box
 $("close").onclick = () => select(null);
 addEventListener("keydown", (e) => {
   if (document.getElementById("skyspot")?.open || e.key !== "Escape" || !selected || !$("menu").hidden || $("about").open || guide.open) return;
-  if (measurement.open || $("sharing").open) return;
+  if (measurement.open || $("sharing").open || $("hall").open || $("site-menu").open) return;
   if (!$("mi-shower-info").hidden) { showMeteorShower(false); $("mi-shower").focus(); }
   else select(null);
   e.stopImmediatePropagation();
@@ -2045,8 +2040,10 @@ sharePoint.onclick = () => {
 $("share").onclick = async () => {
   const m = selected;
   if (!m) return;
-  if (previewCity < 0) return sharePicked(m);
-  const url = meteorLink(m, previewCity, selectedSite);
+  // The Hall of Fame's own link plays the whole sequence. Its places are already public.
+  const featured = hallTracks.includes(m);
+  if (previewCity < 0 && !featured) return sharePicked(m);
+  const url = featured ? "https://meteorreplay.com/?replay=" + hallPick.slug : meteorLink(m, previewCity, selectedSite);
   if (canShare(url) && await nativeShare(url)) return;
   if (selected !== m || sharing.open) return;
   offerLink(url, "", true);
@@ -2140,6 +2137,7 @@ function showDetails(m) {
     .map((c) => THE[c] ?? country(c));
   const where = places.length ? ` in ${places.length > 1 ? `${places.slice(0, -1).join(", ")} and ${places.at(-1)}` : places[0]}` : "";
   $("mi-cams").textContent = known(m.cameras) ? `Recorded by ${m.cameras} camera${m.cameras === 1 ? "" : "s"}${where}` : "";
+  $("replay").textContent = clipOf(m).length > 1 ? "↻\u2002Replay sequence" : "↻\u2002Replay this meteor";
   const canReplay = known(m.duration) && m.duration > 0 && known(m.t);
   $("replay").disabled = !canReplay;
   $("replay-note").hidden = canReplay;
@@ -2155,6 +2153,10 @@ let replay = null;                                   // { m, snap, phase: framin
 let tween = 0, settleTimer = 0;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const LEAD = 1.5;  // seconds before the meteor
+// A Hall of Fame sequence plays all its tracks as one replay, whichever of them is selected.
+const hallPick = window.hallPick;
+const hallTracks = (hallPick?.tracks ?? []).map(id => meteors.find(m => m.id === id)).filter(Boolean);
+const clipOf = m => hallTracks.includes(m) ? hallTracks : [m];
 
 function cancelTimers() { cancelAnimationFrame(tween); clearTimeout(settleTimer); tween = settleTimer = 0; }
 function showReplayButtons() {
@@ -2199,17 +2201,30 @@ function watchExample(pick) {
   }
   // Store the original clock on its history entry. The example gets its own
   // entry, so Back also works and opening a shared URL never inherits a return.
-  const source = { ...viewSnapshot(), date: NIGHT.date, feedMode, folded: $("latest").hidden,
-    shower: document.querySelector(".tag[data-shower][aria-expanded=true]")?.dataset.shower,
-    scroll: scrollY, panel: $("panel").scrollTop,
-    display: Array.from($("menu").querySelectorAll("input[type=checkbox]"), el => [el.id, el.checked]) };
-  history.replaceState({ ...history.state, source }, "");
+  history.replaceState({ ...history.state, source: viewSource() }, "");
   const url = new URL(location.href);
   url.searchParams.set("night", pick.date);
   url.searchParams.set("meteor", pick.id);
+  url.searchParams.delete("replay");
   history.pushState({ example: pick.id }, "", url);
   location.reload();
 }
+function viewSource() {
+  return { ...(replay?.snap ?? viewSnapshot()), date: NIGHT.date, feedMode, folded: $("latest").hidden,
+    shower: document.querySelector(".tag[data-shower][aria-expanded=true]")?.dataset.shower,
+    scroll: scrollY, panel: $("panel").scrollTop,
+    display: Array.from($("menu").querySelectorAll("input[type=checkbox]"), el => [el.id, el.checked]) };
+}
+// Explore opens a replay on a history entry of its own. A second choice takes the first one's
+// place, so one step back always returns to the night being watched before.
+window.openReplay = url => {
+  if (history.state?.away) history.replaceState({ away: true }, "", url);
+  else {
+    history.replaceState({ ...history.state, source: viewSource() }, "");
+    history.pushState({ away: true }, "", url);
+  }
+  location.reload();
+};
 function restoreSource(source) {
   showFeed(source.feedMode, true);
   foldFeed(source.folded);
@@ -2230,7 +2245,7 @@ function returnFromReplay() {
   if (example) history.back();
   else restoreView(snap);
 }
-$("return").onclick = () => select(null);
+$("return").onclick = () => hallPick && history.state?.away ? history.back() : select(null);
 $("replay").onclick = () => startReplay(selected);
 
 // The part of the sky canvas a person can actually see: inside the window, not under the
@@ -2256,7 +2271,7 @@ function openSkyBox() {
 
 // The zoom and pan that show the whole visible path, with room around it.
 function framing(m) {
-  const pts = m.path;
+  const pts = clipOf(m).flatMap(track => track.path);
   if (!pts.length) return { zoom: 1, panX: 0, panY: 0 };
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
@@ -2300,10 +2315,11 @@ function startReplay(m) {
   const began = performance.now();
   settleTimer = setTimeout(settle, 30);
   const play = () => {
-    jump(Math.max(DUSK, m.t - LEAD));
+    const clip = clipOf(m), first = Math.min(...clip.map(track => track.t));
+    jump(Math.max(DUSK, first - LEAD));
     // A meteor starting exactly at dusk is normally skipped by firstAfter.
-    if (m.t === DUSK) next = meteors.indexOf(m);
-    replay.endAt = Math.min(DAWN, m.t + m.out);
+    if (first === DUSK) next = meteors.findIndex(track => track.t === DUSK);
+    replay.endAt = Math.min(DAWN, Math.max(...clip.map(track => track.t + track.out)) + (clip.length > 1 ? 0.4 : 0));
     replay.phase = "playing";
     delete replay.play;
     setSpeed(1);
@@ -2398,27 +2414,47 @@ window.replayMetric?.("night_ready", {night: NIGHT.date, load_ms: Math.round(per
   main_shower: nightShowers[0]?.code, other_showers: nightShowers.slice(1).map(s => s.code)});
 requestAnimationFrame(frame);
 
+function showNotice(text) {
+  const notice = $("meteor-notice");
+  if (text) notice.firstChild.data = text;
+  notice.hidden = false;
+  notice.querySelector("button").onclick = () => { notice.hidden = true; };
+}
 // Start only a visible trajectory in the requested observing night.
 function playFeatured(id) {
   const target = meteors.find(m => m.id === id);
-  if (!target) {
-    const notice = $("meteor-notice");
-    notice.hidden = false;
-    notice.querySelector("button").onclick = () => { notice.hidden = true; };
-    return;
-  }
+  if (!target) return showNotice();
   select(target, "example_or_link");
   startReplay(target);
 }
 const requestedMeteor = new URLSearchParams(location.search).get("meteor");
 if (history.state?.source?.date === NIGHT.date) {
   restoreSource(history.state.source);
+} else if (hallPick) {
+  if (hallPick.start) {
+    jump(hallPick.start);
+    setSpeed(60);
+    setPlaying(true);
+  } else {
+    // The archive can drop a track when a night is revised. Play what is left and say so.
+    if (hallTracks.length && hallTracks.length < hallPick.tracks.length)
+      showNotice("Part of this sequence is no longer in the archive.");
+    playFeatured(hallTracks.some(m => m.id === hallPick.selected) ? hallPick.selected : hallTracks[0]?.id);
+  }
 } else if (requestedMeteor !== null) {
   playFeatured(requestedMeteor);
   if (replay && history.state?.example === requestedMeteor) replay.example = true;
 }
 // Some engines traverse the pushed entries within the same document.
+const openedAt = location.href;
 addEventListener("popstate", () => {
-  const date = new URL(location.href).searchParams.get("night") || "2026-12-13";
-  if (date !== NIGHT.date) location.reload();
+  if (location.href !== openedAt) location.reload();
 });
+if (history.state?.away) {
+  const back = document.createElement("button");
+  back.id = "my-night";
+  back.type = "button";
+  back.innerHTML = '<span aria-hidden="true">‹</span> Back to my night';
+  back.onclick = () => history.back();
+  $("night").before(back);
+}

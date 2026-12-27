@@ -186,13 +186,15 @@ export function token(id,site) {
 export function watch(date,id,site) {
   const url = new URL(location.href);
   url.searchParams.set('night',date);
-  url.searchParams.delete('meteor');
-  url.searchParams.delete('city');
+  for (const name of ['meteor','city','replay']) url.searchParams.delete(name);
   url.hash = token(id,site);
-  try { localStorage.setItem(storageKey,url.hash.slice(1)); } catch {}
+  // Another night at a Hall of Fame place isn't a choice of where to watch from.
+  const featured = globalThis.hallPick?.observer;
+  if (featured?.lat !== site[1] || featured?.lon !== site[2])
+    try { localStorage.setItem(storageKey,url.hash.slice(1)); } catch {}
   // Name the night being left, so Back doesn't open the place just saved instead.
   const here = new URL(location.href);
-  if (!here.searchParams.has('night') && !placeHash.test(here.hash)) {
+  if (!here.searchParams.has('night') && !here.searchParams.has('replay') && !placeHash.test(here.hash)) {
     here.searchParams.set('night',NIGHT.date);
     history.replaceState(history.state,'',here);
   }

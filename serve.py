@@ -25,12 +25,11 @@ SKIP = {".git", "raw", "__pycache__"}  # folders whose changes don't matter
 # Injected before </body> of every HTML page this server sends.
 SNIPPET = b"""
 <style>
-  #__dev { position:fixed; top:calc(6px + env(safe-area-inset-top)); right:calc(8px + env(safe-area-inset-right));
+  #__dev { position:fixed; bottom:calc(6px + env(safe-area-inset-bottom)); left:calc(8px + env(safe-area-inset-left));
     z-index:9999; display:flex; gap:4px; align-items:center; padding:5px; cursor:pointer;
     color:#b6c7ca; background:#0b1417ed; border-radius:5px; font:12px system-ui; }
   #__devauto { appearance:auto; margin:0; width:14px; height:14px; accent-color:#ff8b89; }
   body.full #__dev { display:none; }
-  @media (max-width:350px) { #brand { padding-right:54px; } }
 </style>
 <label id="__dev"><input id="__devauto" type="checkbox" checked>Auto</label>
 <script>
