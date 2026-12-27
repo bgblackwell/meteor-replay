@@ -82,7 +82,7 @@ Data sources:
 - The header, menu and Explore also work on a page that couldn't load its night.
 
 ### Explore: Hall of Fame
-- Eleven replays in All, Sequences, Meteors and Showers. Surprise me opens a random one from the current filter. The clock stops while Explore is open.
+- Eleven replays in All, Sequences, Meteors and Showers. Surprise me opens a random one from the current filter. The clock stops while Explore is open. The window keeps one size through every tab, filter and opened row.
 - Choosing one opens its place and night, frames every track of the sequence, and plays it at real speed from 1.5 s before the first until the last has faded. The shower picks start at a busy moment at 60×.
 - “Back to my night” then appears above the date. It, Return to previous view and the browser's Back restore the night, place, clock, zoom, speed and play state you left, even after several picks. A pick's place is never saved as yours.
 - Sharing one of the sequence's meteors sends the replay's own link, `?replay=…`. Any other meteor on that night shares as usual. A direct link has no Back to my night.

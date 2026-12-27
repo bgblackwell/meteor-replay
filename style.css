@@ -836,7 +836,8 @@ body:has(#site-menu[open]), body:has(#hall[open]) { overflow: hidden; }
 
 /* Explore: the Hall of Fame and the upcoming showers */
 #hall {
-  width: min(860px, 96vw); max-width: none; max-height: min(90dvh, 810px); margin: auto; padding: 0; overflow: auto;
+  width: min(860px, 96vw); max-width: none; margin: auto; padding: 0; overflow: auto; scrollbar-gutter: stable;
+  height: min(90dvh, 810px); max-height: none;   /* the same for every tab and filter */
   overscroll-behavior: contain; border: 1px solid #2b4045; border-radius: 19px; background: #0e1a1e; color: #edf4f1;
   box-shadow: 0 22px 90px #0008;
 }
@@ -902,7 +903,7 @@ body:has(#site-menu[open]), body:has(#hall[open]) { overflow: hidden; }
 #hall details[open] { padding-bottom: 10px; }
 @media (max-width: 810px) { #hall .collection { grid-template-columns: 1fr; } }
 @media (max-width: 720px) {
-  #hall { width: calc(100vw - 20px); max-height: 94dvh; }
+  #hall { width: calc(100vw - 20px); height: 94dvh; }
   #hall .bar { gap: 18px; padding-inline: 14px; }
   #hall .bar button { height: 53px; font-size: 16px; }
   #hall .filters { padding: 4px 14px; }
