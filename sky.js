@@ -997,7 +997,7 @@ function showerInfoNodes(code) {
   return nodes;
 }
 addEventListener("keydown", (e) => {
-  if ($("install-guide").open || $("archive").open || $("measurement").open || e.key !== "Escape" || $("shower-info").hidden) return;
+  if ($("install-guide").open || $("archive").open || $("measurement").open || $("sharing").open || e.key !== "Escape" || $("shower-info").hidden) return;
   const open = document.querySelector('.tag[data-shower][aria-expanded="true"]');
   showShower(null); if (open) open.focus(); e.stopImmediatePropagation();
 }, true);
@@ -1211,7 +1211,7 @@ function frame(ms) {
   const dt = Math.min(0.1, (ms - last) / 1000);      // real seconds since the last frame
   last = ms;
   // Freeze elapsed replay time without changing the user’s play/pause choice.
-  if (["archive", "install-guide", "about", "measurement", "skyspot"].some(id => document.getElementById(id)?.open)) {
+  if (["archive", "install-guide", "about", "measurement", "sharing", "skyspot"].some(id => document.getElementById(id)?.open)) {
     if (redraw && skyVisible) { drawSky(); redraw = false; }
     return;
   }
@@ -1729,7 +1729,7 @@ $("about").onclick = (e) => { if (e.target === $("about")) $("about").close(); }
 $("close").onclick = () => select(null);
 addEventListener("keydown", (e) => {
   if (document.getElementById("skyspot")?.open || e.key !== "Escape" || !selected || !$("menu").hidden || $("about").open || guide.open) return;
-  if (measurement.open) return;
+  if (measurement.open || $("sharing").open) return;
   if (!$("mi-shower-info").hidden) { showMeteorShower(false); $("mi-shower").focus(); }
   else select(null);
   e.stopImmediatePropagation();
@@ -1935,6 +1935,110 @@ measurement.onclick = e => {
   if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) measurement.close();
 };
 measurement.onkeydown = e => e.stopPropagation();
+
+// Share one meteor. The link is built from scratch, so nothing in this page's address goes with it.
+const sharing = $("sharing"), shareLink = $("sharing-link"), shareGo = sharing.querySelector(".go");
+const [shareCity, sharePoint] = sharing.querySelectorAll(".switch button");
+let sharedMeteor, shareRequest = 0;
+function meteorLink(m, id = 0, site) {
+  const url = new URL("https://meteorreplay.com/");
+  url.searchParams.set("night", NIGHT.date);
+  url.searchParams.set("meteor", m.id);
+  if (id) url.hash = world.token(id, site);
+  return url.href;
+}
+const shareData = url => ({ title: $("mi-title").textContent + " · Meteor Replay", url });
+const canShare = url => { try { return !!navigator.canShare?.(shareData(url)); } catch { return false; } };
+// Resolves true unless sharing failed. Closing the share sheet isn't a failure.
+const nativeShare = url => navigator.share(shareData(url)).then(() => true, e => e.name === "AbortError");
+function offerLink(url, note, copyOnly = false) {
+  shareLink.value = url || "";
+  shareLink.hidden = !url;
+  shareGo.disabled = !url;
+  $("sharing-note").textContent = note;
+  $("sharing-result").textContent = "";
+  const native = !copyOnly && url && canShare(url);
+  shareGo.textContent = native ? "Share" : "Copy link";
+  shareGo.onclick = native ? async () => {
+    if (await nativeShare(url)) return;
+    offerLink(url, note, true);
+    $("sharing-result").textContent = "Sharing didn’t work. Copy the link instead.";
+  } : async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      if (shareLink.value !== url) return;
+      shareGo.textContent = "Link copied ✓";
+      $("sharing-result").textContent = "Link copied. Ready to paste.";
+    } catch {
+      shareLink.focus();
+      shareLink.select();
+      $("sharing-result").textContent = "Link selected. Use Copy to save it.";
+    }
+  };
+}
+function openSharing(m, choice) {
+  sharedMeteor = m;
+  $("sharing-about").textContent = `${$("mi-title").textContent} · ${eventTime(m.t)}\n${HERE.name}`;
+  sharing.querySelector(".switch").hidden = !choice;
+  $("share").focus({ preventScroll: true });
+  sharing.showModal();
+  sharing.scrollTop = 0;
+}
+function pressShare(button) {
+  for (const b of [shareCity, sharePoint]) b.setAttribute("aria-pressed", String(b === button));
+}
+// A point picked on the map can be someone's home, so offer a city first and ask before sharing the point.
+async function sharePicked(m) {
+  const request = ++shareRequest;
+  const shows = night => countVisible({ ...night, meteors: night.meteors.filter(row => row[0] === m.id) }) === 1;
+  shareCity.disabled = false;
+  shareCity.textContent = "City";
+  shareCity.onclick = () => { pressShare(shareCity); offerLink("", "Finding a nearby city…"); };
+  shareCity.onclick();
+  openSharing(m, true);
+  let note, city;
+  try {
+    city = await world.cityNear(selectedSite, NIGHT.date, shows);
+    note = city ? "" : "This meteor wasn’t visible from a nearby city.";
+  } catch { note = "We couldn’t look up a nearby city."; }
+  if (request !== shareRequest || !sharing.open) return;
+  if (city) shareCity.textContent = city[0];
+  else shareCity.disabled = true;
+  shareCity.onclick = () => {
+    pressShare(shareCity);
+    offerLink(meteorLink(m, 1, city), `Opens this meteor from ${city[0]}. Your exact point isn’t included.`);
+  };
+  if (sharePoint.getAttribute("aria-pressed") === "true") return;   // chosen while the city was loading
+  if (city) shareCity.onclick();
+  else {
+    pressShare();
+    offerLink("", note + " You can share the exact point instead.");
+  }
+}
+sharePoint.onclick = () => {
+  const [, lat, lon] = selectedSite;
+  pressShare(sharePoint);
+  offerLink(meteorLink(sharedMeteor, -1, selectedSite), "Anyone with this link can see the exact coordinates: " +
+    `${Math.abs(lat)}° ${lat < 0 ? "S" : "N"}, ${Math.abs(lon)}° ${lon < 0 ? "W" : "E"}.`);
+};
+$("share").onclick = async () => {
+  const m = selected;
+  if (!m) return;
+  if (previewCity < 0) return sharePicked(m);
+  const url = meteorLink(m, previewCity, selectedSite);
+  if (canShare(url) && await nativeShare(url)) return;
+  if (selected !== m || sharing.open) return;
+  offerLink(url, "", true);
+  openSharing(m, false);
+};
+sharing.querySelector(".x").onclick = () => sharing.close();
+sharing.onclick = e => {
+  if (e.target !== sharing) return;
+  const r = sharing.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) sharing.close();
+};
+sharing.onclose = () => { shareRequest++; };
+sharing.onkeydown = e => e.stopPropagation();
 
 
 function showMeteorShower(open) {
@@ -2216,7 +2320,7 @@ function setSheet(state) {
 }
 $("grip").onclick = () => setSheet(sheet.dataset.size === "full" ? "peek" : sheet.dataset.size === "peek" ? "half" : "full");
 head.onpointerdown = e => {
-  if (!phone.matches || replay || e.target.closest("#close") || e.button !== 0 || !e.isPrimary) return;
+  if (!phone.matches || replay || e.target.closest("#close, #share") || e.button !== 0 || !e.isPrimary) return;
   drag = { id: e.pointerId, y: e.clientY, height: sheet.offsetHeight };
 };
 head.onpointermove = e => {

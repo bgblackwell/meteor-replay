@@ -700,6 +700,24 @@ body.full #details { right: max(16px, env(safe-area-inset-right)); }
   #mi-stats button:enabled:hover { background: #1b3035; }
   #mi-stats button:enabled:hover .label { color: var(--pink); }
 }
+/* Share a meteor */
+#share { position: relative; z-index: 2; display: grid; place-items: center; flex: none; width: 44px; height: 44px; min-height: 44px; margin: -10px -8px -10px auto; padding: 0; border: 0; background: none; color: var(--pink); }
+#share svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#sharing { position: fixed; width: min(420px, calc(100vw - 24px)); max-height: 94dvh; padding: 16px 22px 20px; border: 1px solid var(--line); border-radius: 17px; background: #101d21; color: var(--ink); font: 15px/1.45 system-ui; box-shadow: 0 20px 80px #0006; }
+#sharing::backdrop { background: #020708bd; }
+#sharing .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#sharing h2 { margin: 0; color: var(--ink); font: normal 30px/1.1 Georgia, serif; letter-spacing: -.025em; }
+#sharing p { margin: 10px 0 0; color: #a9bcbc; white-space: pre-line; }
+#sharing p:empty { margin: 0; }
+#sharing button { min-height: 44px; border: 0; border-radius: 9px; font: 600 14px system-ui; }
+#sharing .x { width: 44px; margin-right: -12px; padding: 0; background: none; color: #a9bcbc; font-size: 25px; font-weight: 400; }
+#sharing .switch { display: flex; gap: 2px; margin-top: 16px; padding: 4px; border-radius: 10px; background: #071013; }
+#sharing .switch[hidden] { display: none; }
+#sharing .switch button { flex: 1; min-width: 0; padding: 0 4px; background: none; color: #a9bcbc; }
+#sharing .switch button[aria-pressed=true] { background: #25383c; color: white; }
+#sharing input { box-sizing: border-box; width: 100%; min-height: 44px; margin: 14px 0 10px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; background: #132329; color: inherit; font: 16px system-ui; text-overflow: ellipsis; }
+#sharing .go { width: 100%; min-height: 48px; background: var(--pink); color: #211213; font-size: 16px; }
+#sharing button:disabled { opacity: .46; cursor: default; }
 #measurement { --mut: #afc0c0; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); font: 15px/1.4 system-ui; }
 #measurement :is(.row,.reading,.scale) { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 #measurement h2 { color: var(--ink); font: normal 24px/1.15 Georgia, serif; margin: 0; }

@@ -123,6 +123,8 @@ Opens when a meteor is picked from the sky, a trail or any of the four lists. On
 - The speed in every list is the Entry speed below, rounded to a whole number.
 - Four values: Brightness (signed magnitude as seen from Albuquerque, for example "+3.3 mag"), Estimated mass (µg, mg, g or kg), Entry speed (km/s), Duration (s).
 - Each of the four values is a button that opens a comparison card with a scale and a plain comparison. Escape, × and a click outside close it and return focus to the value. Missing values can't be opened.
+- Share (the arrow icon beside ×) sends a link that opens this meteor on this night. Where the browser has a share sheet it opens straight away, and closing it does nothing. Elsewhere a box offers Copy link. Sharing never changes the page's address, clock or zoom, and never sends usage data.
+- For a point picked on the map, Share always opens the box first. It offers a nearby city where the same meteor was visible. Exact point is never chosen for you, even if you chose it last time, and it shows the coordinates the link will contain.
 - Overview, Measurements and Origin should be visible immediately, including on the half-height phone sheet. A new selection starts on Overview.
 - "↻ Replay this meteor" (see below).
 - Measurements shows entry angle, altitude start and end, angular distance, path length, average speed, position at peak and magnitude at 100 km.

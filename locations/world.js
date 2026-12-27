@@ -41,7 +41,7 @@ async function unpack(file) {
     bytes = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   return JSON.parse(new TextDecoder().decode(bytes));
 }
-let regions = [], add;
+let regions = [], add, largest;
 async function catalog() {
   const [sample, first] = await Promise.all([
     fetch('locations/sample.json'+V).then(r=>r.json()), unpack('places.gz')
@@ -58,6 +58,7 @@ async function catalog() {
     });
   };
   add(first);
+  largest = cities.length;
   return cities;
 }
 let records, boundaries, others;
@@ -109,6 +110,21 @@ export function point(lat, lon, cities) {
   const ocean = ['Atlantic Ocean','Pacific Ocean'].includes(areaName) ?
     (lat>=0?'North ':'South ')+areaName : areaName;
   return [ocean || 'Selected location',lat,lon,0,country || ''];
+}
+// The city to name instead of an exact point: one of the nearest where shows(night) holds that evening.
+// Larger places come first, so the name of a village doesn't give the point away.
+export async function cityNear([,lat,lon], date, shows) {
+  const cities = await allPlaces().catch(catalogReady);
+  const away = city => Math.hypot((city[1]-lat)*111.2, ((city[2]-lon+540)%360-180)*Math.cos(lat*Math.PI/180)*111.2);
+  const nearest = list => list.map(city => [away(city), city]).filter(([km]) => km < 100)
+    .sort((a,b) => a[0]-b[0]).slice(0,3).map(([,city]) => city);
+  for (const city of new Set([...nearest(cities.slice(0,largest)), ...nearest(cities)])) {
+    try {
+      if (shows(await load(date, city))) return city;
+    } catch (err) {
+      if (!['NO_SUNSET','NOT_BUILT','NOT_SETTLED'].includes(err.code)) throw err;
+    }
+  }
 }
 async function request(date, site) {
   const [name, lat, lon, heightKm, region] = site;
@@ -164,7 +180,7 @@ export async function initial() {
   history.replaceState(history.state,'',url);
   return {id,site};
 }
-function token(id,site) {
+export function token(id,site) {
   return (id < 0 ? 'point=' : 'city=') + site[1]+','+site[2];
 }
 export function watch(date,id,site) {
