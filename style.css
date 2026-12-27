@@ -830,7 +830,6 @@ body:has(#site-menu[open]), body:has(#hall[open]) { overflow: hidden; }
 #site-menu h2 { margin: 9px 13px; outline: 0; color: #edf4f1; font: 700 24px/1.2 Georgia, serif; }
 #site-menu p { margin: 10px 13px; color: #c4d3d4; }
 #site-menu label { min-height: 44px; margin: 0 13px; font-weight: 600; }
-#site-menu #usage-note { font-size: 14px; }
 #usage-options:not([hidden]) + p { display: none; }
 @keyframes dropdown { from { opacity: 0; transform: translateY(-5px) scale(.985); } }
 
