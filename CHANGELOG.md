@@ -2,6 +2,7 @@
 
 One line per published release, newest first. Versions follow RELEASING.md. Before v0.25.0 the numbers were two-part (v0.24 = 0.24.0).
 
+- **0.35.0** (2026-12-27): A new header and menu. Explore opens a Hall of Fame of eleven remarkable replays and the dates of upcoming showers. Nine more replay pages to share
 - **0.34.1** (2026-12-27): Ten replay pages to share, one each for six big shower nights and four fireballs. Brightness, mass, speed and duration stay highlighted while their card is open.
 - **0.34.0** (2026-12-27): Share a meteor: a new button on its details sends a link that opens that exact meteor. For a spot picked on the map, it offers a nearby city first and asks before sharing exact coordinates. The page behind also stays still while a comparison card is open.
 - **0.33.2** (2026-12-26): Usage stats include page views, still without cookies, and testing stays out of them. A clearer page title for search results, and a sitemap for Google
