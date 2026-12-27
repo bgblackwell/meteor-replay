@@ -113,13 +113,10 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
 #mi-when { margin: 5px 0 0; font-size: 14px; color: var(--mut); }
 #mi-when b { color: #ff8b89; font-weight: 600; }
 #mi-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 17px 12px; margin: 21px 0 16px; padding: 17px 0; border-block: 1px solid var(--sep); }
-#mi-stats .tip, #mi-stats .label { display: block; margin: 0 0 3px; padding: 0; min-height: 0; border: 0; background: none;
-  font: 500 13px/20px system-ui, sans-serif; color: var(--mut); text-align: center; cursor: default; }
-#mi-stats .tip { margin-inline: auto; cursor: pointer; }
-#mi-stats .tip[aria-expanded=true], #mi-stats .tip:hover { color: #ff8b89; }
+#mi-stats .label { display: block; margin: 0 0 3px; padding: 0; min-height: 0; border: 0; background: none;
+  font: 500 13px/20px system-ui, sans-serif; color: var(--mut); text-align: center; cursor: inherit; }
 #mi-stats .num { text-align: center; font-size: 29px; font-weight: 600; line-height: 1.2; letter-spacing: -.03em; white-space: nowrap; }
 #mi-stats .num span { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--mut); }
-.explain { grid-column: 1 / -1; margin: 0; padding: 12px; border-radius: 7px; background: #142327; font-size: 14px; color: #edf4f1; }
 #details dl { margin: 0 0 14px; }
 #details dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; }
 #details dt { color: var(--mut); white-space: nowrap; }
@@ -156,9 +153,8 @@ label input { width: 20px; height: 20px; accent-color: var(--pink); flex: none; 
   #details { padding: 18px 15px; font-size: 14px; }
   #mi-title { font-size: 27px; }
   #mi-stats .num { font-size: 24px; }
-  #mi-stats .num span, #mi-stats .tip, #mi-stats .label { font-size: 12px; }
+  #mi-stats .num span, #mi-stats .label { font-size: 12px; }
 }
-@media (pointer: coarse) { #mi-stats .tip { padding-block: 12px; margin-block: -12px -9px; } }
 /* While a meteor replays on a phone, the sheet shrinks so the sky shows. */
 #details.compact > :is(#mi-nav,#mi-stats,#mi-more,#mi-orbit,footer,.shower-box) { display: none; }
 summary { cursor: pointer; min-height: 32px; }
@@ -692,4 +688,57 @@ body.full #details { right: max(16px, env(safe-area-inset-right)); }
   body > #archive #month-grid:not(:has(> :nth-child(43))) { height:205px }
   body > #archive #month-grid:has(> :nth-child(43)) { grid-template-rows:22px repeat(6,31px) }
   body > #archive #month-grid button { min-height:31px }
+}
+
+/* Tappable overview and measurement comparisons */
+#mi-stats button { padding: 3px 0; border: 0; background: transparent; color: var(--ink); }
+#mi-stats .num { display: block; }
+#mi-stats button:disabled .label span { display: none; }
+#mi-stats button:disabled { cursor: default; }
+#mi-stats button:focus-visible .label { color: var(--pink); }
+@media (hover:hover) {
+  #mi-stats button:enabled:hover { background: #1b3035; }
+  #mi-stats button:enabled:hover .label { color: var(--pink); }
+}
+#measurement { --mut: #afc0c0; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); font: 15px/1.4 system-ui; }
+#measurement :is(.row,.reading,.scale) { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+#measurement h2 { color: var(--ink); font: normal 24px/1.15 Georgia, serif; margin: 0; }
+#measurement button { min-height: 44px; padding: 0; border: 0; background: transparent; }
+#measurement button:hover { background: #1b3035; }
+#measurement strong { font: 630 31px/1.2 system-ui; letter-spacing: -1px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#measurement strong span { font: 500 14px system-ui; letter-spacing: 0; color: var(--mut); }
+#measurement .category, #measurement .detail b { color: var(--pink); font-weight: 600; }
+#measurement{position:fixed;padding:9px 20px 16px;width:min(430px,calc(100vw - 24px));background:#101d21;box-shadow:0 20px 80px #0006}
+#measurement::backdrop{background:#020708bd}
+#measurement button{width:44px;color:var(--mut);font-size:26px;margin-right:-10px}
+#measurement .reading{margin:7px 0 22px;align-items:baseline}
+#measurement .category{display:flex;align-items:center;gap:5px;text-align:right;line-height:1.2}
+#measurement .category svg{width:18px;flex:none}
+#measurement .units{margin:-19px 0 22px;color:var(--mut);font-size:14px}
+#measurement .units span+span{border-left:1px solid #536368;margin-left:12px;padding-left:12px}
+#measurement .rail{height:5px;border-radius:5px;background:#40565b;position:relative;margin:0 6px}
+#measurement .rail i{display:block;background:var(--pink);width:var(--x);height:100%;border-radius:5px}
+#measurement .rail > b{position:absolute;left:var(--x);top:50%;transform:translate(-50%,-50%);height:13px;width:13px;border-radius:50%;background:var(--pink);border:2px solid #101d21;box-shadow:0 0 0 1.5px white}
+#measurement .rail:before,#measurement .tick{content:'';position:absolute;left:var(--mark);height:13px;background:white;width:1.5px;top:-4px}
+#measurement .tick{height:8px;top:-2px;background:#b9c6c6;width:1px}
+#measurement .scale{position:relative;font-size:12px;color:var(--mut);margin-top:10px;line-height:1.35}
+#measurement .scale b{display:block;font-weight:600;font-size:14px;color:#eef4f1}
+#measurement .scale small{font-size:11px}
+#measurement .scale div:last-child{text-align:right}
+#measurement .scale div:nth-child(2){position:absolute;left:var(--mark);transform:translateX(-50%);text-align:center;white-space:nowrap}
+#measurement .detail{border-top:1px solid var(--line);padding-top:12px;margin-top:15px;font-size:14px}
+#measurement.mass .reading{margin-bottom:52px}
+#measurement .median{position:absolute;left:var(--mark);transform:translateX(-50%);font-size:12px;white-space:nowrap;bottom:12px}
+#measurement.mass .scale{margin-inline:6px;height:17px}
+#measurement.mass .scale span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+#measurement.mass .scale span:first-child{transform:none;left:-6px}
+#measurement.mass .scale span:last-child{transform:none;right:-6px}
+#measurement.duration .scale{align-items:flex-end;height:36px}
+#measurement .median { text-align:center; line-height:1.25; color:var(--mut); }
+#measurement .median b { display:block; color:var(--ink); }
+@media (max-width: 370px) {
+  #measurement { padding-inline: 13px; }
+  #measurement strong { font-size: 26px; }
+  #measurement :is(.category,.units,.detail) { font-size: 13px; }
+  #measurement.mass .scale { font-size: 11px; }
 }

@@ -161,12 +161,10 @@
         <button type="button" aria-controls="mi-orbit" aria-pressed="false">Origin</button>
       </div>
       <div id="mi-stats">
-        <div><button class="tip" type="button" aria-expanded="false" aria-controls="tip-bright">Brightness <span aria-hidden="true">ⓘ</span></button><div class="num" id="mi-mag"></div></div>
-        <div><button class="tip" type="button" aria-expanded="false" aria-controls="tip-mass">Estimated mass <span aria-hidden="true">ⓘ</span></button><div class="num" id="mi-mass"></div></div>
-        <p class="explain" id="tip-bright" hidden></p>
-        <p class="explain" id="tip-mass" hidden>Estimated from the light the meteor gave off. Its real mass could be quite different.</p>
-        <div><p class="label">Entry speed</p><div class="num" id="mi-speed"></div></div>
-        <div><p class="label">Duration</p><div class="num" id="mi-duration"></div></div>
+        <button type="button" data-measure="mag" aria-haspopup="dialog" aria-controls="measurement"><span class="label">Brightness <span aria-hidden="true">ⓘ</span></span><span class="num" id="mi-mag"></span></button>
+        <button type="button" data-measure="mass" aria-haspopup="dialog" aria-controls="measurement"><span class="label">Estimated mass <span aria-hidden="true">ⓘ</span></span><span class="num" id="mi-mass"></span></button>
+        <button type="button" data-measure="speed" aria-haspopup="dialog" aria-controls="measurement"><span class="label">Entry speed <span aria-hidden="true">ⓘ</span></span><span class="num" id="mi-speed"></span></button>
+        <button type="button" data-measure="duration" aria-haspopup="dialog" aria-controls="measurement"><span class="label">Duration <span aria-hidden="true">ⓘ</span></span><span class="num" id="mi-duration"></span></button>
       </div>
       <section id="mi-more" aria-label="Measurements" hidden>
         <dl id="mi-rows"></dl><dl id="mi-extra"></dl><p class="hint"></p>
@@ -267,6 +265,12 @@
 <script src="insights.js?v=0.32.2"></script>
 <script src="stars.js?v=0.32.2"></script>
 <script id="viewer-source" type="text/plain" data-src="sky.js?v=0.32.2"></script>
+<dialog id="measurement" aria-labelledby="measurement-title" aria-describedby="measurement-reading measurement-context">
+  <div class="row"><h2 id="measurement-title"></h2><button type="button" aria-label="Close comparison">×</button></div>
+  <div id="measurement-reading"><div class="reading"><strong></strong><div class="category"></div></div><div class="units"></div></div>
+  <div class="rail"></div><div class="scale"></div>
+  <div class="detail" id="measurement-context"></div>
+</dialog>
 <script src="night.js?v=0.32.2" onerror="document.getElementById('night-status').textContent = 'Couldn’t load Meteor Replay. Check your connection.'; document.getElementById('reload-night').hidden = false"></script>
 </body>
 </html>

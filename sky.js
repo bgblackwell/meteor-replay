@@ -1622,6 +1622,7 @@ function select(m, source = feedMode) {
       (row && !$("latest").hidden ? row : document.querySelector('#feed [aria-pressed="true"]'));
     target.focus({ preventScroll: true });
   }
+  if (measurement.open) measurement.close();
   selected = m;
   feedRows.forEach(row => row.syncSelection());
   $("details").hidden = !m;
@@ -1723,9 +1724,8 @@ $("about").onclick = (e) => { if (e.target === $("about")) $("about").close(); }
 $("close").onclick = () => select(null);
 addEventListener("keydown", (e) => {
   if (document.getElementById("skyspot")?.open || e.key !== "Escape" || !selected || !$("menu").hidden || $("about").open || guide.open) return;
-  const tip = document.querySelector('#mi-stats .tip[aria-expanded="true"]');
-  if (tip) { showTipText(null); tip.focus(); }
-  else if (!$("mi-shower-info").hidden) { showMeteorShower(false); $("mi-shower").focus(); }
+  if (measurement.open) return;
+  if (!$("mi-shower-info").hidden) { showMeteorShower(false); $("mi-shower").focus(); }
   else select(null);
   e.stopImmediatePropagation();
 }, true);
@@ -1741,7 +1741,10 @@ function massParts(g) {
   const [v, unit] = g < 1e-3 ? [g * 1e6, "µg"] : g < 1 ? [g * 1e3, "mg"] : g < 1000 ? [g, "g"] : [g / 1000, "kg"];
   return [v < 1 ? v.toPrecision(2) : num(v, v < 10 ? 1 : 0), unit];
 }
-function setNum(el, value, unit) {
+function setNum(el, raw, value, unit) {
+  const button = el.parentElement;
+  button.disabled = value == null;
+  button.onclick = button.disabled ? null : () => openMeasurement(button, raw);
   if (value == null) { el.textContent = "—"; return; }
   el.replaceChildren(`${value} `, Object.assign(document.createElement("span"), { textContent: unit }));
 }
@@ -1753,14 +1756,181 @@ function setRows(dl, rows) {
   return dl.children.length;
 }
 
-function showTipText(tip) {
-  for (const t of document.querySelectorAll("#mi-stats .tip")) {
-    const on = t === tip;
-    t.setAttribute("aria-expanded", String(on));
-    $(t.getAttribute("aria-controls")).hidden = !on;
-  }
+// Overview comparisons. Only constants and formatted numbers enter the markup.
+// Snapshot of worldwide GMN records through Dec 19, 2026. Counts indexed by
+// hundredths of a second. Keep ties out of both strict comparisons.
+const durationCounts = [
+  0,0,0,0,0,0,0,0,0,0,0,0,30,54,82,23,196,311,336,268,155257,71143,49012,26682,224868,88237,53323,30780,216754,87331,49136,29650,189775,80507,42140,27185,161738,71618,36008,25049,
+  136952,63058,31215,22651,115266,54773,26784,20577,97760,47892,23255,18714,82991,42749,20117,16981,71361,37850,17426,15174,61651,34113,15732,13769,52558,30762,13728,12722,45520,27685,12608,11412,39622,24774,11101,10304,34548,22576,9823,9208,
+  29866,19992,8791,8441,25929,18333,7903,7608,22640,16397,7064,6928,19559,14684,6386,6425,17276,13724,5731,5669,15110,11912,5107,5196,12991,10867,4597,4781,11636,9657,4129,4198,10147,8707,3672,3835,8998,7961,3426,3462,
+  8024,7148,3237,3136,6887,6458,2842,2989,6254,5843,2647,2673,5520,5331,2297,2533,4916,4791,2114,2199,4322,4459,1968,2074,3844,3985,1865,1817,3497,3535,1692,1781,3129,3187,1526,1611,2888,3002,1429,1522,
+  2632,2738,1372,1412,2322,2476,1245,1233,2109,2275,1115,1112,1894,2109,997,1075,1752,1881,957,981,1541,1690,825,931,1494,1573,784,824,1311,1361,728,764,1255,1258,717,773,1096,1167,652,690,
+  984,1079,612,630,938,1034,574,586,842,934,515,569,791,890,482,511,737,812,456,478,654,787,429,477,620,714,454,417,589,650,392,382,513,586,372,353,470,548,341,355,
+  446,486,287,318,399,462,294,305,380,430,274,279,354,440,285,264,311,398,225,228,336,344,266,243,306,352,221,198,279,299,211,181,272,301,204,179,231,282,191,207,
+  216,287,182,186,237,239,185,154,209,232,168,169,170,239,166,161,184,178,144,149,162,196,157,123,174,178,145,140,149,170,115,120,134,159,116,132,135,141,117,105,
+  111,158,99,105,122,126,96,103,113,137,98,81,110,131,100,77,79,112,91,74,91,96,78,79,100,105,71,71,85,98,71,61,84,98,69,62,75,77,65,73,
+  85,77,65,74,73,74,63,61,71,78,50,42,55,85,70,60,47,65,60,41,65,67,57,44,67,58,46,41,35,52,40,55,51,57,50,41,42,58,47,50,
+  52,42,40,46,45,48,29,48,45,35,44,32,29,45,50,34,33,29,30,34,40,42,34,31,33,38,27,27,36,31,39,25,32,38,27,26,34,32,26,28,
+  25,30,20,21,13,17,27,27,28,15,24,26,26,28,36,17,28,21,22,14,11,29,17,22,26,22,26,23,22,25,18,16,20,23,15,15,18,28,13,16,
+  20,15,10,15,15,25,11,14,20,14,11,18,11,16,16,15,16,19,11,8,9,13,6,19,16,10,12,8,12,18,8,10,17,13,14,11,14,19,7,17,
+  15,10,10,12,9,11,7,9,12,15,10,9,7,12,3,11,7,11,8,11,10,12,7,7,9,12,11,8,9,9,11,4,9,8,7,7,9,10,8,5,
+  7,5,5,4,14,9,8,6,7,5,5,4,8,5,7,5,6,6,6,7,3,8,7,7,10,12,5,8,5,2,2,8,2,6,4,4,5,2,5,5,
+  3,3,7,6,7,5,9,1,4,9,4,7,7,4,7,7,5,8,3,2,4,5,3,5,4,2,3,5,7,6,3,4,5,7,1,1,2,5,3,7,
+  2,9,5,5,7,4,5,2,2,2,1,4,2,3,3,6,4,3,1,5,1,3,2,3,5,3,2,2,3,3,5,1,2,1,2,1,2,3,4,3,
+  0,0,2,1,4,1,0,1,3,3,1,2,4,0,1,1,1,3,4,2,0,5,2,1,4,1,1,2,2,0,1,1,0,2,1,4,2,4,2,0,
+  2,3,3,0,2,0,1,0,1,2,1,1,3,0,0,1,2,0,1,3,0,6,0,3,4,0,2,0,3,0,2,0,0,1,0,4,1,4,0,2,
+  3,2,1,3,0,3,2,0,0,0,1,0,2,1,0,3,2,1,1,1,0,1,2,2,1,0,0,1,0,3,0,0,0,2,2,1,0,0,1,1,
+  4,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,2,0,0,1,1,1,0,1,1,0,1,1,1,2,0,1,0,0,0,0,2,2,2,1,
+  0,3,0,0,1,2,1,1,2,2,2,1,0,3,0,1,0,1,1,0,0,2,1,0,2,1,0,0,1,0,0,0,0,0,0,1,0,1,0,0,
+  1,0,1,1,1,1,1,0,0,0,2,0,1,0,1,1,0,1,0,2,0,0,0,0,0,0,2,0,2,0,2,0,0,2,0,1,0,1,0,0,
+  1,1,2,0,0,0,2,0,0,0,0,0,1,0,2,0,0,0,0,0,0,0,0,0,1,0,0,0,2,0,1,0,0,0,0,1,1,0,1,0,
+  0,0,1,0,2,2,1,0,1,0,0,1,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,
+  0,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,
+  1,0,1,0,1,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,2,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,2,0,
+  0,0,0,1,0,0,0,2,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+  0,0,0,0,0,1,0,0,0,1,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,
+  1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,
+  0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
+];
+const durationTotal = durationCounts.reduce((sum, count) => sum + count, 0);
+
+function durationCard(seconds) {
+  const t = Math.round(seconds * 100);
+  const shorter = durationCounts.slice(0, t).reduce((a, b) => a + b, 0);
+  const longer = durationTotal - shorter - (durationCounts[t] || 0);
+  const share = Math.max(shorter, longer) / durationTotal;
+  const percent = share >= .9995 ? "over 99.9" : Number((100 * share).toFixed(share >= .98 ? 1 : 0));
+  const x = (shorter + (durationCounts[t] || 0) / 2) / durationTotal;
+  return {
+    x, mid: .5,
+    category: x < .1 ? "Very brief" : x < .3 ? "Brief" : x < .7 ? "Typical" : x < .9 ? "Long" : x < .99 ? "Very long" : "Exceptional",
+    scale: "<div>Shorter</div><div><b>0.42 s</b>Median</div><div>Longer</div>",
+    detail: (shorter > longer ? "Lasted longer than " : "Shorter than ") + "<b>" + percent + "%</b> of meteors",
+  };
 }
-for (const t of document.querySelectorAll("#mi-stats .tip")) t.onclick = () => showTipText(t.getAttribute("aria-expanded") === "true" ? null : t);
+
+function brightnessContext(mag) {
+  if (mag < -13.08) return "Brighter than a full moon";
+  if (mag <= -12.38) return "About as bright as a full moon";
+  if (mag <= -11.73) return "Nearly as bright as a full moon";
+  if (mag < -10.48) return "Brighter than a half moon";
+  if (mag <= -9.78) return "About as bright as a half moon";
+  if (mag <= -8) return "Can be seen in daylight";
+  if (mag <= -7) return "Bright enough to light the ground";
+  if (mag <= -6) return "Bright enough to cast faint shadows";
+  if (mag <= -4) return "About " + Math.round(10 ** ((-1.46 - mag) / 2.5)) + "× as bright as Sirius";
+  if (mag < -1.46) return "Brighter than any star at night";
+  if (mag <= 0) return "Brighter than most stars";
+  if (mag < 1.65) return "Brighter than the North Star";
+  if (mag <= 2.3) return "About as bright as the North Star";
+  if (mag <= 3) return "Fainter than the North Star";
+  if (mag <= 4.5) return "Best seen with little light pollution";
+  return mag <= 6.5 ? "Near the naked-eye limit" : "Beyond typical naked-eye visibility";
+}
+
+function brightnessCard(mag) {
+  const category = mag <= -10 ? "Exceptional fireball" : mag <= -7 ? "Brilliant fireball" :
+    mag <= -4 ? "Fireball" : mag <= -2 ? "Very bright" : mag <= 0 ? "Bright" :
+    mag <= 3 ? "Moderate" : mag <= 4.5 ? "Faint" : "Very faint";
+  return {
+    x: (5.5 - mag) / 15.5, mid: 9.5 / 15.5,
+    category: (mag <= -4 ? '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M7 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M5.6 12a1.6 1.6 0 1 0-3.2 0 1.6 1.6 0 1 0 3.2 0M6 8l7-7 1 1-7 7zM8 10l5-4 1 1-5 4zM3 7l4-5 1 1-4 5z"/></svg> ' : "") + category,
+    scale: "<div><b>+5.5</b>Very faint</div><div><b>−4</b>Fireball</div><div><b>−10</b>Exceptional</div>",
+    detail: brightnessContext(mag),
+  };
+}
+
+// Approximate weights in grams, never diameters. Choose by proportional distance.
+const massExamples = [
+  [.0005, "a poppy seed"], [.003, "a sesame seed"], [.006, "2 sesame seeds"],
+  [.012, "4 sesame seeds"], [.02, "a grain of rice"], [.04, "2 grains of rice"],
+  [.062, "a lentil"], [.14, "a coffee bean"], [.28, "2 coffee beans"], [.4, "a chickpea"],
+  [.8, "2 chickpeas"], [1.5, "a blueberry"], [3, "2 blueberries"], [5, "a grape"],
+  [8, "a cherry"], [13, "a walnut"], [17, "a cherry tomato"], [40, "an apricot"],
+  [60, "a plum"], [90, "a tangerine"], [180, "an apple"], [350, "a grapefruit"],
+  [500, "a mango"], [870, "a coconut"], [1500, "a pineapple"], [5000, "a watermelon"],
+];
+
+function massCard(g) {
+  const log = value => (Math.log10(value) + 4) / 8;
+  const distance = pair => Math.abs(Math.log(g / pair[0]));
+  const [weight, object] = massExamples.reduce((a, b) => distance(a) <= distance(b) ? a : b);
+  const ratio = g / weight;
+  const phrase = ratio < .72 ? "Lighter than " : ratio < .85 ? "A little lighter than " :
+    ratio > 1.4 ? "Heavier than " : ratio > 1.15 ? "A little heavier than " : "About as heavy as ";
+  return {
+    x: log(g), mid: log(.0621),
+    category: g < .01 ? "Very light" : g < .04 ? "Light" : g < .15 ? "Typical" :
+      g < 1 ? "Heavy" : g < 10 ? "Very heavy" : g < 100 ? "Exceptional" : g < 1000 ? "Extraordinary" : "Massive",
+    ticks: Array.from({length: 7}, (_, i) => '<span class="tick" style="left:' + (i + 1) * 12.5 + '%"></span>').join("") +
+      '<span class="median"><b>62 mg</b>Median</span>',
+    scale: '<span>0.1 mg</span><span style="left:25%">10 mg</span><span style="left:50%">1 g</span><span style="left:75%">100 g</span><span>10 kg</span>',
+    detail: phrase + "<b>" + object + "</b>",
+  };
+}
+
+function speedCard(speed) {
+  const rounded = value => num(100 * Math.round(value / 100));
+  return {
+    x: (speed - 11) / 61, mid: (42.84 - 11) / 61,
+    category: speed < 20.18 ? "Very slow" : speed < 31.67 ? "Slow" : speed < 60.2 ? "Typical" : speed < 67.37 ? "Fast" : "Very fast",
+    scale: ["Slow", "Median", "Fast"].map((label, i) => "<div><b>" + [11, 43, 72][i] + " <small>km/s</small></b>" + label + "</div>").join(""),
+    units: "<span>" + rounded(speed * 3600) + " km/h</span><span>" + rounded(speed * 3600 / 1.609344) + " mph</span>",
+    detail: "Fast enough to circle Earth in <b>" + Math.round(40075 / speed / 60) + " minutes</b>",
+  };
+}
+
+const measurement = $("measurement");
+const cardBuilders = { mag: brightnessCard, mass: massCard, speed: speedCard, duration: durationCard };
+function openMeasurement(button, value) {
+  const key = button.dataset.measure;
+  const card = cardBuilders[key](value);
+  measurement.className = key;
+  measurement.style.setProperty("--mark", card.mid * 100 + "%");
+  measurement.style.setProperty("--x", Math.min(1, Math.max(0, card.x)) * 100 + "%");
+  $("measurement-title").textContent = button.querySelector(".label").firstChild.textContent.trim();
+  measurement.querySelector("strong").replaceChildren(...$("mi-" + key).cloneNode(true).childNodes);
+  measurement.querySelector(".category").innerHTML = card.category;
+  measurement.querySelector(".units").hidden = !card.units;
+  measurement.querySelector(".units").innerHTML = card.units || "";
+  measurement.querySelector(".rail").innerHTML = "<i></i>" + (card.ticks || "") + "<b></b>";
+  measurement.querySelector(".scale").innerHTML = card.scale;
+  measurement.querySelector(".detail").innerHTML = card.detail;
+  button.focus({ preventScroll: true });
+  measurement.showModal();
+}
+measurement.querySelector("button").onclick = () => measurement.close();
+measurement.onclick = e => {
+  if (e.target !== measurement) return;
+  const r = measurement.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) measurement.close();
+};
+measurement.onkeydown = e => e.stopPropagation();
+
 
 function showMeteorShower(open) {
   $("mi-shower-info").hidden = !open;
@@ -1782,7 +1952,6 @@ function showSection(id) {
     button.setAttribute("aria-pressed", String(panel === id));
     $(panel).hidden = panel !== id;
   }
-  showTipText(null);
   showMeteorShower(false);
   $("mi-shower").hidden = !selected?.shower || id === "mi-orbit";
   $("details").scrollTop = 0;
@@ -1799,13 +1968,11 @@ function showDetails(m) {
   $("mi-title").textContent = m.shower === "" ? "Sporadic meteor" : SHOWERS[m.shower] ? `${SHOWERS[m.shower]} meteor` : "Meteor";
   $("mi-time").textContent = eventTime(m.t);
   $("mi-place").textContent = HERE.name;
-  setNum($("mi-mag"), known(m.best.mag) ? signed(m.best.mag) : null, "mag");
-  const mass = massParts(m.grams);
-  setNum($("mi-mass"), mass?.[0], mass?.[1]);
-  setNum($("mi-speed"), known(m.vInit) ? num(m.vInit, 1) : null, "km/s");
-  setNum($("mi-duration"), known(m.duration) ? num(m.duration, 2) : null, "s");
-  $("tip-bright").textContent = `Peak brightness as seen from ${HERE.name}. Lower numbers mean brighter: under dark skies the faintest stars you can see are about +6, and Sirius is −1.5.`;
-  showTipText(null);
+  setNum($("mi-mag"), m.best.mag, known(m.best.mag) ? signed(m.best.mag) : null, "mag");
+  const mass = m.grams > 0 ? massParts(m.grams) : null;
+  setNum($("mi-mass"), m.grams, mass?.[0], mass?.[1]);
+  setNum($("mi-speed"), m.vInit, known(m.vInit) && m.vInit > 0 ? num(m.vInit, 1) : null, "km/s");
+  setNum($("mi-duration"), m.duration, known(m.duration) && m.duration > 0 ? num(m.duration, 2) : null, "s");
   setRows($("mi-rows"), [
     ["Entry angle", known(m.entry) ? `${num(m.entry)}° below horizontal` : null],
     ["Altitude (start → end)", known(m.h1) && known(m.h2) ? `${num(m.h1)} km → ${num(m.h2)} km` : "—"],
@@ -1818,7 +1985,7 @@ function showDetails(m) {
     ["Position at peak", `${Math.round(m.best.altitude)}° above the ${compass}ern horizon`],
     ["Magnitude at 100 km", known(m.peakMag) ? signed(m.peakMag) : null],
   ]);
-  more.querySelector(".hint").textContent = known(m.peakMag)
+  more.querySelector(".hint").textContent = known(m.peakMag) && known(m.best.mag)
     ? `From ${HERE.name}, this meteor reached magnitude ${signed(m.best.mag)}. The 100 km value lets you compare meteors at the same distance.` : "";
 
   const o = m.orbit, closed = known(o.ecc) && o.ecc < 1 && o.axis > 0, orbit = $("mi-orbit");
