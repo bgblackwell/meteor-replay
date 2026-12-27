@@ -6,7 +6,7 @@
     "city": null,
     "shower": "GEM",
     "title": "Geminids",
-    "story": "More than 4,600 Geminids streaked across this sky in a single night. Watch how their paths fan out from a common point.",
+    "story": "More than 4,500 Geminids streaked across this sky in a single night. Watch how their paths fan out from a common point.",
     "facts": {
       "meteors": 5449,
       "matched": 4606
@@ -23,7 +23,7 @@
     "story": "On this August night, more than a thousand meteors came from debris left by Comet Swift–Tuttle.",
     "facts": {
       "meteors": 1321,
-      "matched": 1005
+      "matched": 1059
     },
     "seed": 153
   },
@@ -37,7 +37,7 @@
     "story": "The Quadrantids have a short, sharp peak. Nearly five times as many meteors were recorded here this night as on the following year’s peak night.",
     "facts": {
       "meteors": 1259,
-      "matched": 774
+      "matched": 785
     },
     "seed": 154
   },
@@ -51,7 +51,7 @@
     "story": "These quick streaks trace the path of Halley’s Comet. More than a thousand meteors were recorded before sunrise.",
     "facts": {
       "meteors": 1080,
-      "matched": 450
+      "matched": 499
     },
     "seed": 155
   },
@@ -62,10 +62,10 @@
     "city": null,
     "shower": "TAH",
     "title": "Tau-Herculids",
-    "story": "Earth passed through debris from a comet that broke apart in 1995. The resulting shower accounted for 565 of the night’s meteors.",
+    "story": "Earth passed through debris from a comet that broke apart in 1995. The resulting shower accounted for 554 of the night’s meteors.",
     "facts": {
       "meteors": 791,
-      "matched": 565
+      "matched": 554
     },
     "seed": 156
   },
@@ -79,7 +79,7 @@
     "story": "More than half the meteors recorded this night were Lyrids. Their source, Comet Thatcher, takes centuries to orbit the Sun.",
     "facts": {
       "meteors": 763,
-      "matched": 447
+      "matched": 493
     },
     "seed": 157
   },
@@ -225,7 +225,7 @@
     "place": "Saalfeld, Germany",
     "hall": true,
     "title": "Busiest night",
-    "story": "The network recorded 7,654 meteors over this spot in one night. More than 6,700 of them were Perseids.",
+    "story": "The network recorded 7,654 meteors over this spot in one night. Most of them were Perseids.",
     "seed": 170
   }
 ]
