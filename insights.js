@@ -102,8 +102,11 @@
       if (event === "night_ready") night = fields.night;
       send(event, fields);
     };
+    // What the visit opened on: a kind of page, never the place or the meteor.
+    const landing = page.$pathname.startsWith("/hall-of-fame/") ? "replay" : address.searchParams.has("meteor") ? "meteor"
+      : page.$pathname === "/another-place" ? "place" : page.$pathname === "/" ? "home" : "night";
     // Request only the project-specific country lookup. Standard GeoIP stays disabled.
-    send("visit_opened", {source, mr_country_only: true});
+    send("visit_opened", {source, landing, mr_country_only: true});
     countVisitor();
     sendCookieless("$pageview", page);
     addEventListener("error", () => { if (!errors++) send("viewer_error"); });

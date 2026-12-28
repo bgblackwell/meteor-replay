@@ -471,7 +471,10 @@ export async function mount(root, current, currentId, currentSite, calendar, cou
           'No meteors recorded here that night';
         watch.onclick = () => {
           if (key === current && id === currentId && a === currentSite[1] && b === currentSite[2]) root.close();
-          else play(key,id,site);
+          else {
+            window.replayMetric?.("place_watched");   // never which place
+            play(key,id,site);
+          }
         };
       }).catch(e => {
         if (signal.aborted) return;

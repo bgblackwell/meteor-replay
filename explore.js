@@ -100,6 +100,10 @@ let picks, peaks, set = "All", utc = false, view;
 
 // Leave for another replay. Before the night has loaded there is nothing to come back to.
 const watch = url => window.openReplay ? window.openReplay(url) : location.assign(url);
+function choose(url, source) {
+  window.replayMetric?.("replay_chosen", { pick: url.split("=")[1], source });
+  watch(url);
+}
 const inSet = () => picks.filter(p => set === "All" || p.category === set);
 const shortDate = night => new Date(night + "T12:00Z")
   .toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -221,6 +225,7 @@ function draw(focus) {
   if (focus) hall.querySelector(focus)?.focus({ preventScroll: true });
 }
 async function show(name, focus = `[data-view=${name}]`) {
+  if (!hall.open || view !== name) window.replayMetric?.("explore_opened", { view: name });
   view = name;
   draw(hall.open && focus);
   if (!hall.open) hall.showModal();
@@ -247,7 +252,7 @@ hall.addEventListener("click", e => {
     return;
   }
   const { view: to, set: chosen, watch: url } = button.dataset;
-  if (url) watch("./" + url);
+  if (url) choose("./" + url, view);
   else if (to) show(to);
   else if (chosen) { set = chosen; draw(`[data-set=${chosen}]`); }
   else if (button.id === "hall-close") hall.close();
@@ -255,7 +260,7 @@ hall.addEventListener("click", e => {
   else if (button.id === "peak-zone") { utc = !utc; const top = hall.scrollTop; draw("#peak-zone"); hall.scrollTop = top; }
   else if (button.id === "surprise") {
     const others = inSet().filter(p => p.slug !== window.hallPick?.slug);
-    watch("./?replay=" + others[Math.floor(Math.random() * others.length)].slug);
+    choose("./?replay=" + others[Math.floor(Math.random() * others.length)].slug, "surprise");
   }
 });
 }

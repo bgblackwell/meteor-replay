@@ -46,7 +46,7 @@ function enableLocations(key, calendar) {
       dialog.showModal();
     } finally { loading = false; }
   }
-  trigger.onclick = () => show();
+  trigger.onclick = () => { window.replayMetric?.("map_opened"); show(); };
   // The existing calendar indexes and featured picks are Albuquerque-only.
   if (previewCity) {
     const date = document.getElementById("choose-night");

@@ -2024,6 +2024,7 @@ const cardBuilders = { mag: brightnessCard, mass: massCard, speed: speedCard, du
 function openMeasurement(button, value) {
   const key = button.dataset.measure;
   const card = cardBuilders[key](value);
+  window.replayMetric?.("comparison_opened", { measure: key });
   measurement.className = key;
   measurement.style.setProperty("--mark", card.mid * 100 + "%");
   measurement.style.setProperty("--x", Math.min(1, Math.max(0, card.x)) * 100 + "%");
@@ -2155,6 +2156,7 @@ sharePoint.onclick = () => {
 $("share").onclick = async () => {
   const m = selected;
   if (!m) return;
+  window.replayMetric?.("share_opened");             // never the link or the place
   // The Hall of Fame's own link plays the whole sequence. Its places are already public.
   const featured = hallTracks.includes(m);
   if (previewCity < 0 && !featured) return sharePicked(m);
@@ -2426,10 +2428,10 @@ function restPlayer(journey) {
   if (journey !== shown && !reduceMotion.matches) view.animate([{ opacity: +shown }, { opacity: +journey }], { duration: 260 });
   redraw = true;
 }
-function runPlayer() {
+function runPlayer(automatic = false) {
   if (!player || $("run").disabled) return;
   if (player.elapsed >= playerLength()) player.elapsed = 0;     // scrubbed to the end
-  if (!player.elapsed) window.replayMetric?.("meteor_replay_requested", { meteor: selected.id });
+  if (!player.elapsed && !automatic) window.replayMetric?.(player.journey ? "orbit_played" : "meteor_replay_requested", { meteor: selected.id });
   player.running = true;
   redraw = true;
 }
@@ -2558,7 +2560,7 @@ function playFeatured(id) {
   const target = meteors.find(m => m.id === id);
   if (!target) return showNotice();
   select(target, "example_or_link");
-  runPlayer();
+  runPlayer(true);
 }
 const requestedMeteor = new URLSearchParams(location.search).get("meteor");
 if (history.state?.source?.date === NIGHT.date) {
