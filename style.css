@@ -926,6 +926,11 @@ html { overflow-anchor: none; }
     top: calc(var(--bar) + var(--sky-gap)); aspect-ratio: 1;
     max-height: calc(100svh - var(--bar) - 2 * var(--sky-gap) - 60px);
   }
+  /* The night's controls, in the same place as the player's bar. sky.js moves them here. */
+  #dome:not(.full) { margin-bottom: 60px; }
+  #dome #controls { position: absolute; left: 0; right: 0; top: calc(100% + 10px); gap: 14px; height: 48px; }
+  #dome #controls :is(#play, #skip-meteor) { width: 44px; height: 44px; }
+  #dome.full #controls { display: none; }
   /* Keep the slider outside the horizon when the view becomes square. */
   #dome:not(.full) #zoom { width: min(170px, 50% - 120px); }
 }

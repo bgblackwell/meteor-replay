@@ -1556,6 +1556,9 @@ function syncToolbar() {
     if (portrait || shortScreen.matches) $("menu").prepend($("zoom"));
     else $("sky-controls").append($("zoom"));
   }
+  // On a computer the night's controls sit under the sky, where the player has its own.
+  if (roomy.matches) dome.append($("controls"));
+  else $("timeline").after($("controls"));
   $("fullscreen").title = fullscreenOn() ? "Exit full screen" : "Full screen";
   $("fullscreen").setAttribute("aria-label", $("fullscreen").title);
   revealControls();
@@ -1737,6 +1740,7 @@ function drawSelected(m) {
 }
 
 const phone = matchMedia("(max-width: 820px) and (orientation: portrait), (max-width: 560px)");
+const roomy = matchMedia("(min-width: 821px) and (min-height: 501px)");
 function select(m, source = feedMode) {
   if (m === selected) return;
   if (m) window.replayMetric?.("meteor_selected", {source, meteor: m.id});
@@ -2535,6 +2539,7 @@ $("journey").onkeydown = e => {
 
 shortScreen.addEventListener("change", syncToolbar);
 phone.addEventListener("change", syncToolbar);
+roomy.addEventListener("change", syncToolbar);
 syncToolbar();
 if (matchMedia("(pointer: coarse)").matches) $("sky-hint").textContent = "Tap a streak to explore it.";
 let skyVisible = true;

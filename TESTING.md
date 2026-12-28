@@ -105,7 +105,7 @@ Data sources:
 - The bar chart has one bar per 10 minutes, with a proportional final bar when sunrise falls partway through a bin. Bars already played are coral.
 - Hovering the chart shows a time label that snaps to the minute. Clicking or dragging jumps there.
 - With the chart focused: Left/Right or Down/Up move 1 minute; with Shift, 10 minutes; Page Up/Page Down move 1 hour; Home goes to sunset and End goes to sunrise.
-- Round Play/Pause and Skip to next meteor buttons. Speeds: 1×, 10×, 60× (the default) and 300×, one tap each. Playback stops at sunrise. Pressing Play there starts again from sunset.
+- Round Play/Pause and Skip to next meteor buttons. On a computer they sit under the sky with the speeds, and Play is where the meteor player's Play is. On phones and short windows they stay under the bar chart. Speeds: 1×, 10×, 60× (the default) and 300×, one tap each. Playback stops at sunrise. Pressing Play there starts again from sunset.
 - The page starts at 10:00 PM, playing at 60x. It starts paused if the device asks for reduced motion.
 
 ### Choose a night (calendar)
