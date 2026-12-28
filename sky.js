@@ -1200,6 +1200,7 @@ function showText() {
   track.setAttribute("aria-valuenow", Math.round(now));
   track.setAttribute("aria-valuetext", displayTime);
   $("playhead").style.left = `${100 * (now - DUSK) / (DAWN - DUSK)}%`;
+  track.style.setProperty("--progress", $("playhead").style.left);
   const done = Math.ceil((now - DUSK) / 600);
   if (done !== priorBin) {
     [...$("bars").children].forEach((b, i) => b.classList.toggle("past", i < done));
@@ -1209,14 +1210,16 @@ function showText() {
 }
 
 // Rank once, by local peak magnitude. Never reorder the chronological data.
+const desktopPlayer = matchMedia("(min-width: 961px) and (min-height: 501px) and (pointer: fine)");
+const desktopRows = 9;
 const highlights = meteors.filter(m => Number.isFinite(m.best.mag))
-  .sort((a,b) => a.best.mag - b.best.mag || a.t - b.t).slice(0, 5);
+  .sort((a,b) => a.best.mag - b.best.mag || a.t - b.t).slice(0, desktopRows);
 const longest = meteors.filter(m => Number.isFinite(m.duration) && m.duration > 0)
-  .sort((a,b) => b.duration - a.duration || a.t - b.t).slice(0, 5);
+  .sort((a,b) => b.duration - a.duration || a.t - b.t).slice(0, desktopRows);
 const rankings = {
   bright: highlights,
   long: longest,
-  arc: meteors.filter(m => Number.isFinite(m.arc)).sort((a,b) => b.arc - a.arc || a.t - b.t).slice(0, 5)
+  arc: meteors.filter(m => Number.isFinite(m.arc)).sort((a,b) => b.arc - a.arc || a.t - b.t).slice(0, desktopRows)
 };
 let feedMode = "recent", renderedFeed = null;
 let scrolling = false, scrollTimer, rowTouch;
@@ -1254,11 +1257,11 @@ $("bright-mode").onclick = () => showFeed("bright");
 $("arc-mode").onclick = () => showFeed("arc");
 $("long-mode").onclick = () => showFeed("long");
 $("fold").onclick = () => foldFeed(!$("latest").hidden);
-// Reuse five physical rows. Never detach the element under a finger or keyboard focus.
+// Reuse physical rows. Never detach the element under a finger or keyboard focus.
 const emptyRow = document.createElement("li");
 emptyRow.textContent = "None yet tonight.";
 $("recent").append(emptyRow);
-const feedRows = Array.from({ length: 5 }, () => {
+const feedRows = Array.from({ length: desktopRows }, () => {
   const li = document.createElement("li"), b = document.createElement("button");
   b.type = "button";
   const cells = Array.from({ length: 6 }, () => {
@@ -1316,7 +1319,8 @@ function showRecent(force = false) {
   renderedFeed = key;
   emptyRow.hidden = ranked ? ranked.length > 0 : next > 0;
   if (!emptyRow.hidden) emptyRow.textContent = !meteors.length ? "No recorded meteors met the visibility criteria" : ranked ? "No measurements available." : "None yet tonight.";
-  feedRows.forEach((row, i) => row.render(ranked ? ranked[i] : meteors[next - 1 - i]));
+  const limit = desktopPlayer.matches ? desktopRows : 5;
+  feedRows.forEach((row, i) => row.render(i >= limit ? null : ranked ? ranked[i] : meteors[next - 1 - i]));
 }
 const showerName = (m) => Object.hasOwn(SHOWERS, m.shower) ? SHOWERS[m.shower] : m.shower + " shower";
 const showerPlural = code => Object.hasOwn(NIGHT.showers, code) ? NIGHT.showers[code] : `${code} shower`;
@@ -1544,7 +1548,68 @@ const browserFull = () => document.fullscreenElement || document.webkitFullscree
 // keyboard navigation stay in sync as the device rotates or exits full screen.
 const smallScreen = matchMedia("(max-width: 960px), (pointer: coarse)");
 const shortScreen = matchMedia("(min-width: 561px) and (max-height: 500px), (min-width: 561px) and (max-width: 820px) and (orientation: landscape)");
+const deck = document.createElement("div");
+deck.id = "deck";
+function syncPlayerLayout() {
+  const desktop = desktopPlayer.matches;
+  if (desktop === deck.isConnected) return;
+  hideTip();
+  document.body.classList.toggle("unified", desktop);
+  if (desktop) {
+    $("feed").before($("so-far"));
+    deck.append($("timeline"), $("controls"));
+    dome.append($("now"), deck);
+  } else {
+    $("now").append($("so-far"));
+    $("feed").before($("now"), $("timeline"), $("controls"));
+    deck.remove();
+  }
+  // Resizing in full screen can move controls out of the inert side panel.
+  for (const id of ["now", "so-far", "timeline", "controls"])
+    $(id).inert = fullscreenOn() && $(id).parentElement === $("panel");
+  renderedFeed = null;
+  showRecent(true);
+}
+// The bottom rail has its own timer. Moving across the sky should only
+// wake the upper tools, without restarting the rail's entry countdown.
+let deckTimer, nearDeck = false;
+function showDeck() {
+  clearTimeout(deckTimer);
+  dome.classList.remove("deck-hidden");
+}
+function hideDeckAfter(delay) {
+  clearTimeout(deckTimer);
+  deckTimer = setTimeout(() => {
+    if (nearDeck || scrub || (keyboardActivity && deck.contains(document.activeElement))) return;
+    dome.classList.add("deck-hidden");
+  }, delay);
+}
+function followDeckPointer(event) {
+  if (!fullscreenOn() || !deck.isConnected) return;
+  // A captured scrub ends on the rail even when the pointer is over the sky.
+  const released = event.type === "pointerup" || event.type === "pointercancel";
+  const near = event.clientY >= innerHeight - 90 || (!released && (deck.contains(event.target) || !!scrub));
+  if (near === nearDeck) return;
+  nearDeck = near;
+  if (near) showDeck();
+  else hideDeckAfter(2200);
+}
+for (const type of ["pointermove", "pointerdown", "pointerup", "pointercancel"])
+  document.addEventListener(type, followDeckPointer, { passive: true });
+document.documentElement.addEventListener("pointerleave", () => {
+  if (!nearDeck) return;
+  nearDeck = false;
+  hideDeckAfter(2200);
+});
+deck.addEventListener("focusin", () => { if (fullscreenOn() && keyboardActivity) showDeck(); });
+deck.addEventListener("focusout", () => {
+  if (fullscreenOn() && !nearDeck) hideDeckAfter(2200);
+});
 function syncToolbar() {
+  syncPlayerLayout();
+  nearDeck = false;
+  showDeck();
+  if (fullscreenOn() && deck.isConnected) hideDeckAfter(4000);
   const compact = fullscreenOn() && smallScreen.matches;
   const portrait = phone.matches && !fullscreenOn();
   dome.classList.toggle("compact-bar", compact);
@@ -1569,8 +1634,8 @@ function revealControls() {
   idleTimer = setTimeout(() => {
     if (dome.classList.contains("compact-bar")) {
       if ($("tools").querySelector(":focus-visible")) return;
-    } else if (keyboardActivity && dome.querySelector("#tools :focus, #fs-bar :focus, #zoom :focus")) return;
-    if (dome.querySelector("#tools :active, #fs-bar :active, #zoom :active")) return;
+    } else if (keyboardActivity && dome.querySelector("#tools :focus, #fs-bar :focus, #zoom :focus, #deck :focus")) return;
+    if (dome.querySelector("#tools :active, #fs-bar :active, #zoom :active, #deck :active, #deck:hover")) return;
     if (fullscreenOn() && $("menu").hidden) {
       if (!dome.classList.contains("compact-bar")) {
         const clock = $("fs-clock");
@@ -1596,6 +1661,7 @@ document.addEventListener("keydown", e => {
   else desktopActivity();
 });
 smallScreen.addEventListener("change", () => { if (fullscreenOn()) syncToolbar(); });
+desktopPlayer.addEventListener("change", syncToolbar);
 $("fs-rate").onchange = (e) => { setSpeed(Number(e.target.value)); window.replayMetric?.("speed_chosen", {speed}); };
 // iPadOS can present a desktop user agent. Installation still requires the Share menu.
 const appleMobile = /iPhone|iPod|iPad/.test(navigator.userAgent) ||
@@ -1616,6 +1682,7 @@ guide.onclose = () => install.focus({ preventScroll: true });
 function setFull(on) {
   if (on !== fullscreenOn()) window.replayMetric?.("fullscreen_changed", {enabled: on});
   openMenu(false);
+  hideTip();
   dome.classList.toggle("full", on);
   document.body.classList.toggle("full", on);
   // The inspector floats over the sky. Everything else in the panel is covered.

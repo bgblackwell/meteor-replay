@@ -1050,3 +1050,106 @@ body.inspecting #panel { align-self: start; gap: 10px; }
   #run-bar { top: auto; bottom: 0; height: 52px; gap: 7px; padding: 0 10px; border-radius: 0 0 15px 15px; background: linear-gradient(transparent, #060c14ed); }
   #orbit-key { right: 11px; bottom: 50px; }
 }
+
+/* Desktop night player. JS moves the existing controls between the panel and
+   the sky, so the play state, slider and active speed survive layout changes. */
+body.unified #panel { gap: 18px; }
+body.unified:not(.inspecting) #panel > #so-far {
+  display: flex; align-items: baseline; justify-content: space-between;
+  border-top: 1px solid var(--line); padding-top: 16px;
+}
+#panel > #so-far .label { font-size: 15px; font-weight: 500; color: var(--soft); }
+#panel > #so-far #count-now { font-size: 21px; letter-spacing: -.025em; }
+#panel > #so-far #count-total { font-size: 15px; }
+body.unified #feed { margin-top: -5px; }
+/* Leave two-line rows at their existing height in narrow side panels. */
+@container (min-width: 456px) {
+  body.unified #recent {
+    --row-height: clamp(36px, 5.1svh, 52px);
+    grid-auto-rows: var(--row-height); gap: clamp(4px, .65svh, 6px);
+  }
+  body.unified #recent button { height: var(--row-height); }
+}
+
+body.unified:not(.inspecting) #dome:not(.full) {
+  --dock: clamp(129px, 16svh, 164px);
+  max-height: calc(100svh - var(--bar) - 2 * var(--sky-gap) - var(--dock));
+  margin-bottom: var(--dock);
+}
+body.unified #sky-hint, body.unified #dome.full #fs-bar { display: none; }
+body.unified #dome:not(.full) #sky-controls #zoom {
+  top: 12px; left: 12px; bottom: auto; right: auto; width: min(148px, 50% - 110px);
+}
+#dome #now {
+  position: absolute; bottom: 12px; left: 16px; pointer-events: none;
+  border: 0; padding: 0; text-shadow: 0 1px 5px #050b10, 0 0 10px #050b10;
+}
+#dome #clock { font-size: clamp(25px, 2.3vw, 36px); }
+#dome #now .label { margin: 0 0 2px; color: #bac9cb; }
+#dome #tz:not(:empty)::before { content: " "; }
+#deck {
+  position: absolute; top: 100%; width: 100%; left: 0; height: var(--dock);
+  display: flex; flex-direction: column; justify-content: flex-end;
+  gap: clamp(7px, 1.3vh, 16px); padding-top: 12px; z-index: 2;
+}
+#deck #timeline { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+#deck #track { flex: 1; padding-bottom: 5px; }
+#deck #bars { position: absolute; inset: 0 0 5px; height: auto; }
+#deck #hours { height: 17px; font-size: 13px; }
+#deck #controls { gap: 14px; }
+#deck #tip { z-index: 3; }
+body.unified #dome #tools { z-index: 5; }
+
+/* Full screen keeps a slim seek target. Reveal activity above the rail
+   without moving it under the pointer or changing the sky's framing. */
+#dome.full #now { bottom: auto; top: 16px; left: 20px; }
+#dome.full #now .label, #dome.full #deck #hours { display: none; }
+#dome.full #clock { font-size: 24px; }
+body.unified #dome.full #sky-controls #zoom { right: 136px; top: 20px; bottom: auto; }
+#dome.full #deck {
+  display: grid; grid-template-columns: 95px minmax(0, 1fr) 236px; align-items: center;
+  top: auto; bottom: 14px; left: 20px; right: 20px; width: auto; height: 46px; padding: 0; gap: 18px;
+}
+#dome.full.deck-hidden #deck { opacity: 0; pointer-events: none; }
+#dome.full.resting #clock { color: var(--soft); }
+.full #deck #controls { display: contents; }
+.full #deck .transport { grid-area: 1 / 1; }
+.full #deck #timeline { grid-area: 1 / 2; height: 40px; }
+.full #deck #speeds { grid-area: 1 / 3; background: transparent; padding: 0; gap: 1px; }
+.full #deck #speeds button { color: #c3d0d1; text-shadow: 0 1px 4px #03090c; min-height: 36px; }
+.full #deck #speeds button[aria-pressed=true] {
+  color: #ff9896; background: #ff89881c; box-shadow: inset 0 -2px var(--pink);
+}
+.full #deck #speeds button:hover { background: #263438; }
+.full #deck .transport button:hover { filter: brightness(1.13); }
+.full #deck #track { padding: 0; border: 0; outline-offset: 1px; isolation: isolate; }
+.full #deck #track::before {
+  content: ""; position: absolute; inset: 50% 0 auto; height: 3px;
+  border-radius: 5px; transform: translateY(-50%);
+  background: linear-gradient(90deg, rgba(255,137,136,.91) var(--progress), rgba(117,150,158,.65) var(--progress));
+}
+.full #deck #playhead {
+  width: 9px; height: 9px; top: 50%; bottom: auto; transform: translateY(-50%);
+  margin-left: -4.5px; border-radius: 50%; background: var(--pink); z-index: 3;
+}
+.full #deck #bars {
+  inset: auto 0 50%; height: 58px; padding: 2px 0 7px; opacity: 0;
+  transform: scaleY(.2); transform-origin: bottom; pointer-events: none;
+}
+.full #deck #track::after {
+  content: ""; position: absolute; bottom: 50%; left: -16px; right: -16px; height: 72px;
+  background: linear-gradient(transparent, rgba(8,16,21,.29) 40%, rgba(8,16,21,.54) 86%);
+  border-radius: 16px 16px 0 0; z-index: -1; opacity: 0; pointer-events: none;
+}
+.full #deck #track:is(:hover, :focus-visible, :active) #bars { opacity: .87; transform: none; pointer-events: auto; }
+.full #deck #track:is(:hover, :focus-visible, :active)::after { opacity: 1; }
+.full #deck #tip { bottom: calc(50% + 61px); background: #eff5f2f2; color: #0b1417; padding: 5px 8px 3px; border-radius: 6px; }
+.full #deck #hoverline { top: auto; bottom: 50%; height: 58px; background: var(--ink); }
+@media (prefers-reduced-motion: no-preference) {
+  .full #deck { transition: transform .23s cubic-bezier(.18,.8,.24,1), opacity .16s; }
+  #dome.full.deck-hidden #deck {
+    transform: translateY(64px);
+    transition: transform .52s cubic-bezier(.45,0,.65,1), opacity .13s .39s;
+  }
+  .full #deck #bars, .full #deck #track::after { transition: opacity .14s, transform .16s ease-out; }
+}
