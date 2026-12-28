@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Meteor Replay">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
 <link rel="manifest" href="app.webmanifest">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.36.3">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=0.36.4">
 <title>Meteor Replay: watch real meteor showers from any night</title>
 <link rel="canonical" href="https://meteorreplay.com/">
 <meta name="description" content="Pick a night and replay real meteors captured by cameras. Speed up the sky or select a streak to see how fast it traveled and how brightly it shone.">
@@ -30,10 +30,10 @@
 <meta name="twitter:image:alt" content="Meteor Replay. The night sky has a rewind button. A blue meteor streaks behind the words.">
 <meta name="claude:search" content="An interactive replay of real recorded meteors from sunset to sunrise. White streaks cross a round all-sky dome map while a clock runs. Play, pause, change speed, scrub a timeline of meteor counts, or leave trails on like a long exposure photo. A meteor shower visualizer.">
 <!-- ?v= makes browsers fetch fresh files for each release; change it whenever you publish -->
-<link rel="stylesheet" href="style.css?v=0.36.3">
+<link rel="stylesheet" href="style.css?v=0.36.4">
 <!-- Request the opening night's files together, instead of one after another. night.js picks
      these up in read(). A plain fetch, because Safari downloads fetch preloads a second time. -->
-<link rel="preload" as="script" href="sky.js?v=0.36.3">
+<link rel="preload" as="script" href="sky.js?v=0.36.4">
 <script>
 (() => {
   const params = new URLSearchParams(location.search), nights = params.getAll("night");
@@ -47,7 +47,7 @@
   if (!place) names.push(night);
   window.earlyFiles = {};
   for (const name of names) {
-    const file = window.earlyFiles[name] = fetch("nights/" + name + ".json?v=0.36.3");
+    const file = window.earlyFiles[name] = fetch("nights/" + name + ".json?v=0.36.4");
     file.catch(() => {});  // night.js reports a failure when it uses the file
   }
 })();
@@ -220,7 +220,7 @@
     <button type="button" data-open="how">How it works</button>
     <button type="button" id="about-open">About Meteor Replay</button>
     <hr>
-    <a href="https://docs.google.com/forms/d/e/1FAIpQLScJy4w6mAa0l6PaVImCqaoQ-bMkpGq8jLT2J0ejBcV2-kYS5g/viewform?usp=pp_url&amp;entry.1559686126=v0.36.3" target="_blank" rel="noopener noreferrer" aria-label="Send feedback (Google Form, opens in a new tab)">Send feedback <span aria-hidden="true">↗</span></a>
+    <a href="https://docs.google.com/forms/d/e/1FAIpQLScJy4w6mAa0l6PaVImCqaoQ-bMkpGq8jLT2J0ejBcV2-kYS5g/viewform?usp=pp_url&amp;entry.1559686126=v0.36.4" target="_blank" rel="noopener noreferrer" aria-label="Send feedback (Google Form, opens in a new tab)">Send feedback <span aria-hidden="true">↗</span></a>
     <button type="button" data-open="privacy">Privacy settings</button>
   </div>
   <div data-page="how" hidden>
@@ -306,11 +306,11 @@
     <p>Places from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0). Time zones © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL), via timezone-boundary-builder. Map outlines from Natural Earth and the US Census Bureau.</p>
   </details>
 </dialog>
-<script src="explore.js?v=0.36.3"></script>
-<script src="insights.js?v=0.36.3"></script>
-<script src="stars.js?v=0.36.3"></script>
-<script src="space.js?v=0.36.3"></script>
-<script id="viewer-source" type="text/plain" data-src="sky.js?v=0.36.3"></script>
+<script src="explore.js?v=0.36.4"></script>
+<script src="insights.js?v=0.36.4"></script>
+<script src="stars.js?v=0.36.4"></script>
+<script src="space.js?v=0.36.4"></script>
+<script id="viewer-source" type="text/plain" data-src="sky.js?v=0.36.4"></script>
 <dialog id="sharing" aria-labelledby="sharing-title" aria-describedby="sharing-about sharing-note">
   <div class="row"><h2 id="sharing-title">Share meteor</h2><button type="button" class="x" aria-label="Close sharing">×</button></div>
   <p id="sharing-about"></p>
@@ -326,6 +326,6 @@
   <div class="rail"></div><div class="scale"></div>
   <div class="detail" id="measurement-context"></div>
 </dialog>
-<script src="night.js?v=0.36.3" onerror="document.getElementById('night-status').textContent = 'Couldn’t load Meteor Replay. Check your connection.'; document.getElementById('reload-night').hidden = false"></script>
+<script src="night.js?v=0.36.4" onerror="document.getElementById('night-status').textContent = 'Couldn’t load Meteor Replay. Check your connection.'; document.getElementById('reload-night').hidden = false"></script>
 </body>
 </html>

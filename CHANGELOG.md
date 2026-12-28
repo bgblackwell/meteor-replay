@@ -2,6 +2,7 @@
 
 One line per published release, newest first. Versions follow RELEASING.md. Before v0.25.0 the numbers were two-part (v0.24 = 0.24.0).
 
+- **0.36.4** (2026-12-28): Anonymous usage stats now cover Explore, the map, orbits, comparisons and Share, never the place or the link
 - **0.36.3** (2026-12-28): Hall of Fame replays open with the grid off. Display can turn it back on
 - **0.36.2** (2026-12-28): Origin is now a meteor's second tab and opens on its orbit, ready to play. Switching tabs never interrupts what is playing
 - **0.36.1** (2026-12-27): A larger sky on computers, and it stays the same size when you open a meteor or its orbit
