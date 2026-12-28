@@ -178,7 +178,7 @@ Checkboxes:
 - Moon: off. Its place, phase and tilt are the real ones for the place and time. The disk is larger than life. It has to stay below the horizon when it hasn't risen.
 - Shower radiants: off. A ring where the meteors of each shower in the heading appear to come from, if at least three were recorded. Tap a ring for the shower's name; tap elsewhere or press Escape to put it away. A streak right under a ring can't be picked.
 - Constellations: off.
-- Grid: on.
+- Grid: on, but off when a Hall of Fame replay opens. Back to my night brings back the setting that night had.
 - Long exposure: off. Keeps the last 30 minutes of streaks drawn.
 - Horizon glow: off.
 

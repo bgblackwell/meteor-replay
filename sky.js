@@ -2564,6 +2564,7 @@ const requestedMeteor = new URLSearchParams(location.search).get("meteor");
 if (history.state?.source?.date === NIGHT.date) {
   restoreSource(history.state.source);
 } else if (hallPick) {
+  $("grid").checked = false;                         // a clear view; Display can turn it back on
   if (hallPick.start) {
     jump(hallPick.start);
     setSpeed(60);
