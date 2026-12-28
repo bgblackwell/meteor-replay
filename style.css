@@ -758,9 +758,6 @@ body.full #brand { visibility: hidden; }
 #panel > header #night { margin-top: 0; }
 #my-night { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: -8px 0 0; padding: 0; border: 0; color: #ff928d; font-size: 15px; }
 main { min-height: calc(100vh - var(--bar)); min-height: calc(100dvh - var(--bar)); }
-@media (min-width: 821px) and (min-height: 501px) {
-  #dome:not(.full) { top: calc(var(--bar) + 20px); max-width: calc(100vh - var(--bar) - 40px); }
-}
 #dome:not(.full) { scroll-margin-top: calc(var(--bar) + var(--inset)); }
 @media (max-width: 820px) {
   :root { --bar: 52px; }
@@ -916,8 +913,26 @@ html { overflow-anchor: none; }
 #dome:not(.full) #sky-hint { left: 16px; top: 16px; }
 #dome:not(.full) #sky-controls #zoom { position: absolute; right: 12px; bottom: 12px; }
 @media (min-width: 821px) and (min-height: 501px) {
-  main { grid-template-columns: minmax(0, 1.5fr) minmax(345px, 1fr); align-content: start; }
-  #dome:not(.full) { aspect-ratio: 1.39; max-height: calc(100svh - var(--bar) - 100px); }
+  :root { --desktop-width: 1820px; --sky-gap: 14px; }
+  #brand { padding-inline: max(28px, calc((100% - var(--desktop-width)) / 2 + 28px)); }
+  main {
+    max-width: var(--desktop-width); padding-block: var(--sky-gap); gap: 26px;
+    grid-template-columns: minmax(0, 1fr) clamp(min(42vw, 390px), 36vw, 620px);
+    align-content: start;
+  }
+  /* Keep the whole horizon visible. Reserve the player controls even before selection
+     so the camera, meteor and orbit all have the same frame. */
+  #dome:not(.full) {
+    top: calc(var(--bar) + var(--sky-gap)); aspect-ratio: 1;
+    max-height: calc(100svh - var(--bar) - 2 * var(--sky-gap) - 60px);
+  }
+  /* Keep the slider outside the horizon when the view becomes square. */
+  #dome:not(.full) #zoom { width: min(170px, 50% - 120px); }
+}
+@media (min-width: 821px) and (max-width: 1020px) and (min-height: 501px) {
+  #dome:not(.full) #zoom span {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
 }
 @media (max-width: 960px), (pointer: coarse), (max-height: 500px) {
   #dome:not(.full) #tools { top: 5px; left: 5px; right: 5px; }

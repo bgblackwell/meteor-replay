@@ -126,6 +126,7 @@ Data sources:
 - Streaks cross at their real speed whatever the clock speed. Bright streaks linger longer after burning out than faint ones: about 0.6 s at magnitude +3, about 3 s at −3, about 4.4 s at −4.4.
 - Click a streak to pick it. A click within 12 px of a streak counts, or 20 px for one still moving or just faded. A streak stays clickable for 1.5 s after it fades.
 - Picking a meteor opens it in the player (below). Clicking empty sky does nothing.
+- On a computer the sky is as large a square as the window allows, up to a page 1,820 px wide, with room kept below it for the player's bar. It must not change size between the night, a meteor and its orbit, and the Zoom slider must stay clear of the horizon.
 - The sky is a card. A moving streak is one smooth shape that thins and dims away from its head, with no steps or blocks along it.
 - "Click a streak to explore it." appears in the sky’s top-left corner where space permits. Touch devices say “Tap a streak to explore it.”
 
