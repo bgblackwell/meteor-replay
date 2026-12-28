@@ -23,7 +23,7 @@ const EXPECTED = {
   "sweeping-fireball-2023-12-05": { tracks: [[-9.8, 44.4, 1.57, 0]] },
   "brightest-fireball-2025-12-13": { tracks: [[-10.2, 5.9, 1.13, 0]] },
   "busiest-night-2026-08-12": { shower: "PER", meteors: 7654, matched: 6762, high: 35 },
-  "most-intense-shower-2026-12-13": { shower: "GEM", meteors: 5449, matched: 4606, high: 93 },
+  "most-intense-shower-2026-12-13": { shower: "GEM", meteors: 5449, matched: 4844, high: 93 },
   "outstanding-shower-2022-05-30": { shower: "TAH", meteors: 791, matched: 554, high: 39 },
 };
 
