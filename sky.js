@@ -2491,14 +2491,16 @@ function paintPlayer() {
     drawSky();
   }
 
+  // Once an orbit has played, the sky stays, but Play starts from the orbit again.
+  const atOrbit = inOrbit || (journey && finished);
   const bar = $("journey"), sequence = tracks.length > 1, share = 100 * elapsed / total;
   bar.value = 100 * share;
   bar.style.setProperty("--fill", share + "%");
-  bar.setAttribute("aria-valuetext", inOrbit && !elapsed ? "Orbit, ready to play" : inOrbit ? `Orbit, ${Math.min(100, Math.round(100 * elapsed / ORBIT_SECONDS))}%`
+  bar.setAttribute("aria-valuetext", atOrbit && !elapsed ? "Orbit, ready to play" : inOrbit ? `Orbit, ${Math.min(100, Math.round(100 * elapsed / ORBIT_SECONDS))}%`
     : `${Math.max(0, elapsed - lead).toFixed(1)} seconds`);
   $("journey-mark").hidden = !journey;
   $("journey-mark").style.left = 100 * (ORBIT_SECONDS + DISSOLVE) / total + "%";
-  setText($("run-name"), inOrbit ? "Orbit" : sequence ? "Sequence" : "Meteor");
+  setText($("run-name"), atOrbit ? "Orbit" : sequence ? "Sequence" : "Meteor");
   setText($("run-time"), minutes(elapsed) + (sequence ? " / " + minutes(total) : ""));
   $("player").classList.toggle("sequence", sequence);
   const label = running ? "Pause" : elapsed ? "Play" : journey ? "Play orbit" : sequence ? "Play sequence" : "Play meteor";
