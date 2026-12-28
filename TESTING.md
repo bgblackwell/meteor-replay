@@ -143,7 +143,7 @@ Data sources:
 
 ### Meteor player
 Opens when a meteor is picked from the sky, a trail or any of the four lists. The night stops, the sky closes in on the meteor, and the details take the place of the timeline and lists. From full screen, it leaves full screen first.
-- It opens paused with the whole path lit in coral. The round button plays it at real speed. The bar scrubs, and scrubbing pauses. At the end it goes back to the start with the path lit.
+- It opens paused with the whole path lit in coral. The round button plays it at real speed. The bar scrubs, and scrubbing pauses. At the end it goes back to the start: the lit path, or the orbit's first frame if Origin is open.
 - On the bar, arrow keys move 0.1 s, with Shift 1 s, and Space plays or pauses.
 - Back to sky, over the sky's upper left corner, or Escape brings back the night exactly: clock, streaks in flight, speed, play or pause, zoom, list and scroll position. Check after playing, scrubbing, changing tabs and rotating.
 - Zooming or panning keeps your view. A double click or double tap frames the meteor again. Tapping the sky never picks another meteor here.
@@ -154,7 +154,7 @@ Opens when a meteor is picked from the sky, a trail or any of the four lists. Th
 #### Orbit
 - Origin shows the meteoroid's orbit around the Sun. Play follows it and Earth for up to a year or one orbit, slows for the approach, then changes to the sky and plays the meteor. A mark on the bar shows where the sky begins.
 - The date and the time left before entry run along the top. They become Final approach in the last hour, then Atmospheric entry.
-- Skip to approach, then Skip to meteor, move ahead. If the meteor has already been played, Origin leaves it alone and offers View orbit.
+- Origin opens on the orbit's first frame. Play orbit starts it, as the round button does. While it plays the button becomes Skip to approach, then Skip to meteor.
 - About one meteor in nine has no closed orbit, or one too long to date. It says "A full orbit isn’t available for this meteor." and only the meteor plays.
 - With reduced motion on, the view doesn't glide or sway, but playing still moves the meteoroid.
 
@@ -165,7 +165,7 @@ Opens when a meteor is picked from the sky, a trail or any of the four lists. Th
 - Each of the four values is a button that opens a comparison card with a scale and a plain comparison. Escape, × and a click outside close it and return focus to the value. Missing values can't be opened. The value you pressed keeps the look it has under a mouse pointer until its card closes.
 - Share (the arrow icon) sends a link that opens this meteor on this night. Where the browser has a share sheet it opens straight away, and closing it does nothing. Elsewhere a box offers Copy link. Sharing never changes the page's address, clock or zoom, and never sends usage data.
 - For a point picked on the map, Share always opens the box first. It offers a nearby city where the same meteor was visible. Exact point is never chosen for you, even if you chose it last time, and it shows the coordinates the link will contain.
-- Overview, Measurements and Origin should be visible immediately on every size, and stay at the top while the details scroll. A new selection starts on Overview. Changing section never stops a meteor that is playing.
+- Overview, Origin and Measurements should be visible immediately on every size, and stay at the top while the details scroll. A new selection starts on Overview. Changing section never stops or changes anything that is playing. Otherwise Overview shows the lit path, Origin the orbit's first frame (the lit path if there is no orbit), and Measurements leaves the view as it is.
 - Measurements shows entry angle, altitude start and end, angular distance, path length, average speed, position at peak and magnitude at 100 km.
 - Origin shows the shower story and available orbital data. Confirm the Geminids list 3200 Phaethon, the Orionids list Halley and a sporadic event makes no parent claim.
 - On Overview and Measurements the footer includes a shower tag that opens the same card as the header's, and "Recorded by N camera(s) in …".

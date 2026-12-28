@@ -2192,7 +2192,10 @@ function showMeteorShower(open) {
 $("mi-shower").onclick = () => showMeteorShower($("mi-shower-info").hidden);
 
 const detailButtons = [...$("mi-nav").querySelectorAll("button")];
+// Overview rests on the lit path and Origin on the orbit's first frame. Measurements leaves the view
+// as it is, and nothing interrupts a meteor or an orbit that is playing.
 function showSection(id) {
+  const changed = $(id).hidden;
   for (const button of detailButtons) {
     const panel = button.getAttribute("aria-controls");
     button.setAttribute("aria-pressed", String(panel === id));
@@ -2200,7 +2203,7 @@ function showSection(id) {
   }
   showMeteorShower(false);
   $("mi-shower").hidden = !selected?.shower || id === "mi-orbit";
-  setJourney(id === "mi-orbit");
+  if (changed && !player.running && id !== "mi-more") restPlayer(id === "mi-orbit");
 }
 for (const button of detailButtons) {
   button.onclick = () => {
@@ -2263,7 +2266,7 @@ function showDetails(m) {
 //   snap, scroll, panel: the night and page to go back to
 //   first, end: when the meteors start and the last has faded, in the night's seconds
 //   lead: seconds of player time before the first meteor
-//   elapsed: player time in seconds. 0 shows the whole path lit, ready to play.
+//   elapsed: player time in seconds. 0 shows the whole path lit or the orbit's first frame, ready to play.
 let player = null;
 let tween = 0;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -2372,7 +2375,7 @@ function openPlayer(m) {
     scroll: already?.scroll ?? scrollY, panel: already?.panel ?? $("panel").scrollTop,
     tracks: timed.length ? timed : [m], first: m.t, end: m.t, lead: METEOR_LEAD,
     orbit: Space.orbitOf(m.orbit, START + m.t * 1000), journey: false,
-    elapsed: 0, running: false, played: false, finished: false, manual: false,
+    elapsed: 0, running: false, manual: false,
   };
   if (timed.length) {
     player.first = Math.min(...timed.map(track => track.t));
@@ -2412,41 +2415,33 @@ function closePlayer() {
   scrollTo({ top: scroll, behavior: "instant" });
 }
 
-// Origin starts with the orbit, the other sections with the meteor. Once something has played, reading
-// another section leaves it alone; View orbit is the way to change it then.
-function setJourney(on, asked = false) {
-  if (!player || (!asked && player.played)) return;
-  on &&= !!player.orbit;
-  if (on !== player.journey || asked) {
-    player.journey = on;
-    player.lead = on ? ORBIT_LEAD : METEOR_LEAD;
-    player.running = false;
-    player.elapsed = 0;
-    player.played = player.finished = false;
-    if (!reduceMotion.matches) $("orbit-view").animate([{ opacity: on ? 0 : 1 }, { opacity: on ? 1 : 0 }], { duration: 260 });
-  }
+// Back to the start, not playing: the orbit's first frame, or the sky with the whole path lit.
+function restPlayer(journey) {
+  journey &&= !!player.orbit;
+  const view = $("orbit-view"), shown = view.style.visibility === "visible";
+  player.journey = journey;
+  player.lead = journey ? ORBIT_LEAD : METEOR_LEAD;
+  player.running = false;
+  player.elapsed = 0;
+  if (journey !== shown && !reduceMotion.matches) view.animate([{ opacity: +shown }, { opacity: +journey }], { duration: 260 });
   redraw = true;
 }
 function runPlayer() {
   if (!player || $("run").disabled) return;
   if (player.elapsed >= playerLength()) player.elapsed = 0;     // scrubbed to the end
   if (!player.elapsed) window.replayMetric?.("meteor_replay_requested", { meteor: selected.id });
-  player.running = player.played = true;
-  player.finished = false;
+  player.running = true;
   redraw = true;
 }
 function pausePlayer() { player.running = false; redraw = true; }
 function advancePlayer(dt) {
   player.elapsed += dt;
-  // At the end, go back to the start, on the sky, with the whole path lit.
-  if (player.elapsed >= playerLength()) { player.elapsed = 0; player.running = false; player.finished = true; }
+  if (player.elapsed >= playerLength()) restPlayer(!$("mi-orbit").hidden);
   paintPlayer();
 }
 function seekPlayer(seconds) {
   player.running = false;
   player.elapsed = Math.max(0, Math.min(playerLength(), seconds));
-  if (player.elapsed) player.played = true;
-  player.finished = false;
   redraw = true;
 }
 
@@ -2470,9 +2465,9 @@ const minutes = t => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padSt
 const PLAY_ICON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 3 21 12 6 21Z"/></svg>';
 const PAUSE_ICON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></svg>';
 function paintPlayer() {
-  const { journey, elapsed, running, finished, tracks, first, lead, orbit } = player, total = playerLength();
+  const { journey, elapsed, running, tracks, first, lead, orbit } = player, total = playerLength();
   // Going from the orbit to the sky, both are drawn.
-  const dissolve = journey && !finished ? unit((elapsed - ORBIT_SECONDS) / DISSOLVE) : 1, inOrbit = dissolve < 1;
+  const dissolve = journey ? unit((elapsed - ORBIT_SECONDS) / DISSOLVE) : 1, inOrbit = dissolve < 1;
   const view = $("orbit-view");
   view.style.opacity = 1 - smoothUnit(dissolve);
   view.style.visibility = inOrbit ? "visible" : "hidden";
@@ -2483,7 +2478,7 @@ function paintPlayer() {
     $("orbit-key").style.opacity = Math.max(0, 1 - 2 * arrive);
   }
   if (dissolve > 0) {
-    now = first + (finished ? -METEOR_LEAD : elapsed - lead);
+    now = first + elapsed - lead;
     next = firstAfter(now);
     live = [];
     for (let i = next - 1; i >= 0 && meteors[i].t > now - LONGEST; i--)
@@ -2491,16 +2486,14 @@ function paintPlayer() {
     drawSky();
   }
 
-  // Once an orbit has played, the sky stays, but Play starts from the orbit again.
-  const atOrbit = inOrbit || (journey && finished);
   const bar = $("journey"), sequence = tracks.length > 1, share = 100 * elapsed / total;
   bar.value = 100 * share;
   bar.style.setProperty("--fill", share + "%");
-  bar.setAttribute("aria-valuetext", atOrbit && !elapsed ? "Orbit, ready to play" : inOrbit ? `Orbit, ${Math.min(100, Math.round(100 * elapsed / ORBIT_SECONDS))}%`
+  bar.setAttribute("aria-valuetext", inOrbit && !elapsed ? "Orbit, ready to play" : inOrbit ? `Orbit, ${Math.min(100, Math.round(100 * elapsed / ORBIT_SECONDS))}%`
     : `${Math.max(0, elapsed - lead).toFixed(1)} seconds`);
   $("journey-mark").hidden = !journey;
   $("journey-mark").style.left = 100 * (ORBIT_SECONDS + DISSOLVE) / total + "%";
-  setText($("run-name"), atOrbit ? "Orbit" : sequence ? "Sequence" : "Meteor");
+  setText($("run-name"), inOrbit ? "Orbit" : sequence ? "Sequence" : "Meteor");
   setText($("run-time"), minutes(elapsed) + (sequence ? " / " + minutes(total) : ""));
   $("player").classList.toggle("sequence", sequence);
   const label = running ? "Pause" : elapsed ? "Play" : journey ? "Play orbit" : sequence ? "Play sequence" : "Play meteor";
@@ -2509,19 +2502,18 @@ function paintPlayer() {
     $("run").setAttribute("aria-label", label);
     $("run").innerHTML = running ? PAUSE_ICON : PLAY_ICON;
   }
-  const jump = $("orbit-skip"), text = !journey || finished ? "View orbit" : elapsed < ORBIT_SECONDS * Space.APPROACH ? "Skip to approach" : "Skip to meteor";
+  const jump = $("orbit-skip"), text = !journey || (!elapsed && !running) ? "Play orbit" : elapsed < ORBIT_SECONDS * Space.APPROACH ? "Skip to approach" : "Skip to meteor";
   setText(jump, text);
-  jump.classList.toggle("ahead", journey && !finished);
-  const gone = journey && !inOrbit && !finished;
+  jump.classList.toggle("ahead", text !== "Play orbit");
+  const gone = journey && !inOrbit;
   if (gone && jump === document.activeElement && page.dataset.input === "keyboard") $("run").focus({ preventScroll: true });
   jump.hidden = gone;
 }
 $("run").onclick = () => player.running ? pausePlayer() : runPlayer();
 $("orbit-skip").onclick = () => {
-  if (!player.journey || player.finished) return setJourney(true, true);
   const approach = ORBIT_SECONDS * Space.APPROACH;
-  if (!player.elapsed) window.replayMetric?.("meteor_replay_requested", { meteor: selected.id });
-  player.elapsed = player.elapsed < approach ? approach : ORBIT_SECONDS + DISSOLVE;
+  if (!player.journey) restPlayer(true);
+  else if (player.elapsed) player.elapsed = player.elapsed < approach ? approach : ORBIT_SECONDS + DISSOLVE;
   runPlayer();
 };
 $("journey").oninput = e => seekPlayer(playerLength() * e.target.valueAsNumber / 10000);
