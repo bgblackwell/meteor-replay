@@ -101,6 +101,7 @@ Data sources:
 - Shower names come from the IAU Meteor Data Center. Use the supplied code when no name is available.
 
 ### Time row and timeline
+- On computers (961 px or wider, 501 px or taller, with a mouse or trackpad) the timeline, Play, Skip and speeds sit under the sky, the clock is in the sky's lower left, Zoom in its upper left, and "Meteors so far" above the lists. Phones, tablets and smaller windows keep them in the panel. Resizing across that size must keep the clock, speed and playback as they were.
 - "Local time · MST" with a clock showing seconds (for example 10:00:00 PM). "Meteors so far" shows the count of meteors up to the clock time, then " / 5,449".
 - The bar chart has one bar per 10 minutes, with a proportional final bar when sunrise falls partway through a bin. Bars already played are coral.
 - Hovering the chart shows a time label that snaps to the minute. Clicking or dragging jumps there.
@@ -133,13 +134,13 @@ Data sources:
 - On mobile the sliders and expand icons sit on opposite upper corners of the sky. On desktop both are in the sky’s upper right corner. Check that toggling full screen switches to inward corners and keeps a centered 44px target.
 
 ### Recent, Brightest, Longest and Farthest meteors
-- Recent shows up to five events through the current playhead. Each row includes time, shower, direction, elevation, speed and local peak magnitude. Narrow layouts use two lines.
+- Every list shows up to nine rows on computers and five elsewhere. Recent shows the latest events through the current playhead. Each row includes time, shower, direction, elevation, speed and local peak magnitude. Narrow layouts use two lines.
 - Brightest ranks the entire night by ascending apparent magnitude even if playback has not reached the event yet. On this night expect −4.4, −4.3, −3.8, −3.5 and −3.3 mag. First is the 5:19:28 AM Geminid. Test on desktop and mobile, including selecting, replaying twice and returning to the previous time. Check collapse and expand.
 - Longest ranks the whole night by recorded duration. Expect 4.11, 3.48, 3.22, 2.76 and 2.60 seconds. Check that switching back to Brightest restores magnitude units.
 - Farthest ranks the whole night by angular distance across the sky between the first and last points above the horizon, in degrees. The meteor panel shows the same Angular distance beside Path length. On 2023-04-06 the first row is the featured fireball (55.8°). All four tabs must fit on one row at 320 px.
 - Select the fourth Longest row (7:21:29 PM), then choose Back to sky. The list, its scroll position and the clock should be as they were, with no row highlighted.
 - With the keyboard, open a row with Enter. Focus should move to Play. Escape returns to the matching row or the active list tab if the meteor has left the list.
-- At sunset Recent is empty. Brightest and Longest still show all five. Switching lists must not change time or pause playback.
+- At sunset Recent is empty. Brightest and Longest still show all their rows. Switching lists must not change time or pause playback.
 
 ### Meteor player
 Opens when a meteor is picked from the sky, a trail or any of the four lists. The night stops, the sky closes in on the meteor, and the details take the place of the timeline and lists. From full screen, it leaves full screen first.
@@ -198,7 +199,8 @@ Shower radiants, Long exposure and each experimental option have an ⓘ button. 
 - The outward corners icon (Full screen) makes the sky fill the whole window as a rectangle. It also asks the browser for real full screen where allowed; iPhones don't allow it, so there it fills the window only.
 - At zoom 1 the whole round sky is centered. Zooming in fills the window edge to edge.
 - Touch devices and windows up to 960px wide have a single top toolbar with Play/Pause, time, speed selector, Display (sliders icon) and Exit. Zoom is inside Display. Pinch remains available.
-- On wider desktops, corner controls: Play/Pause, speeds and clock in one corner; Display, Exit full screen and the Zoom slider in others.
+- On computers, Play, Skip, a slim timeline and the speeds run along the bottom edge, the clock is upper left, and Zoom, Display and Exit full screen are upper right. Hovering or focusing the timeline raises the activity bars.
+- The bottom controls show for four seconds on entry, then slide away. Moving within 90 px of the bottom, or tabbing to them, brings them back. They leave 2.2 seconds after the pointer does, and stay during a drag or while they have keyboard focus. Moving over the sky doesn't bring them back. With reduced motion they fade without sliding.
 - Esc exits full screen when the menu is closed. Picking a meteor also leaves it.
 
 ### Browser title and search files
