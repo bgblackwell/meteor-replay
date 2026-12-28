@@ -2,6 +2,7 @@
 
 One line per published release, newest first. Versions follow RELEASING.md. Before v0.25.0 the numbers were two-part (v0.24 = 0.24.0).
 
+- **0.36.2** (2026-12-28): Origin is now a meteor's second tab and opens on its orbit, ready to play. Switching tabs never interrupts what is playing
 - **0.36.1** (2026-12-27): A larger sky on computers, and it stays the same size when you open a meteor or its orbit
 - **0.36.0** (2026-12-27): Pick any meteor to watch it in a new player, with a bar to pause and scrub. Follow its orbit around the Sun until it meets Earth, and turn on the Moon and shower radiants in Display
 - **0.35.0** (2026-12-27): A new header and menu. Explore opens a Hall of Fame of eleven remarkable replays and the dates of upcoming showers. Nine more replay pages to share
