@@ -138,6 +138,22 @@ class Updates(unittest.TestCase):
         self.run_pass(later)
         self.assertEqual(len(self.night("2026-12-23", 35.1, -106.6, "America/Denver")["night"]["meteors"]), 30)
 
+    def test_night_settling_between_two_daily_files_waits_an_hour(self):
+        self.run_pass()
+        settled = trim.bounds(date(2026, 12, 23))[2] + trim.SETTLE
+        self.gmn.publish(self.rows, settled + timedelta(minutes=5))
+        files = sorted((self.gmn.root / "daily").glob("traj_summary_20261223_*"))
+        self.assertTrue(files)
+        for path in files:                                    # GMN wrote these before the night settled
+            first, rest = path.read_text().split("\n", 1)
+            early = settled - timedelta(minutes=20)
+            path.write_text(first.partition("generated on ")[0] + f"generated on {early.replace(tzinfo=None)} UTC\n" + rest)
+        self.run_pass(settled + timedelta(minutes=10))
+        self.assertEqual(self.night("2026-12-23", 35.1, -106.6, "America/Denver")["code"], "NOT_SETTLED")
+        self.gmn.publish(self.rows, settled + timedelta(minutes=50))
+        self.run_pass(settled + HOUR)
+        self.assertEqual(len(self.night("2026-12-23", 35.1, -106.6, "America/Denver")["night"]["meteors"]), 30)
+
     def test_first_evening_of_a_month_needs_only_its_own_file(self):
         when = datetime(2026, 12, 1, 6, tzinfo=UTC)           # seen from both sides of the date line
         for lon in (179.5, -179.5):

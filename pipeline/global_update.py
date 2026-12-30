@@ -84,6 +84,12 @@ def build(days, sources, output, catalog):
     if wanted:
         answers = adapter.load([dict(ALBUQUERQUE, date=d) for d in wanted], output)
         for (day, night), answer in zip(wanted.items(), answers):
+            # GMN writes a night's daily files minutes apart. trim.py goes by the newest and the
+            # index by the oldest, so just after a night settles only the index may say to wait.
+            # That is safe: visitors are told so too, and the next pass has newer files.
+            oldest = None if monthly else min(map(trim.source_time, sources[date.fromisoformat(day)]))
+            if answer.get("code") == "NOT_SETTLED" and oldest and oldest < trim.bounds(date.fromisoformat(day))[2] + trim.SETTLE:
+                continue
             found = answer.get("night") or {}
             found.pop("observer", None)
             if found != night:
